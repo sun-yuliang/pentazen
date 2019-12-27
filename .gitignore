@@ -1,0 +1,12 @@
+# object and exe file
+*.o
+*.exe
+
+# VsCode file
+*.vscode
+
+# Editplus file
+*.bak
+
+# test file
+*.out
