@@ -3,13 +3,13 @@
 CC = g++
 MAINSRCS = main.cpp
 OTHSRCS = 
-HEADERS = types.h
+HEADERS = 
 SRCS = $(MAINSRCS) $(OTHSRCS)
 OBJS = $(SRCS:.cpp=.o)
-TARGETS = pbrain-PentaZen.exe
+TARGETS = main.exe
 
-CFLAGS = -g -Wall
-# CFLAGS = -O3
+CFLAGS = -g -Wall -std=c++11
+# CFLAGS = -O3 -std=c++11
 
 %.o: %.cpp
 	$(CC) $(CFLAGS) -o $@ -c $<
