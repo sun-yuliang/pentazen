@@ -2,8 +2,8 @@
 
 CC = g++
 MAINSRCS = main.cpp
-OTHSRCS = 
-HEADERS = 
+OTHSRCS = process.cpp
+HEADERS = process.h
 SRCS = $(MAINSRCS) $(OTHSRCS)
 OBJS = $(SRCS:.cpp=.o)
 TARGETS = main.exe
@@ -18,7 +18,7 @@ all: $(TARGETS)
 
 $(TARGETS): $(OBJS)
 	$(CC) $(CFLAGS) -o $(TARGETS) $(OBJS)
-#	rm $(OBJS)
+#	rm -f $(OBJS)
 	del $(OBJS)
 
 clean:

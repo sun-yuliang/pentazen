@@ -18,7 +18,7 @@ all: $(TARGETS)
 
 $(TARGETS): $(OBJS)
 	$(CC) $(CFLAGS) -o $(TARGETS) $(OBJS)
-#	rm $(OBJS)
+#	rm -f $(OBJS)
 	del $(OBJS)
 
 clean:

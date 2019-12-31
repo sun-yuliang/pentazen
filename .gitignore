@@ -10,3 +10,6 @@
 
 # test file
 *.out
+
+# log file
+log
