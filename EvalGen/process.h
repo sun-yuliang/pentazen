@@ -7,10 +7,24 @@
 #include <iostream>
 #include <windows.h>
 
-constexpr int BUF_SIZE = 1024;
+class ChildProcess {
 
-void CreateChildProcess(const char *cmd);
+    friend void WriteToProcess(ChildProcess &cp, const std::string cmd);
+    friend void ReadFromProcess(ChildProcess &cp, std::string &rec);
 
-void WriteToPipe(const char *cmd);
+public:
+    ChildProcess() = default;
+    ChildProcess(int num): H_Stdin_R(NULL), H_Stdin_W(NULL), H_Stdout_R(NULL), H_Stdout_W(NULL), number(num) { }
+    void start(const std::string cmd);
 
-void ReadFromPipe();
+private:
+    int number;
+    HANDLE H_Stdin_R = NULL;
+    HANDLE H_Stdin_W = NULL;
+    HANDLE H_Stdout_R = NULL;
+    HANDLE H_Stdout_W = NULL;
+};
+
+void WriteToProcess(ChildProcess &cp, const std::string cmd);
+
+void ReadFromProcess(ChildProcess &cp, std::string &rec);
