@@ -1,9 +1,14 @@
 #include "process.h"
+#include "parse.h"
+#include <iostream>
 
 constexpr int BUF_SIZE = 1024;
 
-void ChildProcess::start(const std::string cmd)
+void ChildProcess::start(const std::string &path)
 { 
+    if (started)
+        return;
+
     SECURITY_ATTRIBUTES saAttr;
     PROCESS_INFORMATION piProcInfo;
     STARTUPINFO siStartInfo;
@@ -25,39 +30,38 @@ void ChildProcess::start(const std::string cmd)
     siStartInfo.hStdInput = H_Stdin_R;
     siStartInfo.dwFlags |= STARTF_USESTDHANDLES;
 
-    if (!CreateProcess(NULL, const_cast<char*>(cmd.c_str()), NULL, NULL, TRUE, 0, NULL, NULL, &siStartInfo, &piProcInfo))
-        std::cout << "create process for child process " << number << "failed" << std::endl;
+    if (!CreateProcess(NULL, const_cast<char*>(path.c_str()), NULL, NULL, TRUE, 0, NULL, NULL, &siStartInfo, &piProcInfo))
+        std::cout << "create process in thread " << number << "failed" << std::endl;
     else
     {
+        started = true;
         CloseHandle(piProcInfo.hProcess);
         CloseHandle(piProcInfo.hThread);
     }
 }
 
-void WriteToProcess(ChildProcess &cp, const std::string cmd)
+void ChildProcess::exec_cmd(const std::string &cmd)
 {
     DWORD dwWritten;
-    WriteFile(cp.H_Stdin_W, const_cast<char*>(cmd.c_str()), cmd.size(), &dwWritten, NULL);
+    WriteFile(H_Stdin_W, const_cast<char*>(cmd.c_str()), cmd.size(), &dwWritten, NULL);
     Sleep(10);
 }
 
-void ReadFromProcess(ChildProcess &cp, std::string &rec)
+void read_pipe(ChildProcess &cp, std::string &rec, std::string &keyw)
 {
     DWORD dwRead;
     CHAR chBuf[BUF_SIZE];
-    BOOL bSuccess = FALSE;
+    auto sz = keyw.size();
 
     while (true)
     {
-        bSuccess = ReadFile(cp.H_Stdout_R, chBuf, BUF_SIZE, &dwRead, NULL);
+        ReadFile(cp.H_Stdout_R, chBuf, BUF_SIZE, &dwRead, NULL);
+        rec = chBuf;
 
-        if (!bSuccess || dwRead == 0)
-            break;
-        
-        if (chBuf[0] == 'M')
+        if (rec.size() > sz && rec.substr(0, sz) == keyw) 
         {
-            rec = chBuf;
-            break;
+            remove_line_break(rec);
+            return;
         }
     }
 }

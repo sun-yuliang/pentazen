@@ -13,3 +13,6 @@
 
 # log file
 log
+
+# txt file
+*.txt
