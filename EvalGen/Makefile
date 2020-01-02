@@ -2,8 +2,8 @@
 
 CC = g++
 MAINSRCS = main.cpp
-OTHSRCS = process.cpp thread.cpp parse.cpp
-HEADERS = process.h thread.h parse.h
+OTHSRCS = process.cpp thread.cpp
+HEADERS = process.h thread.h
 SRCS = $(MAINSRCS) $(OTHSRCS)
 OBJS = $(SRCS:.cpp=.o)
 TARGETS = main.exe

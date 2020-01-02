@@ -1,5 +1,7 @@
 #pragma once
 
-#include <string>
+void regulate_input();
 
-void manage_thread(const int thread_num);
+void load_input();
+
+void launch_threads(const int thread_num);

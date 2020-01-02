@@ -1,8 +1,14 @@
 #include "process.h"
-#include "parse.h"
 #include <iostream>
 
 constexpr int BUF_SIZE = 1024;
+
+static void remove_line_break(std::string &s)
+{
+    std::string::size_type pos;
+    while ((pos = s.find("\n")) != std::string::npos)
+        s.erase(pos);
+}
 
 void ChildProcess::start(const std::string &path)
 { 
@@ -31,7 +37,7 @@ void ChildProcess::start(const std::string &path)
     siStartInfo.dwFlags |= STARTF_USESTDHANDLES;
 
     if (!CreateProcess(NULL, const_cast<char*>(path.c_str()), NULL, NULL, TRUE, 0, NULL, NULL, &siStartInfo, &piProcInfo))
-        std::cout << "create process in thread " << number << "failed" << std::endl;
+        std::cerr << "create process failed in thread " << number << std::endl;
     else
     {
         started = true;
@@ -40,11 +46,11 @@ void ChildProcess::start(const std::string &path)
     }
 }
 
-void ChildProcess::exec_cmd(const std::string &cmd)
+void ChildProcess::exec_cmd(const std::string &cmd, const DWORD ms)
 {
     DWORD dwWritten;
     WriteFile(H_Stdin_W, const_cast<char*>(cmd.c_str()), cmd.size(), &dwWritten, NULL);
-    Sleep(10);
+    Sleep(ms);
 }
 
 void read_pipe(ChildProcess &cp, std::string &rec, std::string &keyw)

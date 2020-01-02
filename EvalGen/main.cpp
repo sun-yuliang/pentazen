@@ -1,10 +1,12 @@
 #include "thread.h"
-#include "parse.h"
+
+#include <iostream>
 
 int main()
 {
-    manage_thread(6);
-    // to_regulated_input();
+    // regulate_input();
+    load_input();
+    launch_threads(10);
 
     return 0;
 }
