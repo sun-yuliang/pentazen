@@ -6,11 +6,18 @@
 #include <deque>
 #include <thread>
 #include <mutex>
+#include <ctime>
 
 constexpr int MOVE_MIN = 11;
 
+static unsigned long StartTime, CurrentTime, RecordNumber;
 static std::deque<std::string> Record;
 static std::mutex Mutex;
+
+static unsigned long get_ms()
+{
+    return clock() * 1000 / CLOCKS_PER_SEC;
+}
 
 void regulate_input()
 {
@@ -60,6 +67,8 @@ void load_input()
     while (getline(std::cin, line))
         if (line.size() > 0)
             Record.emplace_back(line);
+    RecordNumber = Record.size();
+    std::cerr << "loaded " << RecordNumber << " records" << std::endl;
 }
 
 static void parse_input(std::vector<std::string> &out, const std::string &in)
@@ -85,7 +94,7 @@ static void parse_input(std::vector<std::string> &out, const std::string &in)
 static void send_init(ChildProcess &cp)
 {
     cp.exec_cmd("START 15\n", 0);
-    cp.exec_cmd("INFO max_memory 600000000\n", 0);
+    cp.exec_cmd("INFO max_memory 367001600\n", 0);
     cp.exec_cmd("INFO timeout_match 315360000\n", 0);
     cp.exec_cmd("INFO timeout_turn 315360000\n", 0);
     cp.exec_cmd("INFO game_type 0\n", 0);
@@ -115,17 +124,17 @@ static void scan(const int tnum)
     {
         // read board from Record
         Mutex.lock();
-        if (!Record.size())
-            break;
+        if (Record.empty())
+        {
+            Mutex.unlock();
+            return;
+        }
         bd = Record.front();
         Record.pop_front();
         Mutex.unlock();
 
         // call embryo
         cp.start("pbrain-embryo2946r.exe");
-        Mutex.lock();
-        std::cerr << "launch thread " << tnum << std::endl;
-        Mutex.unlock();
 
         // send commands to embryo
         send_init(cp);
@@ -134,8 +143,19 @@ static void scan(const int tnum)
 
         // output result
         Mutex.lock();
-        std::cerr << "finish thread " << tnum << " " << res << std::endl;
-        std::cerr << Record.size() << " records remaining" << std::endl;
+        CurrentTime = get_ms();
+        for (auto i = 0; i < 100 * (RecordNumber - Record.size()) / RecordNumber; ++i)
+        {
+            if (i % 10 == 0)
+                std::cerr << i;
+            if (i == 99)
+                std::cerr << "100";
+            else
+                std::cerr << ".";
+        }
+        std::cerr << std::endl << "thread " << tnum << " " << res << std::endl;
+        std::cerr << Record.size() << " records remaining " << std::endl;
+        std::cerr << "total time cost " << (CurrentTime - StartTime) / 1000.0 << "s" << std::endl;
         std::cout << bd << res << std::endl;
         Mutex.unlock();
     }
@@ -144,6 +164,7 @@ static void scan(const int tnum)
 void launch_threads(const int thread_num)
 {
     std::vector<std::thread> thvec;
+    StartTime = get_ms();
 
     for (auto i = 0; i < thread_num; ++i)
         thvec.emplace_back(std::thread(scan, i));
