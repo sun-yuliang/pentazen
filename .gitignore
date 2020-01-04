@@ -2,17 +2,16 @@
 *.o
 *.exe
 
-# VsCode file
+# vscode file
 *.vscode
-
-# Editplus file
-*.bak
-
-# test file
-*.out
-
-# log file
 log
+
+# editplus file
+*.bak
 
 # txt file
 *.txt
+
+# test file
+out*
+*.out
