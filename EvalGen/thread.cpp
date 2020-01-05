@@ -9,70 +9,27 @@
 #include <mutex>
 #include <ctime>
 
-constexpr int MOVE_MIN = 11;
-
-static unsigned long StartTime, CurrentTime, RecordNumber;
-static std::deque<std::string> Record;
-static std::vector<std::string> Buffer;
-static std::mutex Mutex;
-
-void regulate_input()
-{
-    std::vector<std::string> svec;
-    std::string line, tmp;
-
-    while (getline(std::cin, line))
-    {
-        if (line.size() <= 2 || line.substr(0, 2) != "h8")
-            continue;
-
-        svec.clear();
-        tmp.clear();
-        line += " ";
-
-        // generate svec
-        for (auto i : line)
-        {
-            tmp += i;
-            if (isspace(i))
-            {
-                svec.emplace_back(tmp);
-                tmp.clear();
-            }
-        }
-
-        // output svec
-        if (svec.size() >= MOVE_MIN)
-        {
-            // for (auto i : svec)
-            //     std::cout << i;
-            // std::cout << std::endl;
-
-            for (auto i = MOVE_MIN; i != svec.cend() - svec.cbegin() + 1; ++i)
-            {
-                for (auto j = svec.cbegin(); j != svec.cbegin() + i; ++j)
-                    std::cout << *j;
-                std::cout << std::endl;
-            }
-        }
-    }
-}
-
-void load_input()
-{
-    std::string line;
-    while (getline(std::cin, line))
-        if (line.size() > 0)
-            Record.emplace_back(line);
-    RecordNumber = Record.size();
-    std::cerr << "loaded " << RecordNumber << " records" << std::endl;
-}
-
 namespace {
+
+    constexpr int MOVE_MIN = 11;
+
+    unsigned long StartTime, CurrentTime, RecordNumber;
+
+    std::deque<std::string> Record;
+    std::vector<std::string> Buffer;
+    std::mutex Mutex;
     
     unsigned long get_ms()
     {
         return clock() * 1000 / CLOCKS_PER_SEC;
+    }
+
+    template <typename T>
+    void sort_and_unique(std::vector<T> &vec)
+    {
+        std::sort(vec.begin(), vec.end());
+        auto pos = std::unique(vec.begin(), vec.end());
+        vec.erase(pos, vec.end());
     }
 
     void parse_input(std::vector<std::string> &out, const std::string &in)
@@ -97,14 +54,14 @@ namespace {
 
     void send_init(ChildProcess &cp)
     {
-        cp.exec_cmd("START 15\n", 0);
-        cp.exec_cmd("INFO max_memory 367001600\n", 0);
-        cp.exec_cmd("INFO timeout_match 315360000\n", 0);
-        cp.exec_cmd("INFO timeout_turn 315360000\n", 0);
-        cp.exec_cmd("INFO game_type 0\n", 0);
-        cp.exec_cmd("INFO rule 4\n", 0);
-        cp.exec_cmd("INFO time_left 315360000\n", 0);
-        cp.exec_cmd("INFO max_node 10000000\n", 0);
+        cp.exec_cmd("START 15\n", 1);
+        cp.exec_cmd("INFO max_memory 367001600\n", 1);
+        cp.exec_cmd("INFO timeout_match 315360000\n", 1);
+        cp.exec_cmd("INFO timeout_turn 315360000\n", 1);
+        cp.exec_cmd("INFO game_type 0\n", 1);
+        cp.exec_cmd("INFO rule 4\n", 1);
+        cp.exec_cmd("INFO time_left 315360000\n", 1);
+        cp.exec_cmd("INFO max_node 10000000\n", 1);
         cp.exec_cmd("yxhashclear\n", 10);
     }
 
@@ -112,9 +69,9 @@ namespace {
     {
         std::vector<std::string> svec;
         parse_input(svec, bd);
-        cp.exec_cmd("BOARD\n", 0);
+        cp.exec_cmd("BOARD\n", 1);
         for (auto i : svec)
-            cp.exec_cmd(i, 0);
+            cp.exec_cmd(i, 1);
         cp.exec_cmd("DONE\n", 0);
     }
 
@@ -154,14 +111,12 @@ namespace {
                 Buffer.erase(pos);
             CurrentTime = get_ms();
 
-            for (auto i = 0; i < 100 * (RecordNumber - Record.size() - Buffer.size()) / RecordNumber; ++i)
+            for (auto i = 0; i < 100 * (RecordNumber - Record.size() - Buffer.size()) / RecordNumber + 1; ++i)
             {
+                if (i > 0)
+                    std::cerr << ".";
                 if (i % 10 == 0)
                     std::cerr << i;
-                if (i == 99)
-                    std::cerr << "100";
-                else
-                    std::cerr << ".";
             }
             std::cerr << std::endl << "thread " << tnum << " " << res << std::endl;
             std::cerr << Record.size() + Buffer.size() << " records remaining " << std::endl;
@@ -171,6 +126,73 @@ namespace {
             Mutex.unlock();
         }
     }
+}
+
+void regulate(const RegulateType RT)
+{
+    std::vector<std::string> rvec, svec, res;
+    std::string line, tmp;
+
+    // read in records
+    while (getline(std::cin, line))
+    {
+        if (line.size() <= 2 || line.substr(0, 2) != "h8")
+            continue;
+        line += " ";
+        rvec.emplace_back(line);
+    }
+
+    for (auto i : rvec)
+    {
+        // generate svec
+        svec.clear();
+        tmp.clear();
+        for (auto j : i)
+        {
+            tmp += j;
+            if (isspace(j))
+            {
+                svec.emplace_back(tmp);
+                tmp.clear();
+            }
+        }
+
+        // generate res
+        if (svec.size() >= MOVE_MIN)
+        {
+            tmp.clear();
+            if (RT == Concise)
+            {
+                for (auto j : svec)
+                    tmp += j;
+                res.emplace_back(tmp);
+            }
+            else if (RT == Detailed)
+            {
+                for (auto j = MOVE_MIN; j != svec.cend() - svec.cbegin() + 1; ++j)
+                {
+                    for (auto k = svec.cbegin(); k != svec.cbegin() + j; ++k)
+                        tmp += *k;
+                }
+                res.emplace_back(tmp);
+            }
+        }
+    }
+
+    // output res
+    sort_and_unique(res);
+    for (auto i : res)
+        std::cout << i << std::endl;
+}
+
+void load_input()
+{
+    std::string line;
+    while (getline(std::cin, line))
+        if (line.size() > 0)
+            Record.emplace_back(line);
+    RecordNumber = Record.size();
+    std::cerr << "loaded " << RecordNumber << " records" << std::endl;
 }
 
 void launch_threads(const int thread_num)

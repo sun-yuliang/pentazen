@@ -1,6 +1,11 @@
 #pragma once
 
-void regulate_input();
+enum RegulateType {
+    Concise,
+    Detailed
+};
+
+void regulate(const RegulateType RT);
 
 void load_input();
 
