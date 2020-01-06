@@ -61,7 +61,7 @@ namespace {
         cp.exec_cmd("INFO game_type 0\n", 1);
         cp.exec_cmd("INFO rule 4\n", 1);
         cp.exec_cmd("INFO time_left 315360000\n", 1);
-        cp.exec_cmd("INFO max_node 10000000\n", 1);
+        cp.exec_cmd("INFO max_node 100000000\n", 1);
         cp.exec_cmd("yxhashclear\n", 10);
     }
 
@@ -138,7 +138,8 @@ void regulate(const RegulateType RT)
     {
         if (line.size() <= 2 || line.substr(0, 2) != "h8")
             continue;
-        line += " ";
+        if (!isspace(line[line.size() - 1]))
+            line += " ";
         rvec.emplace_back(line);
     }
 
@@ -160,21 +161,24 @@ void regulate(const RegulateType RT)
         // generate res
         if (svec.size() >= MOVE_MIN)
         {
-            tmp.clear();
             if (RT == Concise)
             {
+                tmp.clear();
                 for (auto j : svec)
                     tmp += j;
+                tmp += "\n";
                 res.emplace_back(tmp);
             }
             else if (RT == Detailed)
             {
                 for (auto j = MOVE_MIN; j != svec.cend() - svec.cbegin() + 1; ++j)
                 {
+                    tmp.clear();
                     for (auto k = svec.cbegin(); k != svec.cbegin() + j; ++k)
                         tmp += *k;
+                    tmp += "\n";
+                    res.emplace_back(tmp);
                 }
-                res.emplace_back(tmp);
             }
         }
     }
@@ -182,7 +186,7 @@ void regulate(const RegulateType RT)
     // output res
     sort_and_unique(res);
     for (auto i : res)
-        std::cout << i << std::endl;
+        std::cout << i;
 }
 
 void load_input()
