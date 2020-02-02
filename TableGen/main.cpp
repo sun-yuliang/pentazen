@@ -1,16 +1,9 @@
-#include <iostream>
-
 #include "line.h"
-
-using std::cout;
-using std::endl;
 
 int main()
 {
-    Line line;
-    line.init("b001111100b");
-
-    cout << line.num_of(C5) << endl;
+    generate(15);
+    print_table(15);
 
     return 0;
 }
