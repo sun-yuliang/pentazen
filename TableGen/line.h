@@ -11,7 +11,13 @@ enum Material{
     C5,
     F4,
     B4,
-    Material_NB = 4
+    F3,
+    B3,
+    F2,
+    B2,
+    F1,
+    B1,
+    Material_NB = 10
 };
 
 class Line {
@@ -24,10 +30,9 @@ public:
 
 private:
     std::string lstr;
-    int num_of_C5(int &pos) const;
-    int num_of_C6(int &pos) const;
-    int num_of_F4(int &pos) const;
-    int num_of_B4() const;
+    int check_C5() const;
+    int check_C6() const;
+    int check_F4() const;
 };
 
 std::ostream &operator<<(std::ostream &os, Line &l);

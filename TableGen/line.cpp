@@ -7,16 +7,14 @@ namespace {
     // Array to save material stats
     int MatArray[MAX_SIZE][Material_NB];
 
-    // Return the occurrence times of s in str.
-    // Save the starting index of the last occurence in pos.
-    int num_of(const std::string &str, const std::string &s, int &pos)
+    // Return the occurrence times of s in str
+    int num_of(const std::string &str, const std::string &s)
     {
-        std::string::size_type tmp = 0;
+        std::string::size_type pos = 0;
         int cnt = 0;
-        while ((tmp = str.find(s, tmp)) != std::string::npos)
+        while ((pos = str.find(s, pos)) != std::string::npos)
         {
-            pos = tmp;
-            ++tmp;
+            ++pos;
             ++cnt;
         }
         return cnt;
@@ -65,6 +63,47 @@ namespace {
             MatArray[i][m] = line.check(m);
         }
     }
+
+    Material operator-(const Material m, const int i)
+    {
+        return static_cast<Material>(static_cast<int>(m) - i);
+    }
+
+    Material &operator++(Material &m)
+    {
+        return m = static_cast<Material>(static_cast<int>(m) + 1);
+    }
+
+    bool prior(const Material &m1, const Material &m2)
+    {
+        if (m2 - m1 >= 2)
+            return true;
+        else if (m2 - m1 <= 0)
+            return false;
+        switch (m1)
+        {
+            case C6:
+                return false;
+            case C5:
+                return false;
+            case F4:
+                return true;
+            case B4:
+                return false;
+            case F3:
+                return true;
+            case B3:
+                return false;
+            case F2:
+                return true;
+            case B2:
+                return false;
+            case F1:
+                return true;
+            default:
+                return false;
+        }
+    }
 }
 
 std::ostream &operator<<(std::ostream &os, Line &l)
@@ -82,73 +121,65 @@ void Line::init(const uint32_t ind, const int len)
         ind & (1 << i) ? lstr.append("1") : lstr.append("0");
 }
 
-// Return 1 if C6 exists in lstr.
-// Save in pos the starting index of the last occurence.
-int Line::num_of_C6(int &pos) const
+int Line::check_C6() const
 {
-    return num_of(lstr, "111111", pos) && 1;
+    return num_of(lstr, "111111") && 1;
 }
 
-// Return 1 if C5 exists in lstr.
-// Save in pos the starting index of the last occurence.
-int Line::num_of_C5(int &pos) const
+int Line::check_C5() const
 {
     if (lstr.size() <= 5)
-        return num_of(lstr, "11111", pos);
+        return num_of(lstr, "11111");
     else
     {
-        return num_of(lstr.substr(0, 6), "111110", pos) || num_of(lstr, "0111110", pos) 
-            || num_of(lstr.substr(lstr.size() - 6, 6), "011111", pos);
+        return num_of(lstr.substr(0, 6), "111110") || num_of(lstr, "0111110") 
+            || num_of(lstr.substr(lstr.size() - 6, 6), "011111");
     }
 }
 
-// Return 1 if F4 exists in lstr. pos could be meaningless here.
-int Line::num_of_F4(int &pos) const
+int Line::check_F4() const
 {
     if (lstr.size() <= 6)
-        return num_of(lstr, "011110", pos);
+        return num_of(lstr, "011110");
     else
     {
-        return num_of(lstr.substr(0, 7), "0111100", pos) || num_of(lstr, "00111100", pos) 
-            || num_of(lstr.substr(lstr.size() - 7, 7), "0011110", pos);
+        return num_of(lstr.substr(0, 7), "0111100") || num_of(lstr, "00111100") 
+            || num_of(lstr.substr(lstr.size() - 7, 7), "0011110");
     }
 }
 
-// Return B4 number in lstr
-int Line::num_of_B4() const
-{
-    std::string nstr = lstr;
-    int sub, cnt = 0;
-
-    for (unsigned int i = 0; i < nstr.size(); ++i)
-    {
-        if (is_empty(nstr, i))
-        {
-            fill(nstr, i);
-            if ((sub = lookup(nstr, C5) - lookup(lstr, C5)) > 0)
-                if (lookup(nstr, F4) == lookup(lstr, F4))
-                     cnt += sub;
-            take(nstr, i);
-        }
-    }
-    return cnt;
-}
-
+// Return the number of material m
 int Line::check(const Material m) const
 {
-    int pos;
-    switch (m)
+    if (m == C6)
+        return check_C6();
+    else if (m == C5)
+        return check_C5();
+    else if (m == F4)
+        return check_F4();
+    else
     {
-        case C6:
-            return num_of_C6(pos);
-        case C5:
-            return num_of_C5(pos);
-        case F4:
-            return num_of_F4(pos);
-        case B4:
-            return num_of_B4();
-        default:
-            return 0;
+        std::string nstr = lstr;
+        int sub, cnt = 0;
+
+        for (unsigned int i = 0; i < nstr.size(); ++i)
+        {
+            if (is_empty(nstr, i))
+            {
+                fill(nstr, i);
+                if ((sub = lookup(nstr, m - 2) - lookup(lstr, m - 2)) > 0)
+                {
+                    for (Material j = C5; j < m; ++j)
+                        if (prior(j, m) && j != m - 2 && lookup(nstr, j) - lookup(lstr, j) < 0)
+                            goto check_fails;
+                    ++cnt;
+                }
+check_fails:
+                take(nstr, i);
+            }
+        }
+
+        return cnt;
     }
 }
 
@@ -159,6 +190,12 @@ void generate(const int len)
     generate(C5, len);
     generate(F4, len);
     generate(B4, len);
+    generate(F3, len);
+    generate(B3, len);
+    generate(F2, len);
+    generate(B2, len);
+    generate(F1, len);
+    generate(B1, len);
 }
 
 void print_table(const int len)
