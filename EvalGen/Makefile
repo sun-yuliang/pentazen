@@ -18,11 +18,9 @@ all: $(TARGETS)
 
 $(TARGETS): $(OBJS)
 	$(CC) $(CFLAGS) -o $(TARGETS) $(OBJS)
-#	rm -f $(OBJS)
 	del $(OBJS)
 
 clean:
-#	rm -f $(OBJS) $(TARGETS)
 	del $(OBJS) $(TARGETS)
 
 .PHONY: all clean
