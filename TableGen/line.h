@@ -6,7 +6,7 @@
 static constexpr int MAX_LEN = 20;
 static constexpr int MAX_SIZE = 1 << MAX_LEN;
 
-enum Material{
+enum Material {
     C6,
     C5,
     F4,
@@ -19,6 +19,31 @@ enum Material{
     B1,
     Material_NB = 10
 };
+
+static inline Material operator+(const Material m, const int i)
+{
+    return static_cast<Material>(static_cast<int>(m) + i);
+}
+
+static inline Material operator-(const Material m, const int i)
+{
+    return static_cast<Material>(static_cast<int>(m) - i);
+}
+
+static inline Material &operator++(Material &m)
+{
+    return m = static_cast<Material>(static_cast<int>(m) + 1);
+}
+
+static inline Material promote(const Material m)
+{
+    return m > C5 ? m - 2 : m;
+}
+
+static inline Material demote(const Material m)
+{
+    return m < F1 && m != C6 ? m + 2 : m;
+}
 
 class Line {
     friend std::ostream &operator<<(std::ostream &os, Line &l);
