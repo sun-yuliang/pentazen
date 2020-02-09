@@ -3,8 +3,9 @@
 #include <iostream>
 #include <string>
 
-static constexpr int MAX_LEN = 20;
-static constexpr int MAX_SIZE = 1 << MAX_LEN;
+constexpr int MIN_LEN = 5;
+constexpr int MAX_LEN = 15;
+constexpr int MAX_SIZE = 1 << (MAX_LEN + 1);
 
 enum Material {
     C6,
@@ -20,48 +21,77 @@ enum Material {
     Material_NB = 10
 };
 
-static inline Material operator+(const Material m, const int i)
+constexpr Material operator+(const Material m, const int i)
 {
     return static_cast<Material>(static_cast<int>(m) + i);
 }
 
-static inline Material operator-(const Material m, const int i)
+constexpr Material operator-(const Material m, const int i)
 {
     return static_cast<Material>(static_cast<int>(m) - i);
 }
 
-static inline Material &operator++(Material &m)
+inline Material &operator++(Material &m)
 {
     return m = static_cast<Material>(static_cast<int>(m) + 1);
 }
 
-static inline Material promote(const Material m)
+constexpr Material promote(const Material m)
 {
     return m > C5 ? m - 2 : m;
 }
 
-static inline Material demote(const Material m)
+constexpr Material demote(const Material m)
 {
-    return m < F1 && m != C6 ? m + 2 : m;
+    return (m < F1 && m != C6) ? m + 2 : m;
 }
 
 class Line {
-    friend std::ostream &operator<<(std::ostream &os, Line &l);
+    friend std::ostream &operator<<(std::ostream &os, const Line &l);
 
 public:
+    // 2-dimentional array to save material info
+    static int Table[MAX_SIZE][Material_NB];
+
     Line() = default;
+    bool is_empty(const int pos) const;
+    void fill(const int pos);
+    void take(const int pos);
+    int lookup(const Material m) const;
     void init(const uint32_t ind, const int len);
-    int check(const Material m) const;
+    int index() const;
+    int check(const Material m);
 
 private:
     std::string lstr;
-    int check_C5() const;
     int check_C6() const;
+    int check_C5() const;
     int check_F4() const;
+    bool check_promotion(const Material m, const int pos);
 };
 
-std::ostream &operator<<(std::ostream &os, Line &l);
+std::ostream &operator<<(std::ostream &os, const Line &l);
 
-void generate(const int len);
+inline bool Line::is_empty(const int pos) const
+{
+    return lstr[pos] == '0';
+}
+
+inline void Line::fill(const int pos)
+{
+    lstr[pos] = '1';
+}
+
+inline void Line::take(const int pos)
+{
+    lstr[pos] = '0';
+}
+
+inline int Line::lookup(const Material m) const
+{
+    return Table[index()][m];
+}
+
+void generate();
 
 void print_table(const int len);

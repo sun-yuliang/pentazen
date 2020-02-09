@@ -9,14 +9,15 @@ unsigned long get_ms()
 
 int main()
 {
-    int t1 = get_ms(), t2;
+    unsigned long t1, t2;
 
-    generate(15);
-
+    t1 = get_ms();
+    generate();
     t2 = get_ms();
+
     std::cout << t2 - t1 << std::endl;
 
-    print_table(15);
+    print_table(MAX_LEN);
 
     return 0;
 }
