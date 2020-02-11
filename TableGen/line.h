@@ -1,24 +1,39 @@
 #pragma once
 
+#define FREESTYLE
+
 #include <iostream>
 #include <string>
 
 constexpr int MIN_LEN = 5;
-constexpr int MAX_LEN = 15;
+constexpr int MAX_LEN = 5;
 constexpr int MAX_SIZE = 1 << (MAX_LEN + 1);
 
+// Material types, which can be compressed to a 16-bit unsigned int
 enum Material {
-    C6,
-    C5,
-    F4,
-    B4,
-    F3,
-    B3,
-    F2,
-    B2,
-    F1,
-    B1,
+    C6,    // 1-bit
+    C5,    // 1-bit
+    F4,    // 1-bit
+    B4,    // 2-bit
+    F3,    // 1-bit
+    B3,    // 2-bit
+    F2,    // 2-bit
+    B2,    // 2-bit
+    F1,    // 2-bit
+    B1,    // 2-bit
     Material_NB = 10
+};
+
+enum MaterialMask {
+    C6a = 1,
+    F4a = 2,
+    B4a = 4,
+    F3a = 8,
+    B3a = 16,
+    F2a = 32,
+    B4d = 64,
+    F3d = 128,
+    MaterialMask_INVALID
 };
 
 constexpr Material operator+(const Material m, const int i)
@@ -43,15 +58,16 @@ constexpr Material promote(const Material m)
 
 constexpr Material demote(const Material m)
 {
-    return (m < F1 && m != C6) ? m + 2 : m;
+    return C6 < m && m < F1 ? m + 2 : m;
 }
 
 class Line {
     friend std::ostream &operator<<(std::ostream &os, const Line &l);
 
 public:
-    // 2-dimentional array to save material info
-    static int Table[MAX_SIZE][Material_NB];
+    // 2-dimentional arrays to save material info
+    static int Table1[MAX_SIZE][Material_NB];
+    static int Table2[MAX_SIZE][MAX_LEN];
 
     Line() = default;
     bool is_empty(const int pos) const;
@@ -89,7 +105,7 @@ inline void Line::take(const int pos)
 
 inline int Line::lookup(const Material m) const
 {
-    return Table[index()][m];
+    return Table1[index()][m];
 }
 
 void generate();

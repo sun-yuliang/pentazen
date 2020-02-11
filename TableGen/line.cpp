@@ -1,9 +1,11 @@
 #include "line.h"
 
+#include <algorithm>
 #include <cassert>
 #include <memory.h>
 
-int Line::Table[MAX_SIZE][Material_NB];
+int Line::Table1[MAX_SIZE][Material_NB];
+int Line::Table2[MAX_SIZE][MAX_LEN];
 
 namespace {
 
@@ -40,15 +42,20 @@ namespace {
         for (auto i = 0; i < (1 << len); ++i)
         {
             line.init(i, len);
-            line.Table[line.index()][m] = line.check(m);
+            line.Table1[line.index()][m] = line.check(m);
         }
     }
 
     // Generate all types of materials info of one length
     void generate(const int len)
     {
+#ifdef FREESTYLE
+        for (auto i = C5; i < Material_NB; ++i)
+            generate(i, len);
+#else
         for (auto i = C6; i < Material_NB; ++i)
             generate(i, len);
+#endif
     }
 }
 
@@ -77,29 +84,31 @@ int Line::index() const
 
 int Line::check_C6() const
 {
-    return num_of(lstr, "111111") && 1;
+    return num_of(lstr, "111111");
 }
 
 int Line::check_C5() const
 {
-    if (lstr.size() <= 5)
-        return num_of(lstr, "11111");
-    else
-    {
-        return num_of(lstr.substr(0, 6), "111110") || num_of(lstr, "0111110") 
-            || num_of(lstr.substr(lstr.size() - 6, 6), "011111");
-    }
+#ifdef FREESTYLE
+    return num_of(lstr, "11111");
+#else
+    return lstr.size() <= 5 ? num_of(lstr, "11111")
+                            : num_of(lstr.substr(0, 6), "111110")
+                            + num_of(lstr, "0111110") 
+                            + num_of(lstr.substr(lstr.size() - 6, 6), "011111");
+#endif
 }
 
 int Line::check_F4() const
 {
-    if (lstr.size() <= 6)
-        return num_of(lstr, "011110");
-    else
-    {
-        return num_of(lstr.substr(0, 7), "0111100") || num_of(lstr, "00111100") 
-            || num_of(lstr.substr(lstr.size() - 7, 7), "0011110");
-    }
+#ifdef FREESTYLE
+    return num_of(lstr, "011110");    
+#else
+    return lstr.size() <= 6 ? num_of(lstr, "011110")
+                            : num_of(lstr.substr(0, 7), "0111100")
+                            + num_of(lstr, "00111100") 
+                            + num_of(lstr.substr(lstr.size() - 7, 7), "0011110");
+#endif
 }
 
 // Return true if material m increases when adding one piece at pos.
@@ -142,31 +151,35 @@ bool Line::check_promotion(const Material m, const int pos)
 // Return the number of material m
 int Line::check(const Material m)
 {
+    int ret = 0;
+
     if (m == C6)
-        return check_C6();
+        ret = check_C6();
 
     else if (m == C5)
-        return check_C5();
+        ret = check_C5();
 
     else if (m == F4)
-        return check_F4();
+        ret = check_F4();
 
     else
-    {
-        int ret = 0;
-
         for (unsigned int i = 0; i < lstr.size(); ++i)
             if (check_promotion(promote(m), i))
                 ++ret;
 
-        return ret;
-    }
+    ret = m == C6 || m == C5 || m == F4 || m == F3 ? static_cast<bool>(ret)
+        : m == B3 || m == F2 ? ret / 2
+        : m == B2 || m == F1 ? ret / 3
+        : m == B1 ? ret / 4 : ret;
+    
+    return std::min(ret, 3);
 }
 
-// Generate the whole table
+// Generate the all tables
 void generate()
 {
-    memset(Line::Table, 0, sizeof(Line::Table));
+    memset(Line::Table1, 0, sizeof(Line::Table1));
+    memset(Line::Table2, 0, sizeof(Line::Table2));
 
     for (auto i = MIN_LEN; i <= MAX_LEN; ++i)
         generate(i);
@@ -181,7 +194,7 @@ void print_table(const int len)
         line.init(i, len);
         std::cout << line << " ";
         for (auto j = 0; j < Material_NB; ++j)
-            std::cout << Line::Table[line.index()][j] << " ";
+            std::cout << Line::Table1[line.index()][j] << " ";
         std::cout << std::endl;
     }
 }
