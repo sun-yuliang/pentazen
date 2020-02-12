@@ -1,39 +1,29 @@
 #pragma once
 
-#define FREESTYLE
-
 #include <iostream>
 #include <string>
 
 constexpr int MIN_LEN = 5;
-constexpr int MAX_LEN = 5;
+constexpr int MAX_LEN = 8;
 constexpr int MAX_SIZE = 1 << (MAX_LEN + 1);
 
-// Material types, which can be compressed to a 16-bit unsigned int
 enum Material {
-    C6,    // 1-bit
-    C5,    // 1-bit
-    F4,    // 1-bit
-    B4,    // 2-bit
-    F3,    // 1-bit
-    B3,    // 2-bit
-    F2,    // 2-bit
-    B2,    // 2-bit
-    F1,    // 2-bit
-    B1,    // 2-bit
-    Material_NB = 10
+    C5,    // 1 bit
+    F4,    // 1 bit
+    B4,    // 2 bit
+    F3,    // 1 bit
+    B3,    // 2 bit
+    F2,    // 2 bit
+    B2,    // 2 bit
+    F1,    // 2 bit
+    B1,    // 2 bit
+    MATERIAL_NB = 9
 };
 
-enum MaterialMask {
-    C6a = 1,
-    F4a = 2,
-    B4a = 4,
-    F3a = 8,
-    B3a = 16,
-    F2a = 32,
-    B4d = 64,
-    F3d = 128,
-    MaterialMask_INVALID
+enum Rule {
+    FREESTYLE,
+    RENJU,
+    RULE_NB = 2
 };
 
 constexpr Material operator+(const Material m, const int i)
@@ -53,12 +43,24 @@ inline Material &operator++(Material &m)
 
 constexpr Material promote(const Material m)
 {
-    return m > C5 ? m - 2 : m;
+    return m >= B4 ? m - 2 : m;
 }
 
 constexpr Material demote(const Material m)
 {
-    return C6 < m && m < F1 ? m + 2 : m;
+    return m <= B2 ? m + 2 : m;
+}
+
+constexpr int level_of(const Material m)
+{
+    return 5 - (m + 1) / 2;
+}
+
+inline bool prior_to(const Material m1, const Material m2)
+{
+    return m2 - m1 >= 2 ? true
+         : m2 - m1 <= 0 ? false
+         : m1 & 1 ? true : false;
 }
 
 class Line {
@@ -66,24 +68,24 @@ class Line {
 
 public:
     // 2-dimentional arrays to save material info
-    static int Table1[MAX_SIZE][Material_NB];
-    static int Table2[MAX_SIZE][MAX_LEN];
+    static int MatTable[MAX_SIZE][MATERIAL_NB];
 
     Line() = default;
+    void init(const uint32_t ind, const int len);
+    int index() const;
+    template<Rule r> int check(const Material m);
+
+private:
+    std::string lstr;
     bool is_empty(const int pos) const;
     void fill(const int pos);
     void take(const int pos);
     int lookup(const Material m) const;
-    void init(const uint32_t ind, const int len);
-    int index() const;
-    int check(const Material m);
-
-private:
-    std::string lstr;
-    int check_C6() const;
-    int check_C5() const;
-    int check_F4() const;
-    bool check_promotion(const Material m, const int pos);
+    int remain() const;
+    bool check_C6() const;
+    template<Rule r> bool check_C5() const;
+    template<Rule r> bool check_F4() const;
+    template<Rule r> bool check_promotion(const Material m, const int pos);
 };
 
 std::ostream &operator<<(std::ostream &os, const Line &l);
@@ -105,9 +107,9 @@ inline void Line::take(const int pos)
 
 inline int Line::lookup(const Material m) const
 {
-    return Table1[index()][m];
+    return MatTable[index()][m];
 }
 
-void generate();
+void generate(const Rule r);
 
 void print_table(const int len);

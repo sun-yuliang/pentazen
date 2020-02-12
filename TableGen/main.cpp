@@ -12,7 +12,7 @@ int main()
     unsigned long t1, t2;
 
     t1 = get_ms();
-    generate();
+    generate(FREESTYLE);
     t2 = get_ms();
 
     std::cout << t2 - t1 << std::endl;
