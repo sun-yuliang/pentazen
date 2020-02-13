@@ -181,7 +181,6 @@ template<Rule r> int Line::check(const Material m)
         case C6:
         case C5:
         case F4:
-        case F3:
             ret = static_cast<bool>(ret);
             break;
         case B4:
@@ -219,18 +218,4 @@ void generate(const Rule r)
     else if (r == RENJU)
         for (auto i = MIN_LEN; i <= MAX_LEN; ++i)
             generate<RENJU>(i);
-}
-
-void print_table(const int len)
-{
-    Line line;
-
-    for (auto i = 0; i < (1 << len); ++i)
-    {
-        line.init(i, len);
-        std::cout << line << " ";
-        for (auto j = 0; j < MATERIAL_NB; ++j)
-            std::cout << Line::MatTable[line.index()][j] << " ";
-        std::cout << std::endl;
-    }
 }

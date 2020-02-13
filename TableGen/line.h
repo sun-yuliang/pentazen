@@ -4,7 +4,7 @@
 #include <string>
 
 constexpr int MIN_LEN = 5;
-constexpr int MAX_LEN = 9;
+constexpr int MAX_LEN = 15;
 constexpr int MAX_SIZE = 1 << (MAX_LEN + 1);
 
 enum Rule {
@@ -14,16 +14,16 @@ enum Rule {
 };
 
 enum Material {
-    C6,    // 1 bit
-    C5,    // 1 bit
-    F4,    // 1 bit
-    B4,    // 2 bit
-    F3,    // 1 bit
-    B3,    // 2 bit
-    F2,    // 2 bit
-    B2,    // 2 bit
-    F1,    // 2 bit
-    B1,    // 2 bit
+    C6,
+    C5,
+    F4,
+    B4,
+    F3,
+    B3,
+    F2,
+    B2,
+    F1,
+    B1,
     MATERIAL_NB = 10
 };
 
@@ -75,6 +75,7 @@ public:
     void init(const uint32_t ind, const int len);
     int index() const;
     template<Rule r> int check(const Material m);
+    template<Rule r> bool check_promotion(const Material m, const int pos);
 
 private:
     std::string lstr;
@@ -86,7 +87,6 @@ private:
     bool check_C6() const;
     template<Rule r> bool check_C5() const;
     template<Rule r> bool check_F4() const;
-    template<Rule r> bool check_promotion(const Material m, const int pos);
 };
 
 std::ostream &operator<<(std::ostream &os, const Line &l);
@@ -112,5 +112,3 @@ inline int Line::lookup(const Material m) const
 }
 
 void generate(const Rule r);
-
-void print_table(const int len);
