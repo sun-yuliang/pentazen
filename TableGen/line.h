@@ -4,10 +4,17 @@
 #include <string>
 
 constexpr int MIN_LEN = 5;
-constexpr int MAX_LEN = 8;
+constexpr int MAX_LEN = 9;
 constexpr int MAX_SIZE = 1 << (MAX_LEN + 1);
 
+enum Rule {
+    FREESTYLE,
+    RENJU,
+    RULE_NB = 2
+};
+
 enum Material {
+    C6,    // 1 bit
     C5,    // 1 bit
     F4,    // 1 bit
     B4,    // 2 bit
@@ -17,13 +24,7 @@ enum Material {
     B2,    // 2 bit
     F1,    // 2 bit
     B1,    // 2 bit
-    MATERIAL_NB = 9
-};
-
-enum Rule {
-    FREESTYLE,
-    RENJU,
-    RULE_NB = 2
+    MATERIAL_NB = 10
 };
 
 constexpr Material operator+(const Material m, const int i)
@@ -48,19 +49,19 @@ constexpr Material promote(const Material m)
 
 constexpr Material demote(const Material m)
 {
-    return m <= B2 ? m + 2 : m;
+    return C5 <= m && m <= B2 ? m + 2 : m;
 }
 
-constexpr int level_of(const Material m)
+constexpr int piece_req_of(const Material m)
 {
-    return 5 - (m + 1) / 2;
+    return m == C6 ? 6 : 5 - m / 2;
 }
 
 inline bool prior_to(const Material m1, const Material m2)
 {
     return m2 - m1 >= 2 ? true
          : m2 - m1 <= 0 ? false
-         : m1 & 1 ? true : false;
+         : m1 & 1 ? false : true;
 }
 
 class Line {
@@ -81,7 +82,7 @@ private:
     void fill(const int pos);
     void take(const int pos);
     int lookup(const Material m) const;
-    int remain() const;
+    int piece_avail() const;
     bool check_C6() const;
     template<Rule r> bool check_C5() const;
     template<Rule r> bool check_F4() const;

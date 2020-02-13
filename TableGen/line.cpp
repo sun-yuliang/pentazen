@@ -1,8 +1,8 @@
 #include "line.h"
 
 #include <algorithm>
-#include <cassert>
 #include <memory.h>
+#include <cmath>
 
 int Line::MatTable[MAX_SIZE][MATERIAL_NB];
 
@@ -45,7 +45,7 @@ template<Rule r> void generate(const Material m, const int len)
 // Generate all types of materials info of one length
 template<Rule r> void generate(const int len)
 {
-    for (auto i = C5; i < MATERIAL_NB; ++i)
+    for (auto i = C6; i < MATERIAL_NB; ++i)
         generate<r>(i, len);
 }
 
@@ -76,11 +76,11 @@ int Line::index() const
 }
 
 // Return the available '1's for material matching
-int Line::remain() const
+int Line::piece_avail() const
 {
     int ret = pop_cnt(lstr);
     for (auto i =  C5; i < MATERIAL_NB; ++i)
-        ret -= MatTable[index()][i] * level_of(i);
+        ret -= MatTable[index()][i] * piece_req_of(i);
     return ret;
 }
 
@@ -158,7 +158,10 @@ template<Rule r> int Line::check(const Material m)
 {
     int ret = 0;
 
-    if (m == C5)
+    if (m == C6 && r == RENJU)
+        ret = check_C6();
+
+    else if (m == C5)
         ret = check_C5<r>();
 
     else if (m == F4)
@@ -167,16 +170,39 @@ template<Rule r> int Line::check(const Material m)
     else
         for (unsigned int i = 0; i < lstr.size(); ++i)
         {
-            if (remain() < level_of(m))
+            if (piece_avail() < piece_req_of(m))
                 break;
             if (check_promotion<r>(promote(m), i))
                 ++ret;
         }
 
-    ret = m == C5 || m == F4 || m == F3 ? static_cast<bool>(ret)
-        : m == B3 || m == F2 ? ret / 2
-        : m == B2 || m == F1 ? ret / 3
-        : m == B1 ? ret / 4 : ret;
+    switch(m)
+    {
+        case C6:
+        case C5:
+        case F4:
+        case F3:
+            ret = static_cast<bool>(ret);
+            break;
+        case B4:
+        case B3:
+        case B2:
+        case B1:
+            ret = ret < 5 - piece_req_of(m) ? 0 : ceil(ret / (5.0 - piece_req_of(m)));
+            break;
+        case F2:
+            ret = ret < 2 ? 0
+                : ret <= 4 ? 1
+                : ret <= 8 ? 2 : 3;
+            break;
+        case F1:
+            ret = ret < 3 ? 0
+                : ret <= 6 ? 1
+                : ret <= 12 ? 2 : 3;
+            break;
+        default:
+            break;
+    }
     
     return std::min(ret, 3);
 }
