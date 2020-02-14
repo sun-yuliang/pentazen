@@ -13,12 +13,11 @@ int main()
     unsigned long t1, t2;
 
     t1 = get_ms();
-    generate(RENJU);
+    generate(FREESTYLE);
     t2 = get_ms();
 
-    std::cout << t2 - t1 << std::endl;
-
     print_table(MAX_LEN);
+    std::cout << t2 - t1 << std::endl;
 
     return 0;
 }

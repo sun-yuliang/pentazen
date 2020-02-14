@@ -80,26 +80,31 @@ int Line::piece_avail() const
 {
     int ret = pop_cnt(lstr);
     for (auto i =  C5; i < MATERIAL_NB; ++i)
-        ret -= MatTable[index()][i] * piece_req_of(i);
+    {
+        if (i == F3)
+            ret -= ceil(MatTable[index()][i] / 2.0) * piece_req_of(i);
+        else
+            ret -= MatTable[index()][i] * piece_req_of(i);
+    }
     return ret;
 }
 
-bool Line::check_C6() const
+int Line::check_C6() const
 {
     return num_of(lstr, "111111");
 }
 
-template<> bool Line::check_C5<FREESTYLE>() const
+template<> int Line::check_C5<FREESTYLE>() const
 {
     return num_of(lstr, "11111");
 }
 
-template<> bool Line::check_F4<FREESTYLE>() const
+template<> int Line::check_F4<FREESTYLE>() const
 {
     return num_of(lstr, "011110");
 }
 
-template<> bool Line::check_C5<RENJU>() const
+template<> int Line::check_C5<RENJU>() const
 {
     return lstr.size() <= 5 ? num_of(lstr, "11111")
                             : num_of(lstr.substr(0, 6), "111110")
@@ -107,7 +112,7 @@ template<> bool Line::check_C5<RENJU>() const
                             + num_of(lstr.substr(lstr.size() - 6, 6), "011111");
 }
 
-template<> bool Line::check_F4<RENJU>() const
+template<> int Line::check_F4<RENJU>() const
 {
     return lstr.size() <= 6 ? num_of(lstr, "011110")
                             : num_of(lstr.substr(0, 7), "0111100")
@@ -156,16 +161,16 @@ bool Line::check_promotion(const Material m, const int pos)
 // Return the number of material m
 template<Rule r> int Line::check(const Material m)
 {
-    int ret = 0;
+    int tmp = 0, ret = 0;
 
     if (m == C6 && r == RENJU)
-        ret = check_C6();
+        tmp = check_C6();
 
     else if (m == C5)
-        ret = check_C5<r>();
+        tmp = check_C5<r>();
 
     else if (m == F4)
-        ret = check_F4<r>();
+        tmp = check_F4<r>();
 
     else
         for (unsigned int i = 0; i < lstr.size(); ++i)
@@ -173,37 +178,38 @@ template<Rule r> int Line::check(const Material m)
             if (piece_avail() < piece_req_of(m))
                 break;
             if (check_promotion<r>(promote(m), i))
-                ++ret;
+                ++tmp;
         }
 
     switch(m)
     {
         case C6:
         case C5:
-        case F4:
-            ret = static_cast<bool>(ret);
+            tmp = static_cast<bool>(tmp);
             break;
         case B4:
         case B3:
         case B2:
         case B1:
-            ret = ret < 5 - piece_req_of(m) ? 0 : ceil(ret / (5.0 - piece_req_of(m)));
+            tmp = tmp < 5 - piece_req_of(m) ? 0 : ceil(tmp / (5.0 - piece_req_of(m)));
             break;
         case F2:
-            ret = ret < 2 ? 0
-                : ret <= 4 ? 1
-                : ret <= 8 ? 2 : 3;
+            tmp = tmp < 2 ? 0 : ceil(tmp / 4.0);
             break;
         case F1:
-            ret = ret < 3 ? 0
-                : ret <= 6 ? 1
-                : ret <= 12 ? 2 : 3;
+            tmp = tmp < 3 ? 0 : ceil(tmp / 6.0);
             break;
         default:
             break;
     }
-    
-    return std::min(ret, 3);
+
+    if (m == F3)
+        ret = tmp;
+    else
+        while (piece_avail() - piece_req_of(m) * ret > 0 && ret < tmp)
+            ++ret;
+
+    return ret;
 }
 
 // Generate all tables

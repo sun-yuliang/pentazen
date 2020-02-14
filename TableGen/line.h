@@ -84,9 +84,9 @@ private:
     void take(const int pos);
     int lookup(const Material m) const;
     int piece_avail() const;
-    bool check_C6() const;
-    template<Rule r> bool check_C5() const;
-    template<Rule r> bool check_F4() const;
+    int check_C6() const;
+    template<Rule r> int check_C5() const;
+    template<Rule r> int check_F4() const;
 };
 
 std::ostream &operator<<(std::ostream &os, const Line &l);
