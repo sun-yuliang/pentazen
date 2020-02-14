@@ -121,41 +121,56 @@ template<> int Line::check_F4<RENJU>() const
 }
 
 // Return true if material m increases when adding one piece at pos.
-// Return false if pos is non-empty.
+// Return false if pos is not empty.
 template<Rule r>
 bool Line::check_promotion(const Material m, const int pos)
 {
+    if (!is_empty(pos))
+        return false;
+
     int tmp;
     bool ret = false;
 
-    if (is_empty(pos))
+    tmp = lookup(m);
+    fill(pos);
+
+    if (lookup(m) - tmp > 0)
     {
-        tmp = lookup(m);
-        fill(pos);
-
-        if (lookup(m) - tmp > 0)
+        ret = true;
+        for (Material i = C5; !prior_to(demote(m), i); ++i)
         {
-            ret = true;
-            for (Material i = C5; !prior_to(demote(m), i); ++i)
+            if (i == m)
+                continue;
+
+            take(pos);
+            tmp = lookup(i);
+            fill(pos);
+
+            if (lookup(i) - tmp < 0)
             {
-                if (i == m)
-                    continue;
-
-                take(pos);
-                tmp = lookup(i);
-                fill(pos);
-
-                if (lookup(i) - tmp < 0)
-                {
-                    ret = false;
-                    break;
-                }
+                ret = false;
+                break;
             }
         }
-        take(pos);
     }
+    take(pos);
 
     return ret;
+}
+
+// Return true if material m decreases when adding one piece at pos.
+// Return false if pos is not empty.
+bool Line::check_defend(const Material m, const int pos)
+{
+    if (!is_empty(pos))
+        return false;
+
+    Line left, right;
+
+    left.init(lstr.substr(0, pos));
+    right.init(lstr.substr(pos + 1, lstr.size() - 1 - pos));
+
+    return left.lookup(m) + right.lookup(m) - lookup(m) < 0 ? true : false;
 }
 
 // Return the number of material m

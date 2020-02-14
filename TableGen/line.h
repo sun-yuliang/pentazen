@@ -72,10 +72,12 @@ public:
     static int MatTable[MAX_SIZE][MATERIAL_NB];
 
     Line() = default;
+    void init(const std::string str) { lstr = str; }
     void init(const uint32_t ind, const int len);
     int index() const;
     template<Rule r> int check(const Material m);
     template<Rule r> bool check_promotion(const Material m, const int pos);
+    bool check_defend(const Material m, const int pos);
 
 private:
     std::string lstr;
