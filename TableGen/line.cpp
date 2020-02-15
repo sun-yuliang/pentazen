@@ -4,7 +4,7 @@
 #include <memory.h>
 #include <cmath>
 
-int Line::MatTable[MAX_SIZE][MATERIAL_NB];
+int Line::MatTable[MAX_SIZE][MATERIAL_NB]; 
 
 namespace {
 
@@ -122,7 +122,6 @@ template<> int Line::check_F4<RENJU>() const
 
 // Return true if material m increases when adding one piece at pos.
 // Return false if pos is not empty.
-template<Rule r>
 bool Line::check_promotion(const Material m, const int pos)
 {
     if (!is_empty(pos))
@@ -192,7 +191,7 @@ template<Rule r> int Line::check(const Material m)
         {
             if (piece_avail() < piece_req_of(m))
                 break;
-            if (check_promotion<r>(promote(m), i))
+            if (check_promotion(promote(m), i))
                 ++tmp;
         }
 

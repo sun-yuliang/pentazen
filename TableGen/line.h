@@ -4,7 +4,7 @@
 #include <string>
 
 constexpr int MIN_LEN = 5;
-constexpr int MAX_LEN = 15;
+constexpr int MAX_LEN = 20;
 constexpr int MAX_SIZE = 1 << (MAX_LEN + 1);
 
 enum Rule {
@@ -24,7 +24,27 @@ enum Material {
     B2,
     F1,
     B1,
-    MATERIAL_NB = 10
+    MATERIAL_NB = 10,
+};
+
+enum MaterialMask {
+    C6a,
+    F4a,
+    B4a,
+    F3a,
+    B3a,
+    F2a,
+    B2a,
+    F1a,
+    B1a,
+    B4d,
+    F3d,
+    B3d,
+    F2d,
+    B2d,
+    F1d,
+    B1d,
+    MATERIAL_MASK_NB = 16
 };
 
 constexpr Material operator+(const Material m, const int i)
@@ -72,11 +92,12 @@ public:
     static int MatTable[MAX_SIZE][MATERIAL_NB];
 
     Line() = default;
-    void init(const std::string str) { lstr = str; }
+    void init(const std::string str);
     void init(const uint32_t ind, const int len);
+    int size() const;
     int index() const;
     template<Rule r> int check(const Material m);
-    template<Rule r> bool check_promotion(const Material m, const int pos);
+    bool check_promotion(const Material m, const int pos);
     bool check_defend(const Material m, const int pos);
 
 private:
@@ -92,6 +113,16 @@ private:
 };
 
 std::ostream &operator<<(std::ostream &os, const Line &l);
+
+inline void Line::init(const std::string str)
+{
+    lstr = str;
+}
+
+inline int Line::size() const
+{
+    return lstr.size();
+}
 
 inline bool Line::is_empty(const int pos) const
 {
