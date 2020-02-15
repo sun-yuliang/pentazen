@@ -4,7 +4,7 @@
 #include <string>
 
 constexpr int MIN_LEN = 5;
-constexpr int MAX_LEN = 20;
+constexpr int MAX_LEN = 15;
 constexpr int MAX_SIZE = 1 << (MAX_LEN + 1);
 
 enum Rule {

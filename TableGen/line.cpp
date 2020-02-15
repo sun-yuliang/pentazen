@@ -25,7 +25,7 @@ int num_of(const std::string &str, const std::string &s)
 int pop_cnt(const std::string &str)
 {
     int ret = 0;
-    for (auto i : str)
+    for (auto &i : str)
         if (i == '1')
             ++ret;
     return ret;
@@ -35,7 +35,7 @@ int pop_cnt(const std::string &str)
 template<Rule r> void generate(const Material m, const int len)
 {
     Line line;
-    for (auto i = 0; i < (1 << len); ++i)
+    for (auto i = 0; i != (1 << len); ++i)
     {
         line.init(i, len);
         line.MatTable[line.index()][m] = line.check<r>(m);
@@ -45,7 +45,7 @@ template<Rule r> void generate(const Material m, const int len)
 // Generate all types of materials info of one length
 template<Rule r> void generate(const int len)
 {
-    for (auto i = C6; i < MATERIAL_NB; ++i)
+    for (auto i = C6; i != MATERIAL_NB; ++i)
         generate<r>(i, len);
 }
 
@@ -70,16 +70,16 @@ int Line::index() const
 {
     int res = 0; 
     auto sz = lstr.size();
-    for (unsigned int i = 0; i < sz; ++i)
+    for (size_t i = 0; i != sz; ++i)
         res += (lstr[i] - '0') << (sz - 1 - i);
-    return res + (1 << sz);
+    return res + (1 << sz) - 1;
 }
 
 // Return the available '1's for material matching
 int Line::piece_avail() const
 {
     int ret = pop_cnt(lstr);
-    for (auto i =  C5; i < MATERIAL_NB; ++i)
+    for (auto i =  C5; i != MATERIAL_NB; ++i)
     {
         if (i == F3)
             ret -= ceil(MatTable[index()][i] / 2.0) * piece_req_of(i);
@@ -187,7 +187,7 @@ template<Rule r> int Line::check(const Material m)
         tmp = check_F4<r>();
 
     else
-        for (unsigned int i = 0; i < lstr.size(); ++i)
+        for (unsigned int i = 0; i != lstr.size(); ++i)
         {
             if (piece_avail() < piece_req_of(m))
                 break;

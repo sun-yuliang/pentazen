@@ -1,6 +1,5 @@
 #include "io.h"
 #include "line.h"
-// #include "out.h"
 
 #include <ctime>
 
@@ -25,12 +24,6 @@ int main()
 #if 1
     generate(FREESTYLE);
     output_table();
-#endif
-
-#if 0
-    for (auto &i : MainTable)
-        for (auto j : i)
-            std::cout << j;
 #endif
 
     return 0;

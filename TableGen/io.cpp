@@ -1,8 +1,6 @@
 #include "io.h"
 #include "line.h"
 
-#include <algorithm>
-
 namespace {
 
 // Return merged position info
@@ -33,13 +31,13 @@ uint16_t merged_position_info(Line &line, const int pos)
     return ret;
 }
 
-// Output one line in the table
+// Output one line in MainTable
 void output_table(Line &line)
 {
-    for (auto i = 0; i < MATERIAL_NB; ++i)
+    for (auto i = 0; i != MATERIAL_NB; ++i)
         std::cout << Line::MatTable[line.index()][i] << ", ";
 
-    for (auto i = 0; i < MAX_LEN; ++i)
+    for (auto i = 0; i != MAX_LEN; ++i)
     {
         std::cout << merged_position_info(line, i);
         if (i == MAX_LEN - 1)
@@ -51,16 +49,16 @@ void output_table(Line &line)
 
 } // namespace
 
-// Output all lines in the table
+// Output MainTable in header file format
 void output_table()
 {
     Line line;
 
-    std::cout << "// Main Lookup Table" << std::endl;
+    std::cout << "#include <stdint.h>" << std::endl << std::endl;
     std::cout << "static uint16_t MainTable[" << MAX_SIZE << "][" << MATERIAL_NB + MAX_LEN << "] = {" << std::endl;
 
     for (auto i = 0; i <= MAX_LEN; ++i)
-        for (auto j = 0; j < (1 << i); ++j)
+        for (auto j = 0; j != (1 << i); ++j)
         {
             std::cout << "    { ";
 
@@ -80,12 +78,14 @@ void print_debug(const int len)
 {
     Line line;
 
-    for (auto i = 0; i < (1 << len); ++i)
+    for (auto i = 0; i != (1 << len); ++i)
     {
         line.init(i, len);
         std::cout << line << " ";
-        for (auto j = 0; j < MATERIAL_NB; ++j)
+
+        for (auto j = 0; j != MATERIAL_NB; ++j)
             std::cout << Line::MatTable[line.index()][j] << " ";
+
         std::cout << std::endl;
     }
 }
