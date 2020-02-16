@@ -10,28 +10,21 @@
 
 #pragma once
 
-#include <iostream>
 #include <ctime>
+#include <iostream>
 
 constexpr int BOARD_SIZE_BIT = 5;
 constexpr int BOARD_SIZE_LEN = 15;
-constexpr int MAX_MOVES      = BOARD_SIZE_LEN * BOARD_SIZE_LEN;
+constexpr int MAX_MOVE       = BOARD_SIZE_LEN * BOARD_SIZE_LEN;
 constexpr int MAX_PLY        = 128;
 
-typedef uint8_t  u8;
-typedef uint16_t u16;
-typedef uint32_t u32;
-typedef uint64_t u64;
-typedef int8_t   i8;
-typedef int16_t  i16;
-typedef int32_t  i32;
-typedef int64_t  i64;
+typedef uint8_t  Coordinate;
+typedef uint16_t Move;
+typedef int16_t  Score;
+typedef uint32_t Time;
 
-typedef u8  Coordinate;
-typedef u16 Move;
-typedef i32 Score;
-typedef u32 Time;
-
+// BLACK color means the first move color,
+// not necessary to be black. Same as WHITE.
 enum Color {
     EMPTY    = 0,
     BLACK    = 1,
@@ -39,10 +32,11 @@ enum Color {
     COLOR_NB = 3
 };
 
+// Origin is on the bottom left
 enum Direction {
-    SOUTH = 1 << BOARD_SIZE_BIT,
-    NORTH = -SOUTH,
+    NORTH = 1 << BOARD_SIZE_BIT,
     EAST  = 1, 
+    SOUTH = -NORTH,
     WEST  = -EAST,
 
     NORTH_EAST = NORTH + EAST,
@@ -66,8 +60,6 @@ enum Value {
 #define ENABLE_ADDITION_OPERATORS_ON(T)                                                                     \
 constexpr T operator+(T d1, T d2) { return static_cast<T>(static_cast<int>(d1) + static_cast<int>(d2)); }   \
 constexpr T operator-(T d1, T d2) { return static_cast<T>(static_cast<int>(d1) - static_cast<int>(d2)); }   \
-constexpr T operator+(int i, T d) { return static_cast<T>(i + static_cast<int>(d)); }                       \
-constexpr T operator-(int i, T d) { return static_cast<T>(i - static_cast<int>(d)); }                       \
 constexpr T operator+(T d, int i) { return static_cast<T>(static_cast<int>(d) + i); }                       \
 constexpr T operator-(T d, int i) { return static_cast<T>(static_cast<int>(d) - i); }                       \
 constexpr T operator-(T d)        { return static_cast<T>(-static_cast<int>(d)); }                          \
@@ -79,7 +71,6 @@ inline T& operator++(T& d)        { return d = d + 1; }                         
 inline T& operator--(T& d)        { return d = d - 1; }                                                     \
 
 #define ENABLE_SCALAR_OPERATORS_ON(T)                                                                       \
-constexpr T operator*(int i, T d) { return static_cast<T>(i * static_cast<int>(d)); }                       \
 constexpr T operator*(T d, int i) { return static_cast<T>(static_cast<int>(d) * i); }                       \
 constexpr T operator/(T d, int i) { return static_cast<T>(static_cast<int>(d) / i); }                       \
 inline T& operator*=(T& d, int i) { return d = d * i; }                                                     \

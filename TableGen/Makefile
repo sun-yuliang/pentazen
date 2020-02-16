@@ -8,8 +8,8 @@ SRCS = $(MAINSRCS) $(OTHSRCS)
 OBJS = $(SRCS:.cpp=.o)
 TARGETS = main.exe
 
-CFLAGS = -g -Wall -std=c++11
-# CFLAGS = -O3 -std=c++11
+# CFLAGS = -g -Wall -std=c++11
+CFLAGS = -O3 -std=c++11
 
 %.o: %.cpp
 	$(CC) $(CFLAGS) -o $@ -c $<

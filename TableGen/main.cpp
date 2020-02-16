@@ -22,7 +22,7 @@ int main()
 #endif
 
 #if 1
-    generate(FREESTYLE);
+    generate(RENJU);
     output_table();
 #endif
 
