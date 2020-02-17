@@ -2,8 +2,8 @@
 
 CC = g++
 MAINSRCS = main.cpp
-OTHSRCS = 
-HEADERS = types.h
+OTHSRCS = board.cpp
+HEADERS = board.h types.h
 SRCS = $(MAINSRCS) $(OTHSRCS)
 OBJS = $(SRCS:.cpp=.o)
 TARGETS = pbrain-PentaZen.exe
