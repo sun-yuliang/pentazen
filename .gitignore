@@ -13,7 +13,9 @@ log
 *.txt
 
 # test file
+in*
 out*
+*.in
 *.out
 
 # main table

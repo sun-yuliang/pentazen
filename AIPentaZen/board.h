@@ -26,11 +26,14 @@ public:
 
     // Doing and undoing moves
     void do_move(const Move m);
-    void undo_move(const Move m);
+    void do_move(const int r, const int f);
+    void undo_move();
 
 private:
-    int gamePly;
+    // Data members
     Piece board[BOARD_CAPACITY];
+    Move pieceList[MAX_MOVE_SIZE];
+    int pieceCnt;
     Piece sideToMove;
 };
 
