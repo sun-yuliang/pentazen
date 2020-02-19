@@ -13,5 +13,9 @@
 
 int main()
 {
+    Board Bd;
+
+    std::cout << Bd;
+
     return 0;
 }

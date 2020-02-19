@@ -8,11 +8,16 @@
  * PentaZen, a Gomoku/Renju playing engine developed by Sun Yuliang.
  */
 
+#include <cassert>
+#include <iostream>
+
 #include "type.h"
 
 class Board {
+    friend std::ostream &operator<<(std::ostream &os, const Board &bd);
+
 public:
-    Board() = default;
+    Board();
     Board(const Board&) = delete;
     Board &operator=(const Board&) = delete;
     
@@ -25,6 +30,8 @@ public:
 
 private:
     int gamePly;
-    Piece board[SQUARE_NB];
+    Piece board[BOARD_CAPACITY];
     Piece sideToMove;
 };
+
+std::ostream &operator<<(std::ostream &os, const Board &bd);

@@ -8,19 +8,63 @@
  * PentaZen, a Gomoku/Renju playing engine developed by Sun Yuliang.
  */
 
-#include <cstring>
+#include <iomanip>
 
 #include "board.h"
 
+Board::Board()
+{
+    reset();
+}
+
 void Board::reset()
 {
-    std::memset(board, 0, sizeof(board));
+    for (auto i = 0; i != BOARD_CAPACITY; ++i)
+        board[i] = in_board(i) ? EMPTY : PIECE_INVALID;
+
     gamePly = 0;
     sideToMove = BLACK;
 }
 
 void Board::do_move(const Move m)
 {
+    assert(in_board(m));
     board[m] = sideToMove;
     sideToMove = ~sideToMove;
+}
+
+std::ostream &operator<<(std::ostream &os, const Board &bd)
+{
+    Move m;
+
+    for (auto i = 0; i != BOARD_SIDE + 1; ++i)
+        os << "====";
+    os << std::endl;
+
+    for (auto r = 0; r != BOARD_SIDE; ++r)
+    {
+        std::cout << std::setw(2) << r;
+        for (auto f = 0; f != BOARD_SIDE; ++f)
+        {
+            m = make_move(r, f);
+
+            if (bd.board[m] == BLACK)
+                std::cout << "   X";
+            else if (bd.board[m] == WHITE)
+                std::cout << "   O";
+            else if (bd.board[m] == EMPTY)
+                std::cout << "   .";
+        }
+        std::cout << std::endl << std::endl;
+    }
+
+    std::cout << "  ";
+    for (auto i = 0; i != BOARD_SIDE; ++i)
+        std::cout << std::setw(4) << i;
+    std::cout << std::endl;
+
+    for (auto i = 0; i != BOARD_SIDE + 1; ++i)
+        os << "====";
+    
+    return os;
 }
