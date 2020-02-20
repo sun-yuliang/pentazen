@@ -13,7 +13,17 @@
 
 #include "type.h"
 
+struct Interval {
+
+    uint8_t begin;
+    uint8_t end;
+
+    Interval() = default;
+    int length() { return end - begin; }
+};
+
 class Board {
+
     friend std::ostream &operator<<(std::ostream &os, const Board &bd);
 
 public:
@@ -30,6 +40,7 @@ public:
     void undo_move();
 
 private:
+
     // Data members
     Piece board[BOARD_CAPACITY];
     Move pieceList[MAX_MOVE_SIZE];

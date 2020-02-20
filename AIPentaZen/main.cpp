@@ -10,11 +10,21 @@
 
 #include "protocol.h"
 
+#include "timeman.h"
+
 int main()
 {
-    Board Bd;
+#if 0
 
+    Board Bd;
     loop(Bd);
+
+#else
+
+    TimeManagement tm;
+    std::cout << tm.elapsed() << std::endl;
+
+#endif
 
     return 0;
 }

@@ -10,7 +10,6 @@
 
 #pragma once
 
-#include <ctime>
 #include <stdint.h>
 
 #define FREESTYLE_MAIN_TABLE   0
@@ -29,7 +28,6 @@ constexpr int MAX_PLY             = 128;
 
 typedef uint16_t Move;
 typedef int16_t  Score;
-typedef long     Time;
 
 // BLACK refers to the first move side, not necessary to be black.
 // Same as WHITE.
@@ -109,9 +107,4 @@ constexpr bool in_board(const Move m)
 {
     return 0 <= rank_of(m) && rank_of(m) < BOARD_SIDE
         && 0 <= file_of(m) && file_of(m) < BOARD_SIDE;
-}
-
-inline Time get_ms()
-{
-    return clock() * 1000 / CLOCKS_PER_SEC;
 }
