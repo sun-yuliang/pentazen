@@ -14,6 +14,11 @@
 
 Board::Board()
 {
+    init();
+}
+
+void Board::init()
+{
     reset();
 }
 
@@ -22,21 +27,34 @@ void Board::reset()
     pieceCnt = 0;
     sideToMove = BLACK;
 
-    for (Move i = MOVE_NULL; i != BOARD_CAPACITY; ++i)
+    // reset board
+    for (auto i = Move(0); i != BOARD_CAPACITY; ++i)
         board[i] = is_ok(i) ? EMPTY : PIECE_INVALID;
+
+    // reset interval
+    for (auto c = 0; c != COLOR_NB; ++c)
+        for (auto d = Direction(0); d != DIRECTION_NB; ++d)
+            for (auto i = Move(0); i != BOARD_CAPACITY; ++i)
+                if (in_board(i))
+                {
+                    interval[c][d][i].start = start_of(i, d);
+                    interval[c][d][i].end = end_of(i, d);
+                }
 }
 
-template<Direction d> Move Board::start_point_of(Move m) const
+Move Board::start_of(Move m, Direction d) const
 {
     assert(is_ok(m));
+
     while (in_board(m - D[d]))
         m -= D[d];
     return m;
 }
 
-template<Direction d> Move Board::end_point_of(Move m) const
+Move Board::end_of(Move m, Direction d) const
 {
     assert(is_ok(m));
+    
     while (in_board(m + D[d]))
         m += D[d];
     return m;
@@ -45,45 +63,49 @@ template<Direction d> Move Board::end_point_of(Move m) const
 int Board::mdiag_of(Move m) const
 {
     assert(is_ok(m));
-    Move s = start_point_of<D_MDIAG>(m);
+
+    Move s = start_of(m, D_MDIAG);
     int r = rank_of(s);
-    return r == 0 ? file_of(s) : r + BOARD_SIDE_CAPACITY - 1;
+    return r == 0 ? file_of(s) : r + BOARD_SIDE - 1;
 }
 
 int Board::adiag_of(Move m) const
 {
     assert(is_ok(m));
-    Move s = start_point_of<D_ADIAG>(m);
+
+    Move s = start_of(m, D_ADIAG);
     int r = rank_of(s);
-    return r == 0 ? file_of(s) : r + BOARD_SIDE_CAPACITY - 1;
+    return r == 0 ? file_of(s) : r + BOARD_SIDE - 1;
 }
 
 void Board::update_interval(Move m)
 {
     assert(is_ok(m));
+
     Piece c = sideToMove - 1;
 
-    for (auto i = 0; i != DIRECTION_NB; ++i)
+    for (auto d = 0; d != DIRECTION_NB; ++d)
     {
-        for (auto j = interval[c][i][m].begin; j <= m - D[i]; j += D[i])
-            interval[c][i][j].end = m - D[i];
+        for (auto i = interval[c][d][m].start; i <= m - D[d]; i += D[d])
+            interval[c][d][i].end = m - D[d];
 
-        for (auto j = m + D[i]; j <= interval[c][i][m].end; j += D[i])
-            interval[c][i][j].begin = m + D[i];
+        for (auto i = m + D[d]; i <= interval[c][d][m].end; i += D[d])
+            interval[c][d][i].start = m + D[d];
     }
 }
 
 void Board::restore_interval(Move m)
 {
     assert(is_ok(m));
+
     Piece c = ~sideToMove - 1;
 
-    for (auto i = 0; i != DIRECTION_NB; ++i)
+    for (auto d = 0; d != DIRECTION_NB; ++d)
     {
-        for (Move j = interval[c][i][m].begin; j <= interval[c][i][m].end; j += D[i])
+        for (auto i = interval[c][d][m].start; i <= interval[c][d][m].end; i += D[d])
         {
-            interval[c][i][j].begin = interval[c][i][m].begin;
-            interval[c][i][j].end = interval[c][i][m].end;
+            interval[c][d][i].start = interval[c][d][m].start;
+            interval[c][d][i].end = interval[c][d][m].end;
         }
     }
 }

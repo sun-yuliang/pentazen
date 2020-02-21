@@ -10,25 +10,24 @@
 
 #pragma once
 
-#include <cassert>
 #include <iostream>
 
 #include "type.h"
 
 struct Interval {
 
-    Move begin;
+    Move start;
     Move end;
 
     Interval() = default;
-    int length() { return end - begin; }
+    int length() { return end - start; }
 };
 
 class Board {
     friend std::ostream &operator<<(std::ostream &os, const Board &bd);
 
 public:
-    void reset();
+    void init();
 
     Board();
     Board(const Board&) = delete;
@@ -41,9 +40,10 @@ public:
 
 private:
     // General helpers
+    void reset();
     bool in_board(Move m) const;
-    template<Direction> Move start_point_of(Move m) const;
-    template<Direction> Move end_point_of(Move m) const;
+    Move start_of(Move m, Direction d) const;
+    Move end_of(Move m, Direction d) const;
     int mdiag_of(Move m) const;
     int adiag_of(Move m) const;
 

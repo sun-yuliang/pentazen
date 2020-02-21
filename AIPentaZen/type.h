@@ -10,9 +10,13 @@
 
 #pragma once
 
+// #define NDEBUG
+
+#include <cassert>
+#include <cmath>
 #include <stdint.h>
 
-#define FREESTYLE_MAIN_TABLE   0
+#define FREESTYLE_MAIN_TABLE        0
 
 // Board size constants
 constexpr int BOARD_SIDE          = 15;
@@ -91,6 +95,7 @@ inline T& operator/=(T& d, int i) { return d = d / i; }
 ENABLE_ADDITION_OPERATORS_ON(Move)
 ENABLE_ADDITION_OPERATORS_ON(Piece)
 ENABLE_ADDITION_OPERATORS_ON(Score)
+ENABLE_ADDITION_OPERATORS_ON(Direction)
 ENABLE_SCALAR_OPERATORS_ON(Score)
 
 constexpr int rank_of(Move m)
@@ -101,6 +106,12 @@ constexpr int rank_of(Move m)
 constexpr int file_of(Move m)
 {
     return (m & ((1 << BOARD_SIDE_BIT) - 1)) - BOARD_BOUNDARY;
+}
+
+constexpr bool is_ok(Move m)
+{
+    return 0 <= rank_of(m) && rank_of(m) < BOARD_SIDE
+        && 0 <= file_of(m) && file_of(m) < BOARD_SIDE;
 }
 
 constexpr Move make_move(int r, int f)
@@ -121,12 +132,6 @@ constexpr Score vcx_in(int ply)
 constexpr Score vcxed_in(int ply)
 {
     return -SCORE_VCX + ply;
-}
-
-constexpr bool is_ok(Move m)
-{
-    return 0 <= rank_of(m) && rank_of(m) < BOARD_SIDE
-        && 0 <= file_of(m) && file_of(m) < BOARD_SIDE;
 }
 
 inline std::ostream &operator<<(std::ostream &os, Move m)
