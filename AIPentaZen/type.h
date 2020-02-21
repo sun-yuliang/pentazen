@@ -26,8 +26,18 @@ constexpr int MAX_STACK_SIZE      = MAX_MOVE_SIZE + 1;
 // Search constants
 constexpr int MAX_PLY             = 128;
 
-typedef uint16_t Move;
-typedef int16_t  Score;
+// Direction constants
+constexpr int D[4] = {
+    1,                            // right
+    (1 << BOARD_SIDE_BIT) - 1,    // down left
+    (1 << BOARD_SIDE_BIT),        // down
+    (1 << BOARD_SIDE_BIT) + 1,    // down right
+};
+
+enum Move : uint16_t {
+    MOVE_NULL    = 0,
+    MOVE_INVALID = 1024
+};
 
 // BLACK refers to the first move side, not necessary to be black.
 // Same as WHITE.
@@ -35,19 +45,28 @@ enum Piece {
     EMPTY         = 0,
     BLACK         = 1,
     WHITE         = 2,
+    COLOR_NB      = 2,
     PIECE_INVALID = 3
 };
 
-enum Value {
-    VALUE_ZERO      = 0,
-    VALUE_DRAW      = 0,
-    VALUE_KNOWN_WIN = 10000,
-    VALUE_VCX       = 32000,
-    VALUE_INFINITE  = 32001,
-    VALUE_INVALID   = 32002,
+enum Score : int {
+    SCORE_NULL      = 0,
+    SCORE_DRAW      = 0,
+    SCORE_KNOWN_WIN = 10000,
+    SCORE_VCX       = 32000,
+    SCORE_INFINITE  = 32001,
+    SCORE_INVALID   = 32002,
 
-    VALUE_VCX_IN_MAX_PLY   =  VALUE_VCX - 2 * MAX_PLY,
-    VALUE_VCXED_IN_MAX_PLY = -VALUE_VCX + 2 * MAX_PLY,
+    SCORE_VCX_IN_MAX_PLY   =  SCORE_VCX - 2 * MAX_PLY,
+    SCORE_VCXED_IN_MAX_PLY = -SCORE_VCX + 2 * MAX_PLY,
+};
+
+enum Direction {
+    D_RANK,
+    D_ADIAG,
+    D_FILE,
+    D_MDIAG,
+    DIRECTION_NB = 4
 };
 
 #define ENABLE_ADDITION_OPERATORS_ON(T)                                                                   \
@@ -69,42 +88,49 @@ constexpr T operator/(T d, int i) { return static_cast<T>(static_cast<int>(d) / 
 inline T& operator*=(T& d, int i) { return d = d * i; }                                                   \
 inline T& operator/=(T& d, int i) { return d = d / i; }
 
+ENABLE_ADDITION_OPERATORS_ON(Move)
 ENABLE_ADDITION_OPERATORS_ON(Piece)
-ENABLE_ADDITION_OPERATORS_ON(Value)
-ENABLE_SCALAR_OPERATORS_ON(Value)
+ENABLE_ADDITION_OPERATORS_ON(Score)
+ENABLE_SCALAR_OPERATORS_ON(Score)
 
-constexpr int rank_of(const Move m)
+constexpr int rank_of(Move m)
 {
     return (m >> BOARD_SIDE_BIT) - BOARD_BOUNDARY;
 }
 
-constexpr int file_of(const Move m)
+constexpr int file_of(Move m)
 {
     return (m & ((1 << BOARD_SIDE_BIT) - 1)) - BOARD_BOUNDARY;
 }
 
-constexpr Move make_move(const int r, const int f)
+constexpr Move make_move(int r, int f)
 {
-    return ((r + BOARD_BOUNDARY) << BOARD_SIDE_BIT) + f + BOARD_BOUNDARY;
+    return static_cast<Move>(((r + BOARD_BOUNDARY) << BOARD_SIDE_BIT) + f + BOARD_BOUNDARY);
 }
 
-constexpr Piece operator~(const Piece c)
+constexpr Piece operator~(Piece c)
 {
     return static_cast<Piece>(c ^ PIECE_INVALID);
 }
 
-constexpr Score vcx_in(const int ply)
+constexpr Score vcx_in(int ply)
 {
-    return VALUE_VCX - ply;
+    return SCORE_VCX - ply;
 }
 
-constexpr Score vcxed_in(const int ply)
+constexpr Score vcxed_in(int ply)
 {
-    return -VALUE_VCX + ply;
+    return -SCORE_VCX + ply;
 }
 
-constexpr bool in_board(const Move m)
+constexpr bool is_ok(Move m)
 {
     return 0 <= rank_of(m) && rank_of(m) < BOARD_SIDE
         && 0 <= file_of(m) && file_of(m) < BOARD_SIDE;
+}
+
+inline std::ostream &operator<<(std::ostream &os, Move m)
+{
+    std::cout << rank_of(m) << " " << file_of(m); 
+    return os;
 }

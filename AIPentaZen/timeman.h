@@ -8,6 +8,8 @@
  * PentaZen, a Gomoku/Renju playing engine developed by Sun Yuliang.
  */
 
+#pragma once
+
 #include <chrono>
 
 typedef std::chrono::milliseconds::rep TimePoint;   // a value in ms

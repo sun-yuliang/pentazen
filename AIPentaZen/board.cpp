@@ -22,20 +22,82 @@ void Board::reset()
     pieceCnt = 0;
     sideToMove = BLACK;
 
-    for (auto i = 0; i != BOARD_CAPACITY; ++i)
-        board[i] = in_board(i) ? EMPTY : PIECE_INVALID;
+    for (Move i = MOVE_NULL; i != BOARD_CAPACITY; ++i)
+        board[i] = is_ok(i) ? EMPTY : PIECE_INVALID;
 }
 
-void Board::do_move(const Move m)
+template<Direction d> Move Board::start_point_of(Move m) const
 {
-    assert(in_board(m));
+    assert(is_ok(m));
+    while (in_board(m - D[d]))
+        m -= D[d];
+    return m;
+}
+
+template<Direction d> Move Board::end_point_of(Move m) const
+{
+    assert(is_ok(m));
+    while (in_board(m + D[d]))
+        m += D[d];
+    return m;
+}
+
+int Board::mdiag_of(Move m) const
+{
+    assert(is_ok(m));
+    Move s = start_point_of<D_MDIAG>(m);
+    int r = rank_of(s);
+    return r == 0 ? file_of(s) : r + BOARD_SIDE_CAPACITY - 1;
+}
+
+int Board::adiag_of(Move m) const
+{
+    assert(is_ok(m));
+    Move s = start_point_of<D_ADIAG>(m);
+    int r = rank_of(s);
+    return r == 0 ? file_of(s) : r + BOARD_SIDE_CAPACITY - 1;
+}
+
+void Board::update_interval(Move m)
+{
+    assert(is_ok(m));
+    Piece c = sideToMove - 1;
+
+    for (auto i = 0; i != DIRECTION_NB; ++i)
+    {
+        for (auto j = interval[c][i][m].begin; j <= m - D[i]; j += D[i])
+            interval[c][i][j].end = m - D[i];
+
+        for (auto j = m + D[i]; j <= interval[c][i][m].end; j += D[i])
+            interval[c][i][j].begin = m + D[i];
+    }
+}
+
+void Board::restore_interval(Move m)
+{
+    assert(is_ok(m));
+    Piece c = ~sideToMove - 1;
+
+    for (auto i = 0; i != DIRECTION_NB; ++i)
+    {
+        for (Move j = interval[c][i][m].begin; j <= interval[c][i][m].end; j += D[i])
+        {
+            interval[c][i][j].begin = interval[c][i][m].begin;
+            interval[c][i][j].end = interval[c][i][m].end;
+        }
+    }
+}
+
+void Board::do_move(Move m)
+{
+    assert(is_ok(m));
 
     pieceList[pieceCnt++] = m;
     board[m] = sideToMove;
     sideToMove = ~sideToMove;
 }
 
-void Board::do_move(const int r, const int f)
+void Board::do_move(int r, int f)
 {
     do_move(make_move(r, f));
 }

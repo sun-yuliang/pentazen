@@ -10,7 +10,7 @@
 
 #include "protocol.h"
 
-#include "timeman.h"
+#include "board.h"
 
 int main()
 {
@@ -21,8 +21,7 @@ int main()
 
 #else
 
-    TimeManagement tm;
-    std::cout << tm.elapsed() << std::endl;
+    Board Bd;
 
 #endif
 
