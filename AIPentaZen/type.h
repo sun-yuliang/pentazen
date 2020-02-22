@@ -12,6 +12,7 @@
 
 // #define NDEBUG
 
+#include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <stdint.h>
@@ -26,6 +27,7 @@ constexpr int BOARD_CAPACITY      = BOARD_SIDE_CAPACITY * BOARD_SIDE_CAPACITY;
 constexpr int BOARD_BOUNDARY      = 4;
 constexpr int MAX_MOVE_SIZE       = BOARD_SIDE * BOARD_SIDE;
 constexpr int MAX_STACK_SIZE      = MAX_MOVE_SIZE + 1;
+constexpr int VECTOR_SIZE         = BOARD_SIDE * 6 - 2;
 
 // Search constants
 constexpr int MAX_PLY             = 128;
@@ -71,6 +73,20 @@ enum Direction {
     D_FILE,
     D_MDIAG,
     DIRECTION_NB = 4
+};
+
+enum Material {
+    C6,
+    C5,
+    F4,
+    B4,
+    F3,
+    B3,
+    F2,
+    B2,
+    F1,
+    B1,
+    MATERIAL_NB = 10,
 };
 
 #define ENABLE_ADDITION_OPERATORS_ON(T)                                                                   \
@@ -119,6 +135,11 @@ constexpr Move make_move(int r, int f)
     return static_cast<Move>(((r + BOARD_BOUNDARY) << BOARD_SIDE_BIT) + f + BOARD_BOUNDARY);
 }
 
+inline int distance_between(Move m1, Move m2)
+{
+    return std::max(abs(rank_of(m1) - rank_of(m2)), abs(file_of(m1) - file_of(m2)));
+}
+
 constexpr Piece operator~(Piece c)
 {
     return static_cast<Piece>(c ^ PIECE_INVALID);
@@ -136,6 +157,6 @@ constexpr Score vcxed_in(int ply)
 
 inline std::ostream &operator<<(std::ostream &os, Move m)
 {
-    std::cout << rank_of(m) << " " << file_of(m); 
+    std::cout << "[" << rank_of(m) << "," << file_of(m) << "]"; 
     return os;
 }

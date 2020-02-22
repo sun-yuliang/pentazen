@@ -16,8 +16,8 @@
 
 struct Interval {
 
-    Move start;
-    Move end;
+    int start;
+    int end;
 
     Interval() = default;
     int length() { return end - start; }
@@ -46,6 +46,9 @@ private:
     Move end_of(Move m, Direction d) const;
     int mdiag_of(Move m) const;
     int adiag_of(Move m) const;
+    int mdiag_index_of(Move m) const;
+    int adiag_index_of(Move m) const;
+    int index_of_helper(Move m, Direction d) const;
 
     // Doing move helpers
     void update_interval(Move m);
@@ -54,6 +57,7 @@ private:
     // Data members
     Piece board[BOARD_CAPACITY];
     Move pieceList[MAX_MOVE_SIZE];
+    uint32_t vector_board[COLOR_NB][VECTOR_SIZE];
     Interval interval[COLOR_NB][DIRECTION_NB][BOARD_CAPACITY];
     int pieceCnt;
     Piece sideToMove;

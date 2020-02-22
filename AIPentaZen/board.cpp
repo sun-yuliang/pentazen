@@ -12,9 +12,30 @@
 
 #include "board.h"
 
+namespace {
+
+int VectorIndexTable[BOARD_CAPACITY][DIRECTION_NB];
+int DirectionIndexTable[BOARD_CAPACITY][DIRECTION_NB];
+
+} // namespace
+
 Board::Board()
 {
     init();
+
+    // Generate helper tables
+    for (auto i = Move(0); i != BOARD_CAPACITY; ++i)
+        for (auto d = Direction(0); d != DIRECTION_NB; ++d)
+            if (is_ok(i))
+                VectorIndexTable[i][d] = index_of_helper(i, d);
+    
+    for (auto i = Move(0); i != BOARD_CAPACITY; ++i)
+        for (auto d = Direction(0); d != DIRECTION_NB; ++d)
+            if (is_ok(i))
+                DirectionIndexTable[i][d] = d == D_RANK ? file_of(i)
+                                          : d == D_FILE ? rank_of(i)
+                                          : d == D_MDIAG ? mdiag_index_of(i)
+                                          : d == D_ADIAG ? adiag_index_of(i) : 0;
 }
 
 void Board::init()
@@ -37,8 +58,8 @@ void Board::reset()
             for (auto i = Move(0); i != BOARD_CAPACITY; ++i)
                 if (in_board(i))
                 {
-                    interval[c][d][i].start = start_of(i, d);
-                    interval[c][d][i].end = end_of(i, d);
+                    interval[c][d][i].start = 0; 
+                    interval[c][d][i].end = distance_between(start_of(i, d), end_of(i, d));
                 }
 }
 
@@ -76,6 +97,42 @@ int Board::adiag_of(Move m) const
     Move s = start_of(m, D_ADIAG);
     int r = rank_of(s);
     return r == 0 ? file_of(s) : r + BOARD_SIDE - 1;
+}
+
+int Board::mdiag_index_of(Move m) const
+{
+    assert(is_ok(m));
+
+    int ret = 0;
+    while (in_board(m - D[D_MDIAG]))
+    {
+        m -= D[D_MDIAG];
+        ++ret;
+    }
+    return ret;
+}
+
+int Board::adiag_index_of(Move m) const
+{
+    assert(is_ok(m));
+
+    int ret = 0;
+    while (in_board(m - D[D_ADIAG]))
+    {
+        m -= D[D_ADIAG];
+        ++ret;
+    }
+    return ret;
+}
+
+int Board::index_of_helper(Move m, Direction d) const
+{
+    assert(is_ok(m));
+
+    return d == D_RANK ? rank_of(m)
+         : d == D_FILE ? file_of(m) + BOARD_SIDE
+         : d == D_MDIAG ? mdiag_of(m) + BOARD_SIDE * 2
+         : d == D_ADIAG ? adiag_of(m) + BOARD_SIDE * 4 - 1 : 0;
 }
 
 void Board::update_interval(Move m)
