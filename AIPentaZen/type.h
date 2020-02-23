@@ -89,6 +89,26 @@ enum Material {
     MATERIAL_NB = 10,
 };
 
+enum MaterialMask {
+    C6a = 1,
+    F4a = 2,
+    B4a = 4,
+    F3a = 8,
+    B3a = 16,
+    F2a = 32,
+    B2a = 64,
+    F1a = 128,
+    B1a = 256,
+    B4d = 512,
+    F3d = 1024,
+    B3d = 2048,
+    F2d = 4096,
+    B2d = 8192,
+    F1d = 16384,
+    B1d = 32768,
+    MATERIAL_MASK_NB = 16
+};
+
 #define ENABLE_ADDITION_OPERATORS_ON(T)                                                                   \
 constexpr T operator+(T d1, T d2) { return static_cast<T>(static_cast<int>(d1) + static_cast<int>(d2)); } \
 constexpr T operator-(T d1, T d2) { return static_cast<T>(static_cast<int>(d1) - static_cast<int>(d2)); } \
@@ -155,8 +175,23 @@ constexpr Score vcxed_in(int ply)
     return -SCORE_VCX + ply;
 }
 
+template<typename T> inline void set_bit(T &x, int a)
+{
+    x |= 1 << a;
+}
+
+template<typename T> inline void reset_bit(T &x, int a)
+{
+    x &= ~(1 << a);
+}
+
+template<typename T> inline T get_bits(T x, int a, int b)
+{
+    return (x >> a) & ((1 << (b - a + 1)) - 1);
+}
+
 inline std::ostream &operator<<(std::ostream &os, Move m)
 {
-    std::cout << "[" << rank_of(m) << "," << file_of(m) << "]"; 
+    std::cout << "[" << rank_of(m) << " " << file_of(m) << "]"; 
     return os;
 }

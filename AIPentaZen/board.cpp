@@ -9,15 +9,9 @@
  */
 
 #include <iomanip>
+#include <memory.h>
 
 #include "board.h"
-
-namespace {
-
-int VectorIndexTable[BOARD_CAPACITY][DIRECTION_NB];
-int DirectionIndexTable[BOARD_CAPACITY][DIRECTION_NB];
-
-} // namespace
 
 Board::Board()
 {
@@ -27,15 +21,15 @@ Board::Board()
     for (auto i = Move(0); i != BOARD_CAPACITY; ++i)
         for (auto d = Direction(0); d != DIRECTION_NB; ++d)
             if (is_ok(i))
-                VectorIndexTable[i][d] = index_of_helper(i, d);
+                indexOfTable[i][d] = index_of_helper(i, d);
     
     for (auto i = Move(0); i != BOARD_CAPACITY; ++i)
         for (auto d = Direction(0); d != DIRECTION_NB; ++d)
             if (is_ok(i))
-                DirectionIndexTable[i][d] = d == D_RANK ? file_of(i)
-                                          : d == D_FILE ? rank_of(i)
-                                          : d == D_MDIAG ? mdiag_index_of(i)
-                                          : d == D_ADIAG ? adiag_index_of(i) : 0;
+                indexOnTable[i][d] = d == D_RANK ? file_of(i)
+                                   : d == D_FILE ? rank_of(i)
+                                   : d == D_MDIAG ? mdiag_index_on(i)
+                                   : d == D_ADIAG ? adiag_index_on(i) : 0;
 }
 
 void Board::init()
@@ -48,11 +42,13 @@ void Board::reset()
     pieceCnt = 0;
     sideToMove = BLACK;
 
-    // reset board
+    memset(vectorBoard, 0, sizeof(vectorBoard));
+    memset(material, 0, sizeof(material));
+    memset(see, 0, sizeof(see));
+
     for (auto i = Move(0); i != BOARD_CAPACITY; ++i)
         board[i] = is_ok(i) ? EMPTY : PIECE_INVALID;
 
-    // reset interval
     for (auto c = 0; c != COLOR_NB; ++c)
         for (auto d = Direction(0); d != DIRECTION_NB; ++d)
             for (auto i = Move(0); i != BOARD_CAPACITY; ++i)
@@ -75,7 +71,7 @@ Move Board::start_of(Move m, Direction d) const
 Move Board::end_of(Move m, Direction d) const
 {
     assert(is_ok(m));
-    
+
     while (in_board(m + D[d]))
         m += D[d];
     return m;
@@ -99,7 +95,7 @@ int Board::adiag_of(Move m) const
     return r == 0 ? file_of(s) : r + BOARD_SIDE - 1;
 }
 
-int Board::mdiag_index_of(Move m) const
+int Board::mdiag_index_on(Move m) const
 {
     assert(is_ok(m));
 
@@ -112,7 +108,7 @@ int Board::mdiag_index_of(Move m) const
     return ret;
 }
 
-int Board::adiag_index_of(Move m) const
+int Board::adiag_index_on(Move m) const
 {
     assert(is_ok(m));
 
@@ -158,13 +154,8 @@ void Board::restore_interval(Move m)
     Piece c = ~sideToMove - 1;
 
     for (auto d = 0; d != DIRECTION_NB; ++d)
-    {
         for (auto i = interval[c][d][m].start; i <= interval[c][d][m].end; i += D[d])
-        {
-            interval[c][d][i].start = interval[c][d][m].start;
-            interval[c][d][i].end = interval[c][d][m].end;
-        }
-    }
+            interval[c][d][i] = interval[c][d][m];
 }
 
 void Board::do_move(Move m)
@@ -173,6 +164,8 @@ void Board::do_move(Move m)
 
     pieceList[pieceCnt++] = m;
     board[m] = sideToMove;
+    update_vectorBoard(m);
+    update_interval(m);
     sideToMove = ~sideToMove;
 }
 
@@ -183,11 +176,14 @@ void Board::do_move(int r, int f)
 
 void Board::undo_move()
 {
-    if (pieceCnt > 0)
-    {
-        board[pieceList[--pieceCnt]] = EMPTY;
-        sideToMove = ~sideToMove;
-    }
+    if (pieceCnt <= 0)
+        return;
+
+    Move m = pieceList[--pieceCnt];
+    sideToMove = ~sideToMove;
+    restore_interval(m);
+    restore_vectorBoard(m);
+    board[m] = EMPTY;
 }
 
 std::ostream &operator<<(std::ostream &os, const Board &bd)
