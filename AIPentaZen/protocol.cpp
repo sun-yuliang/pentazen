@@ -18,7 +18,8 @@ namespace {
 void to_upper(std::string &str)
 {
     for (auto &c : str)
-        c = toupper(c);
+        if (isalpha(c))
+            c = toupper(c);
 }
 
 } // namespace
@@ -26,8 +27,7 @@ void to_upper(std::string &str)
 // Main loop.
 void loop(Board &bd)
 {
-    std::string cmd;
-    int r, f;
+    std::string cmd, tmp;
 
     while (true)
     {
@@ -36,8 +36,8 @@ void loop(Board &bd)
 
         if (cmd == "D")
         {
-            std::cin >> f >> r;
-            bd.do_move(r, f);
+            std::cin >> tmp;
+            bd.do_move(tmp);
             std::cout << bd << std::endl;
         }
 

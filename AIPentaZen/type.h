@@ -17,20 +17,25 @@
 #include <cmath>
 #include <stdint.h>
 
-#define FREESTYLE_MAIN_TABLE        0
+#define FREESTYLE_MAIN_TABLE         0
 
 // Board size constants
-constexpr int BOARD_SIDE          = 15;
-constexpr int BOARD_SIDE_BIT      = 5;
-constexpr int BOARD_SIDE_CAPACITY = 1 << BOARD_SIDE_BIT;
-constexpr int BOARD_CAPACITY      = BOARD_SIDE_CAPACITY * BOARD_SIDE_CAPACITY;
-constexpr int BOARD_BOUNDARY      = 4;
-constexpr int MAX_MOVE_SIZE       = BOARD_SIDE * BOARD_SIDE;
-constexpr int MAX_STACK_SIZE      = MAX_MOVE_SIZE + 1;
-constexpr int VECTOR_SIZE         = BOARD_SIDE * 6 - 2;
+constexpr int BOARD_SIDE           = 15;
+constexpr int BOARD_SIDE_BIT       = 5;
+constexpr int BOARD_SIDE_CAPACITY  = 1 << BOARD_SIDE_BIT;
+constexpr int BOARD_CAPACITY       = BOARD_SIDE_CAPACITY * BOARD_SIDE_CAPACITY;
+constexpr int BOARD_BOUNDARY       = 4;
+constexpr int MAX_MOVE_SIZE        = BOARD_SIDE * BOARD_SIDE;
+constexpr int MAX_STACK_SIZE       = MAX_MOVE_SIZE + 1;
+constexpr int VECTOR_SIZE          = BOARD_SIDE * 6 - 2;
 
 // Search constants
-constexpr int MAX_PLY             = 128;
+constexpr int MAX_PLY              = 128;
+
+// Display options
+constexpr int DISPLAY_BOARD        = 1;
+constexpr int DISPLAY_PIECE_LIST   = 1;
+constexpr int DISPLAY_SIDE_TO_MOVE = 1;
 
 // Direction constants
 constexpr int D[4] = {
@@ -193,5 +198,12 @@ template<typename T> inline T get_bits(T x, int a, int b)
 inline std::ostream &operator<<(std::ostream &os, Move m)
 {
     std::cout << "[" << rank_of(m) << " " << file_of(m) << "]"; 
+    return os;
+}
+
+inline std::ostream &operator<<(std::ostream &os, Piece p)
+{
+    std::cout << ((p == BLACK) ? "BLACK"
+                : (p == WHITE) ? "WHITE" : "INVALID");
     return os;
 }

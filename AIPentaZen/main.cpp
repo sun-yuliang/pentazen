@@ -14,16 +14,8 @@
 
 int main()
 {
-#if 0
-
     Board Bd;
     loop(Bd);
-
-#else
-
-    Board Bd;
-
-#endif
 
     return 0;
 }

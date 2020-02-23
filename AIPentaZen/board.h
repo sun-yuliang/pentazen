@@ -42,6 +42,7 @@ public:
     // Doing and undoing moves
     void do_move(Move m);
     void do_move(int r, int f);
+    void do_move(std::string s);
     void undo_move();
 
 private:

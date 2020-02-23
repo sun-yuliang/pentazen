@@ -10,6 +10,7 @@
 
 #include <iomanip>
 #include <memory.h>
+#include <string>
 
 #include "board.h"
 
@@ -158,9 +159,23 @@ void Board::restore_interval(Move m)
             interval[c][d][i] = interval[c][d][m];
 }
 
+void Board::do_move(int r, int f)
+{
+    assert(0 <= r && r < BOARD_SIDE);
+    assert(0 <= f && f < BOARD_SIDE);
+
+    do_move(make_move(r, f));
+}
+
+void Board::do_move(std::string s)
+{
+    do_move(BOARD_SIDE - stoi(s.substr(1, s.size() - 1)), toupper(s[0]) - 'A');
+}
+
 void Board::do_move(Move m)
 {
     assert(is_ok(m));
+    assert(board[m] == EMPTY);
 
     pieceList[pieceCnt++] = m;
     board[m] = sideToMove;
@@ -169,15 +184,9 @@ void Board::do_move(Move m)
     sideToMove = ~sideToMove;
 }
 
-void Board::do_move(int r, int f)
-{
-    do_move(make_move(r, f));
-}
-
 void Board::undo_move()
 {
-    if (pieceCnt <= 0)
-        return;
+    assert(pieceCnt > 0);
 
     Move m = pieceList[--pieceCnt];
     sideToMove = ~sideToMove;
@@ -190,26 +199,37 @@ std::ostream &operator<<(std::ostream &os, const Board &bd)
 {
     Move m;
 
-    for (auto r = 0; r != BOARD_SIDE; ++r)
+    if (DISPLAY_BOARD)
     {
-        std::cout << std::setw(2) << r;
-        for (auto f = 0; f != BOARD_SIDE; ++f)
+        for (auto r = 0; r != BOARD_SIDE; ++r)
         {
-            m = make_move(r, f);
+            for (auto f = 0; f != BOARD_SIDE; ++f)
+            {
+                m = make_move(r, f);
 
-            if (bd.board[m] == BLACK)
-                std::cout << "   X";
-            else if (bd.board[m] == WHITE)
-                std::cout << "   O";
-            else if (bd.board[m] == EMPTY)
-                std::cout << "   .";
+                if (bd.board[m] == BLACK)
+                    std::cout << "X ";
+                else if (bd.board[m] == WHITE)
+                    std::cout << "O ";
+                else if (bd.board[m] == EMPTY)
+                    std::cout << ". ";
+            }
+            std::cout << r + 1 << std::endl;
         }
-        std::cout << std::endl << std::endl;
+
+        for (auto i = 0; i != BOARD_SIDE; ++i)
+            std::cout << std::left << std::setw(2) << static_cast<char>('A' + i) << std::right;
     }
 
-    std::cout << "  ";
-    for (auto i = 0; i != BOARD_SIDE; ++i)
-        std::cout << std::setw(4) << i;
-    
+    if (DISPLAY_PIECE_LIST)
+    {
+        std::cout << std::endl << bd.pieceCnt << (bd.pieceCnt < 2 ? " move " : " moves ");
+        for (auto i = Move(0); i != bd.pieceCnt; ++i)
+            std::cout << bd.pieceList[i];
+    }
+
+    if (DISPLAY_SIDE_TO_MOVE)
+        std::cout << std::endl << "side to move " << bd.sideToMove;
+
     return os;
 }
