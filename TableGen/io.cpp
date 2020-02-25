@@ -1,6 +1,8 @@
 #include "io.h"
 #include "line.h"
 
+#include <algorithm>
+
 namespace {
 
 // Return merged position info
@@ -34,9 +36,41 @@ uint16_t merged_position_info(Line &line, const int pos)
 // Output one line in MainTable
 void output_table(Line &line)
 {
-    for (auto i = 0; i != MATERIAL_NB; ++i)
-        std::cout << Line::MatTable[line.index()][i] << ", ";
+    int tmp, cnt = 0;
 
+    // skip lower level materials when C6, C5 or F4 exist
+    for (auto i = C6; i <= F4; ++i)
+    {
+        if (Line::MatTable[line.index()][i] > 0)
+        {
+            std::cout << i << ", ";
+            ++cnt;
+            goto A;
+        }
+    }
+
+    // output other materials
+    for (auto i = B4; i <= B1; ++i)
+    {
+        // output one F3 when there are multiple F3s
+        tmp = i == F3 ? std::min(Line::MatTable[line.index()][i], 1)
+                      : Line::MatTable[line.index()][i];
+
+        while (tmp--)
+        {
+            std::cout << i << ", ";
+            ++cnt;
+        }
+    }
+A:
+    // fill with material null
+    if (cnt > MATERIAL_CAPACITY)
+        std::cerr << "material capacity is too small" << std::endl << line << std::endl;
+
+    for (auto i = cnt; i != MATERIAL_CAPACITY; ++i)
+        std::cout << MATERIAL_NULL << ", ";
+
+    // output remaining info
     for (auto i = 0; i != MAX_LEN; ++i)
     {
         std::cout << merged_position_info(line, i);
@@ -49,13 +83,13 @@ void output_table(Line &line)
 
 } // namespace
 
-// Output MainTable in header file format
+// Output the whole MainTable in c header file format
 void output_table()
 {
     Line line;
 
     std::cout << "#include <stdint.h>" << std::endl << std::endl;
-    std::cout << "static uint16_t MainTable[" << MAX_SIZE << "][" << MATERIAL_NB + MAX_LEN << "] = {" << std::endl;
+    std::cout << "static uint16_t MainTable[" << MAX_SIZE << "][" << MATERIAL_CAPACITY + MAX_LEN << "] = {" << std::endl;
 
     for (auto i = 0; i <= MAX_LEN; ++i)
         for (auto j = 0; j != (1 << i); ++j)
