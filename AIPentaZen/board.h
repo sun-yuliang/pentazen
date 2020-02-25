@@ -14,13 +14,20 @@
 
 #include "type.h"
 
+enum Operation {
+    INC,
+    DEC
+};
+
 struct Interval {
 
+    // Inclusive bound indices
     int start;
     int end;
 
     Interval() = default;
-    int length() { return end - start; }
+    void init(int s, int e) { start = s; end = e; }
+    int length() { return end - start + 1; }
 };
 
 class Board {
@@ -47,20 +54,19 @@ public:
 
 private:
     // Helper tables
-    int indexOfTable[BOARD_CAPACITY][DIRECTION_NB];
-    int indexOnTable[BOARD_CAPACITY][DIRECTION_NB];
+    int indexOfTable[MOVE_CAPACITY][DIRECTION_NB];
+    int indexOnTable[MOVE_CAPACITY][DIRECTION_NB];
 
     // High level helpers
     void reset();
     bool in_board(Move m) const;
     int index_of(Move m, Direction d) const;
     int index_on(Move m, Direction d) const;
-    int query_vectorBoard(int ind, Direction d, const Interval &itv) const;
-    int query_see(Piece p, Move m, Direction d, MaterialMask mm) const;
-    void update_vectorBoard(Move m);
-    void restore_vectorBoard(Move m);
     void update_interval(Move m);
     void restore_interval(Move m);
+    void update_vectorBoard(Move m);
+    void restore_vectorBoard(Move m);
+    void update_material_see(Move m);
 
     // Low level helpers
     Move start_of(Move m, Direction d) const;
@@ -70,16 +76,23 @@ private:
     int mdiag_index_on(Move m) const;
     int adiag_index_on(Move m) const;
     int index_of_helper(Move m, Direction d) const;
+    int index_on_helper(Move m, Direction d) const;
+
+    int query_vectorBoard(Piece p, int vind, Interval &itv) const;
+    int query_see(Piece p, int vind, int sind, MaterialMask mm) const;
+    template<Operation> void line_update(Piece p, int vind, Interval &itv);
 
     // Data members
     int pieceCnt;
     Piece sideToMove;
-    Move pieceList[MAX_MOVE_SIZE];
-    Piece board[BOARD_CAPACITY];
-    uint32_t vectorBoard[COLOR_NB][VECTOR_SIZE];
-    Interval interval[COLOR_NB][DIRECTION_NB][BOARD_CAPACITY];
-    uint16_t material[MAX_STACK_SIZE][COLOR_NB][MATERIAL_NB];
-    uint16_t see[COLOR_NB][VECTOR_SIZE][BOARD_SIDE];
+    Piece oppoToMove;
+    Move pieceList[MOVE_SIZE];
+    Piece board[MOVE_CAPACITY];
+    int16_t materialInc[PIECE_NB][MATERIAL_NB];
+    int16_t material[STACK_SIZE][PIECE_NB][MATERIAL_NB];
+    uint32_t vectorBoard[PIECE_NB][VECTOR_SIZE];
+    Interval interval[PIECE_NB][VECTOR_SIZE][BOARD_SIDE];
+    uint16_t see[PIECE_NB][VECTOR_SIZE][BOARD_SIDE];
 };
 
 std::ostream &operator<<(std::ostream &os, const Board &bd);
@@ -102,23 +115,23 @@ inline int Board::index_on(Move m, Direction d) const
 inline void Board::update_vectorBoard(Move m)
 {
     for (auto d = Direction(0); d != DIRECTION_NB; ++d)
-        set_bit<uint32_t>(vectorBoard[sideToMove - 1][index_of(m, d)], index_on(m, d));
+        set_bit<uint32_t>(vectorBoard[sideToMove][index_of(m, d)], index_on(m, d));
 }
 
 inline void Board::restore_vectorBoard(Move m)
 {
     for (auto d = Direction(0); d != DIRECTION_NB; ++d)
-        reset_bit<uint32_t>(vectorBoard[sideToMove - 1][index_of(m, d)], index_on(m, d));
+        reset_bit<uint32_t>(vectorBoard[sideToMove][index_of(m, d)], index_on(m, d));
 }
 
-inline int Board::query_vectorBoard(int ind, Direction d, const Interval &itv) const
+inline int Board::query_vectorBoard(Piece p, int vind, Interval &itv) const
 {
-    return get_bits<uint32_t>(vectorBoard[ind][d], itv.start, itv.end);
+    return get_bits<uint32_t>(vectorBoard[p][vind], itv.start, itv.end);
 }
 
-inline int Board::query_see(Piece p, Move m, Direction d, MaterialMask mm) const
+inline int Board::query_see(Piece p, int vind, int sind, MaterialMask mm) const
 {
-    return see[p - 1][index_of(m, d)][index_on(m, d)] & mm;
+    return see[p][vind][sind] & mm;
 }
 
 inline int Board::query(Piece p, Material m) const
@@ -130,6 +143,6 @@ inline int Board::query(Piece p, Move m, MaterialMask mm) const
 {
     int ret = 0;
     for (auto d = Direction(0); d != DIRECTION_NB; ++d)
-        ret += query_see(p, m, d, mm);
+        ret += query_see(p, index_of(m, d), index_on(m, d), mm);
     return ret;
 }

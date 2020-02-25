@@ -9,7 +9,6 @@
  */
 
 #include <iostream>
-#include <string>
 
 #include "protocol.h"
 
@@ -24,7 +23,6 @@ void to_upper(std::string &str)
 
 } // namespace
 
-// Main loop.
 void loop(Board &bd)
 {
     std::string cmd, tmp;
@@ -33,6 +31,12 @@ void loop(Board &bd)
     {
         std::cin >> cmd;
         to_upper(cmd);
+
+        if (cmd == "RESET")
+        {
+            bd.init();
+            std::cout << bd << std::endl;
+        }
 
         if (cmd == "D")
         {

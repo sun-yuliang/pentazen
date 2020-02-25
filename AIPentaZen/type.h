@@ -23,10 +23,8 @@
 constexpr int BOARD_SIDE           = 15;
 constexpr int BOARD_SIDE_BIT       = 5;
 constexpr int BOARD_SIDE_CAPACITY  = 1 << BOARD_SIDE_BIT;
-constexpr int BOARD_CAPACITY       = BOARD_SIDE_CAPACITY * BOARD_SIDE_CAPACITY;
 constexpr int BOARD_BOUNDARY       = 4;
-constexpr int MAX_MOVE_SIZE        = BOARD_SIDE * BOARD_SIDE;
-constexpr int MAX_STACK_SIZE       = MAX_MOVE_SIZE + 1;
+constexpr int STACK_SIZE           = BOARD_SIDE * BOARD_SIDE + 1;
 constexpr int VECTOR_SIZE          = BOARD_SIDE * 6 - 2;
 
 // Search constants
@@ -36,6 +34,7 @@ constexpr int MAX_PLY              = 128;
 constexpr int DISPLAY_BOARD        = 1;
 constexpr int DISPLAY_PIECE_LIST   = 1;
 constexpr int DISPLAY_SIDE_TO_MOVE = 1;
+constexpr int DISPLAY_MATERIAL     = 1;
 
 // Direction constants
 constexpr int D[4] = {
@@ -46,17 +45,18 @@ constexpr int D[4] = {
 };
 
 enum Move : uint16_t {
-    MOVE_NULL    = 0,
-    MOVE_INVALID = 1024
+    MOVE_NULL       = 0,
+    MOVE_SIZE       = BOARD_SIDE * BOARD_SIDE,
+    MOVE_CAPACITY   = BOARD_SIDE_CAPACITY * BOARD_SIDE_CAPACITY
 };
 
 // BLACK refers to the first move side, not necessary to be black.
 // Same as WHITE.
 enum Piece {
-    EMPTY         = 0,
-    BLACK         = 1,
-    WHITE         = 2,
-    COLOR_NB      = 2,
+    BLACK         = 0,
+    WHITE         = 1,
+    PIECE_NB      = 2,
+    EMPTY         = 2,
     PIECE_INVALID = 3
 };
 
@@ -137,6 +137,8 @@ ENABLE_ADDITION_OPERATORS_ON(Move)
 ENABLE_ADDITION_OPERATORS_ON(Piece)
 ENABLE_ADDITION_OPERATORS_ON(Score)
 ENABLE_ADDITION_OPERATORS_ON(Direction)
+ENABLE_ADDITION_OPERATORS_ON(Material)
+ENABLE_ADDITION_OPERATORS_ON(MaterialMask)
 ENABLE_SCALAR_OPERATORS_ON(Score)
 
 constexpr int rank_of(Move m)
@@ -167,7 +169,7 @@ inline int distance_between(Move m1, Move m2)
 
 constexpr Piece operator~(Piece c)
 {
-    return static_cast<Piece>(c ^ PIECE_INVALID);
+    return static_cast<Piece>(c ^ WHITE);
 }
 
 constexpr Score vcx_in(int ply)
@@ -180,19 +182,20 @@ constexpr Score vcxed_in(int ply)
     return -SCORE_VCX + ply;
 }
 
-template<typename T> inline void set_bit(T &x, int a)
+template<typename T> inline void set_bit(T &tar, int a)
 {
-    x |= 1 << a;
+    tar |= 1u << a;
 }
 
-template<typename T> inline void reset_bit(T &x, int a)
+template<typename T> inline void reset_bit(T &tar, int a)
 {
-    x &= ~(1 << a);
+    tar &= ~(1u << a);
 }
 
-template<typename T> inline T get_bits(T x, int a, int b)
+// Inclusive bound a to b
+template<typename T> inline T get_bits(T tar, int a, int b)
 {
-    return (x >> a) & ((1 << (b - a + 1)) - 1);
+    return (tar >> a) & ((1u << (b - a + 1)) - 1);
 }
 
 inline std::ostream &operator<<(std::ostream &os, Move m)
@@ -204,6 +207,6 @@ inline std::ostream &operator<<(std::ostream &os, Move m)
 inline std::ostream &operator<<(std::ostream &os, Piece p)
 {
     std::cout << ((p == BLACK) ? "BLACK"
-                : (p == WHITE) ? "WHITE" : "INVALID");
+                : (p == WHITE) ? "WHITE" : "ERROR");
     return os;
 }
