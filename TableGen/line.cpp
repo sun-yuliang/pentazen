@@ -138,7 +138,7 @@ bool Line::check_promotion(const Material m, const int pos)
         ret = true;
         for (Material i = C5; !prior_to(demote(m), i); ++i)
         {
-            if (i == m)
+            if (i == m || i == demote(m))
                 continue;
 
             take(pos);

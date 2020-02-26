@@ -79,7 +79,7 @@ private:
     int index_on_helper(Move m, Direction d) const;
 
     int query_vectorBoard(Piece p, int vind, Interval &itv) const;
-    int query_see(Piece p, int vind, int sind, MaterialMask mm) const;
+    bool query_see(Piece p, int vind, int sind, MaterialMask mm) const;
     template<Operation> void line_update(Piece p, int vind, Interval &itv);
 
     // Data members
@@ -129,7 +129,7 @@ inline int Board::query_vectorBoard(Piece p, int vind, Interval &itv) const
     return get_bits<uint32_t>(vectorBoard[p][vind], itv.start, itv.end);
 }
 
-inline int Board::query_see(Piece p, int vind, int sind, MaterialMask mm) const
+inline bool Board::query_see(Piece p, int vind, int sind, MaterialMask mm) const
 {
     return see[p][vind][sind] & mm;
 }

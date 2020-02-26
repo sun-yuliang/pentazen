@@ -92,6 +92,8 @@ enum Material {
     F1,
     B1,
     MATERIAL_NB = 10,
+    MATERIAL_NULL = 11,
+    MATERIAL_CAPACITY = 5
 };
 
 enum MaterialMask {

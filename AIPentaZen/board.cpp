@@ -174,18 +174,27 @@ void Board::restore_interval(Move m)
 
 template<> void Board::line_update<INC>(Piece p, int vind, Interval &itv)
 {
-    int mind;
+    int mind, tmp, len = itv.length();
 
-    if (itv.length() < 5)
+    if (len < 5)
         return;
 
-    if ((mind = query_vectorBoard(p, vind, itv)) == 0)
-        return;
+    tmp = query_vectorBoard(p, vind, itv);
+    mind = tmp + (1 << len) - 1;
     
-    mind += (1 << itv.length()) - 1;
-    
-    for (auto i = 0; i != MATERIAL_NB; ++i)
-        materialInc[p][i] += MainTable[mind][i];
+    if (tmp != 0)
+    {
+        for (auto i = 0; i != MATERIAL_CAPACITY; ++i)
+        {
+            if (MainTable[mind][i] == MATERIAL_NULL)
+                break;
+            else
+                ++materialInc[p][MainTable[mind][i]];
+        }
+    }
+
+    for (auto i = 0; i != len; ++i)
+        see[p][vind][i + itv.start] = MainTable[mind][i + MATERIAL_CAPACITY];
 }
 
 template<> void Board::line_update<DEC>(Piece p, int vind, Interval &itv)
@@ -200,8 +209,13 @@ template<> void Board::line_update<DEC>(Piece p, int vind, Interval &itv)
     
     mind += (1 << itv.length()) - 1;
  
-    for (auto i = 0; i != MATERIAL_NB; ++i)
-        materialInc[p][i] -= MainTable[mind][i];
+    for (auto i = 0; i != MATERIAL_CAPACITY; ++i)
+    {
+        if (MainTable[mind][i] == MATERIAL_NULL)
+            break;
+        else
+            --materialInc[p][MainTable[mind][i]];
+    }
 }
 
 void Board::update_material_see(Move m)
@@ -292,11 +306,15 @@ std::ostream &operator<<(std::ostream &os, const Board &bd)
                 m = make_move(r, f);
 
                 if (bd.board[m] == BLACK)
-                    std::cout << "X ";
+                    std::cout << "X";
                 else if (bd.board[m] == WHITE)
-                    std::cout << "O ";
+                    std::cout << "O";
+                else if (bd.query(WHITE, m, F3a))
+                    std::cout << "*";
                 else if (bd.board[m] == EMPTY)
-                    std::cout << ". ";
+                    std::cout << ".";
+                
+                std::cout << " ";
             }
             std::cout << BOARD_SIDE - r << std::endl;
         }
@@ -325,10 +343,6 @@ std::ostream &operator<<(std::ostream &os, const Board &bd)
                 std::cout << std::setw(3) << bd.query(p, i);
         }
     }
-
-    Move tmp = make_move(7, 7);
-    Interval itv = bd.interval[BLACK][bd.index_of(tmp, D_RANK)][bd.index_on(tmp, D_RANK)];
-    std::cout << "[" << itv.start << " " << itv.end << "]";
 
     return os;
 }

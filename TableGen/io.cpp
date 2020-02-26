@@ -53,8 +53,8 @@ void output_table(Line &line)
     for (auto i = B4; i <= B1; ++i)
     {
         // output one F3 when there are multiple F3s
-        tmp = i == F3 ? std::min(Line::MatTable[line.index()][i], 1)
-                      : Line::MatTable[line.index()][i];
+        tmp = (i == F3 ? std::min(Line::MatTable[line.index()][i], 1)
+                       : Line::MatTable[line.index()][i]);
 
         while (tmp--)
         {
@@ -71,13 +71,10 @@ A:
         std::cout << MATERIAL_NULL << ", ";
 
     // output remaining info
-    for (auto i = 0; i != MAX_LEN; ++i)
+    for (auto i = line.size() - 1; i >= 0; --i)
     {
         std::cout << merged_position_info(line, i);
-        if (i == MAX_LEN - 1)
-            std::cout << " ";
-        else
-            std::cout << ", ";
+        std::cout << (i == 0 ? " " : ", ");
     }
 }
 

@@ -10,7 +10,10 @@ unsigned long get_ms()
 
 int main()
 {
-#if 0
+#if 1
+    generate(RENJU);
+    output_table();
+#else
     unsigned long t1, t2;
 
     t1 = get_ms();
@@ -18,12 +21,7 @@ int main()
     t2 = get_ms();
 
     print_debug(MAX_LEN);
-    std::cout << t2 - t1 << std::endl;
-#endif
-
-#if 1
-    generate(RENJU);
-    output_table();
+    // std::cout << t2 - t1 << std::endl;
 #endif
 
     return 0;
