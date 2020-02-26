@@ -30,12 +30,6 @@ constexpr int VECTOR_SIZE          = BOARD_SIDE * 6 - 2;
 // Search constants
 constexpr int MAX_PLY              = 128;
 
-// Display options
-constexpr int DISPLAY_BOARD        = 1;
-constexpr int DISPLAY_PIECE_LIST   = 1;
-constexpr int DISPLAY_SIDE_TO_MOVE = 1;
-constexpr int DISPLAY_MATERIAL     = 1;
-
 // Direction constants
 constexpr int D[4] = {
     1,                            // right
@@ -113,26 +107,27 @@ enum MaterialMask {
     B2d = 8192,
     F1d = 16384,
     B1d = 32768,
-    MATERIAL_MASK_NB = 16
+    MATERIAL_MASK_NB = 16,
+    MATERIAL_MASK_NULL = 0
 };
 
-#define ENABLE_ADDITION_OPERATORS_ON(T)                                                                   \
-constexpr T operator+(T d1, T d2) { return static_cast<T>(static_cast<int>(d1) + static_cast<int>(d2)); } \
-constexpr T operator-(T d1, T d2) { return static_cast<T>(static_cast<int>(d1) - static_cast<int>(d2)); } \
-constexpr T operator+(T d, int i) { return static_cast<T>(static_cast<int>(d) + i); }                     \
-constexpr T operator-(T d, int i) { return static_cast<T>(static_cast<int>(d) - i); }                     \
-constexpr T operator-(T d)        { return static_cast<T>(-static_cast<int>(d)); }                        \
-inline T& operator+=(T& d1, T d2) { return d1 = d1 + d2; }                                                \
-inline T& operator-=(T& d1, T d2) { return d1 = d1 - d2; }                                                \
-inline T& operator+=(T& d, int i) { return d = d + i; }                                                   \
-inline T& operator-=(T& d, int i) { return d = d - i; }                                                   \
-inline T& operator++(T& d)        { return d = d + 1; }                                                   \
+#define ENABLE_ADDITION_OPERATORS_ON(T)                                                      \
+constexpr T operator+(T d1, T d2) { return T(static_cast<int>(d1) + static_cast<int>(d2)); } \
+constexpr T operator-(T d1, T d2) { return T(static_cast<int>(d1) - static_cast<int>(d2)); } \
+constexpr T operator+(T d, int i) { return T(static_cast<int>(d) + i); }                     \
+constexpr T operator-(T d, int i) { return T(static_cast<int>(d) - i); }                     \
+constexpr T operator-(T d)        { return T(-static_cast<int>(d)); }                        \
+inline T& operator+=(T& d1, T d2) { return d1 = d1 + d2; }                                   \
+inline T& operator-=(T& d1, T d2) { return d1 = d1 - d2; }                                   \
+inline T& operator+=(T& d, int i) { return d = d + i; }                                      \
+inline T& operator-=(T& d, int i) { return d = d - i; }                                      \
+inline T& operator++(T& d)        { return d = d + 1; }                                      \
 inline T& operator--(T& d)        { return d = d - 1; }
 
-#define ENABLE_SCALAR_OPERATORS_ON(T)                                                                     \
-constexpr T operator*(T d, int i) { return static_cast<T>(static_cast<int>(d) * i); }                     \
-constexpr T operator/(T d, int i) { return static_cast<T>(static_cast<int>(d) / i); }                     \
-inline T& operator*=(T& d, int i) { return d = d * i; }                                                   \
+#define ENABLE_SCALAR_OPERATORS_ON(T)                                                        \
+constexpr T operator*(T d, int i) { return T(static_cast<int>(d) * i); }                     \
+constexpr T operator/(T d, int i) { return T(static_cast<int>(d) / i); }                     \
+inline T& operator*=(T& d, int i) { return d = d * i; }                                      \
 inline T& operator/=(T& d, int i) { return d = d / i; }
 
 ENABLE_ADDITION_OPERATORS_ON(Move)

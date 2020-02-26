@@ -34,7 +34,6 @@ class Board {
     friend std::ostream &operator<<(std::ostream &os, const Board &bd);
 
 public:
-
     Board();
     Board(const Board&) = delete;
     Board &operator=(const Board&) = delete;
@@ -95,6 +94,15 @@ private:
     Interval interval[PIECE_NB][VECTOR_SIZE][BOARD_SIDE];
     uint16_t see[PIECE_NB][VECTOR_SIZE][BOARD_SIDE];
     uint16_t seeStack[STACK_SIZE][PIECE_NB][DIRECTION_NB][BOARD_SIDE];
+
+public:
+    // Display options
+    static bool DisplayBoard;
+    static bool DisplayPieceList;
+    static bool DisplaySideToMove;
+    static bool DisplayMaterial;
+    static Piece TargetPiece;
+    static MaterialMask TargetMM;
 };
 
 std::ostream &operator<<(std::ostream &os, const Board &bd);

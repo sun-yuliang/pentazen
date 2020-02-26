@@ -18,6 +18,13 @@
 int Board::indexOfTable[MOVE_CAPACITY][DIRECTION_NB];
 int Board::indexOnTable[MOVE_CAPACITY][DIRECTION_NB];
 
+bool Board::DisplayBoard;
+bool Board::DisplayPieceList;
+bool Board::DisplaySideToMove;
+bool Board::DisplayMaterial;
+Piece Board::TargetPiece;
+MaterialMask Board::TargetMM;
+
 Board::Board()
 {
     // Generate essential helper tables. These tables must be generated
@@ -32,6 +39,14 @@ Board::Board()
     
     // Reset the board
     reset();
+
+    // Disable all display options
+    DisplayBoard = false;
+    DisplayPieceList = false;
+    DisplaySideToMove = false;
+    DisplayMaterial = false;
+    TargetPiece = BLACK;
+    TargetMM = MATERIAL_MASK_NULL;
 }
 
 void Board::init()
@@ -313,7 +328,7 @@ std::ostream &operator<<(std::ostream &os, const Board &bd)
 {
     Move m;
 
-    if (DISPLAY_BOARD)
+    if (Board::DisplayBoard)
     {
         for (auto r = 0; r != BOARD_SIDE; ++r)
         {
@@ -325,7 +340,7 @@ std::ostream &operator<<(std::ostream &os, const Board &bd)
                     std::cout << "X";
                 else if (bd.board[m] == WHITE)
                     std::cout << "O";
-                else if (bd.query(WHITE, m, F3a))
+                else if (bd.query(Board::TargetPiece, m, Board::TargetMM))
                     std::cout << "*";
                 else if (bd.board[m] == EMPTY)
                     std::cout << ".";
@@ -339,17 +354,17 @@ std::ostream &operator<<(std::ostream &os, const Board &bd)
             std::cout << std::left << std::setw(2) << static_cast<char>('A' + i) << std::right;
     }
 
-    if (DISPLAY_PIECE_LIST)
+    if (Board::DisplayPieceList)
     {
         std::cout << std::endl << bd.pieceCnt << (bd.pieceCnt < 2 ? " move " : " moves ");
         for (auto i = Move(0); i != bd.pieceCnt; ++i)
             std::cout << bd.pieceList[i];
     }
 
-    if (DISPLAY_SIDE_TO_MOVE)
+    if (Board::DisplaySideToMove)
         std::cout << std::endl << "side to move " << bd.sideToMove;
 
-    if (DISPLAY_MATERIAL)
+    if (Board::DisplayMaterial)
     {
         std::cout << std::endl << "      C6 C5 F4 B4 F3 B3 F2 B2 F1 B1";
         for (auto p = Piece(0); p != PIECE_NB; ++p)

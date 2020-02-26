@@ -32,13 +32,37 @@ void loop(Board &bd)
         std::cin >> cmd;
         to_upper(cmd);
 
+#ifndef NDEBUG
         if (cmd == "RESET")
-        {
             bd.init();
-            std::cout << bd << std::endl;
+
+        else if (cmd == "DISPLAYALL")
+        {
+            Board::DisplayBoard = true;
+            Board::DisplayPieceList = true;
+            Board::DisplaySideToMove = true;
+            Board::DisplayMaterial = true;
         }
 
-        if (cmd == "D")
+        else if (cmd == "TARGETPIECE")
+        {
+            std::cin >> tmp;
+            Board::TargetPiece = Piece(stoi(tmp));
+        }
+
+        else if (cmd == "TARGETMM")
+        {
+            std::cin >> tmp;
+            Board::TargetMM = MaterialMask(stoi(tmp));
+        }
+
+        else if (cmd == "D")
+        {
+            std::cin >> tmp;
+            bd.do_move(tmp);
+        }
+
+        else if (cmd == "DP")
         {
             std::cin >> tmp;
             bd.do_move(tmp);
@@ -46,6 +70,9 @@ void loop(Board &bd)
         }
 
         else if (cmd == "U")
+            bd.undo_move();
+        
+        else if (cmd == "UP")
         {
             bd.undo_move();
             std::cout << bd << std::endl;
@@ -56,5 +83,6 @@ void loop(Board &bd)
         
         else if (cmd == "EXIT")
             break;
+#endif
     }
 }
