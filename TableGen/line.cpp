@@ -13,11 +13,13 @@ int num_of(const std::string &str, const std::string &s)
 {
     std::string::size_type pos = 0;
     int cnt = 0;
+
     while ((pos = str.find(s, pos)) != std::string::npos)
     {
         ++pos;
         ++cnt;
     }
+
     return cnt;
 }
 
@@ -25,40 +27,31 @@ int num_of(const std::string &str, const std::string &s)
 int pop_cnt(const std::string &str)
 {
     int ret = 0;
+
     for (auto &i : str)
         if (i == '1')
             ++ret;
+
     return ret;
 }
 
-// Generate one type of material info of one length
-template<Rule r> void generate(const Material m, const int len)
+// Generate all types of materials info of one length
+template<Rule r> void generate(int len)
 {
     Line line;
-    for (auto i = 0; i != (1 << len); ++i)
-    {
-        line.init(i, len);
-        line.MatTable[line.index()][m] = line.check<r>(m);
-    }
-}
 
-// Generate all types of materials info of one length
-template<Rule r> void generate(const int len)
-{
     for (auto i = C6; i != MATERIAL_NB; ++i)
-        generate<r>(i, len);
+        for (auto j = 0; j != (1 << len); ++j)
+        {
+            line.init(j, len);
+            line.MatTable[line.index()][i] = line.check<r>(i);
+        }
 }
 
 } // namespace
 
-std::ostream &operator<<(std::ostream &os, const Line &l)
-{
-    os << l.lstr;
-    return os;
-}
-
 // Initialize the line with index and length
-void Line::init(const uint32_t ind, const int len)
+void Line::init(uint32_t ind, int len)
 {
     lstr.clear();
     for (auto i = len - 1; i >= 0; --i)
@@ -70,8 +63,10 @@ int Line::index() const
 {
     int res = 0; 
     auto sz = lstr.size();
+
     for (size_t i = 0; i != sz; ++i)
         res += (lstr[i] - '0') << (sz - 1 - i);
+
     return res + (1 << sz) - 1;
 }
 
@@ -79,6 +74,7 @@ int Line::index() const
 int Line::piece_avail() const
 {
     int ret = pop_cnt(lstr);
+
     for (auto i =  C5; i != MATERIAL_NB; ++i)
     {
         if (i == F3)
@@ -86,6 +82,7 @@ int Line::piece_avail() const
         else
             ret -= MatTable[index()][i] * piece_req_of(i);
     }
+
     return ret;
 }
 
@@ -122,7 +119,7 @@ template<> int Line::check_F4<RENJU>() const
 
 // Return true if material m increases when adding one piece at pos.
 // Return false if pos is not empty.
-bool Line::check_promotion(const Material m, const int pos)
+bool Line::check_promotion(Material m, int pos)
 {
     if (!is_empty(pos))
         return false;
@@ -133,7 +130,7 @@ bool Line::check_promotion(const Material m, const int pos)
     tmp = lookup(m);
     fill(pos);
 
-    if (lookup(m) - tmp > 0)
+    if (lookup(m) > tmp)
     {
         ret = true;
         for (Material i = C5; !prior_to(demote(m), i); ++i)
@@ -145,21 +142,21 @@ bool Line::check_promotion(const Material m, const int pos)
             tmp = lookup(i);
             fill(pos);
 
-            if (lookup(i) - tmp < 0)
+            if (lookup(i) < tmp)
             {
                 ret = false;
                 break;
             }
         }
     }
-    take(pos);
 
+    take(pos);
     return ret;
 }
 
 // Return true if material m decreases when adding one piece at pos.
 // Return false if pos is not empty.
-bool Line::check_defend(const Material m, const int pos)
+bool Line::check_defend(Material m, int pos)
 {
     if (!is_empty(pos))
         return false;
@@ -169,11 +166,11 @@ bool Line::check_defend(const Material m, const int pos)
     left.init(lstr.substr(0, pos));
     right.init(lstr.substr(pos + 1, lstr.size() - 1 - pos));
 
-    return left.lookup(m) + right.lookup(m) - lookup(m) < 0 ? true : false;
+    return left.lookup(m) + right.lookup(m) < lookup(m) ? true : false;
 }
 
 // Return the number of material m
-template<Rule r> int Line::check(const Material m)
+template<Rule r> int Line::check(Material m)
 {
     int tmp = 0, ret = 0;
 
@@ -189,12 +186,15 @@ template<Rule r> int Line::check(const Material m)
     else
         for (unsigned int i = 0; i != lstr.size(); ++i)
         {
+            // This judgement is essential here but the reason is forgotten...
             if (piece_avail() < piece_req_of(m))
                 break;
+
             if (check_promotion(promote(m), i))
                 ++tmp;
         }
 
+    // Adjust to meaningful number
     switch(m)
     {
         case C6:
@@ -217,6 +217,7 @@ template<Rule r> int Line::check(const Material m)
             break;
     }
 
+    // Restrict according to piece requirement
     if (m == F3)
         ret = tmp;
     else
@@ -227,7 +228,7 @@ template<Rule r> int Line::check(const Material m)
 }
 
 // Generate all tables
-void generate(const Rule r)
+void generate(Rule r)
 {
     memset(Line::MatTable, 0, sizeof(Line::MatTable));
 
@@ -238,4 +239,10 @@ void generate(const Rule r)
     else if (r == RENJU)
         for (auto i = MIN_LEN; i <= MAX_LEN; ++i)
             generate<RENJU>(i);
+}
+
+std::ostream &operator<<(std::ostream &os, const Line &l)
+{
+    os << l.lstr;
+    return os;
 }

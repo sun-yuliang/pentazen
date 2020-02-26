@@ -38,44 +38,42 @@ void output_table(Line &line)
 {
     int tmp, cnt = 0;
 
-    // skip lower level materials when C6, C5 or F4 exist
+    // Skip lower level materials when C6, C5 or F4 exist
     for (auto i = C6; i <= F4; ++i)
     {
         if (Line::MatTable[line.index()][i] > 0)
         {
-            std::cout << i << ", ";
+            std::cout << " " << i;
             ++cnt;
             goto A;
         }
     }
 
-    // output other materials
+    // Output other materials
     for (auto i = B4; i <= B1; ++i)
     {
-        // output one F3 when there are multiple F3s
+        // Output one F3 when there are multiple F3s
         tmp = (i == F3 ? std::min(Line::MatTable[line.index()][i], 1)
                        : Line::MatTable[line.index()][i]);
 
         while (tmp--)
         {
-            std::cout << i << ", ";
+            std::cout << (cnt == 0 ? " " : ", ") << i;
             ++cnt;
         }
     }
 A:
-    // fill with material null
+    // Program crashes when this message is printed
     if (cnt > MATERIAL_CAPACITY)
         std::cerr << "material capacity is too small" << std::endl << line << std::endl;
 
-    for (auto i = cnt; i != MATERIAL_CAPACITY; ++i)
-        std::cout << MATERIAL_NULL << ", ";
+    // Fill with material null
+    while (cnt < 5)
+        std::cout << (cnt++ == 0 ? " " : ", ") << MATERIAL_NULL;
 
-    // output remaining info
+    // Output remaining info. The order must be reversed.
     for (auto i = line.size() - 1; i >= 0; --i)
-    {
-        std::cout << merged_position_info(line, i);
-        std::cout << (i == 0 ? " " : ", ");
-    }
+        std::cout << ", " << merged_position_info(line, i);
 }
 
 } // namespace
@@ -86,25 +84,25 @@ void output_table()
     Line line;
 
     std::cout << "#include <stdint.h>" << std::endl << std::endl;
-    std::cout << "static uint16_t MainTable[" << MAX_SIZE << "][" << MATERIAL_CAPACITY + MAX_LEN << "] = {" << std::endl;
+    std::cout << "static uint16_t MainTable[" << MAX_SIZE << "][" << MATERIAL_CAPACITY + MAX_LEN << "] = {"; 
 
     for (auto i = 0; i <= MAX_LEN; ++i)
         for (auto j = 0; j != (1 << i); ++j)
         {
-            std::cout << "    { ";
+            if (i != 0)
+                std::cout << ",";
+            std::cout << std::endl << "    {";
 
             line.init(j, i);
             output_table(line);
 
-            if (i == MAX_LEN && j == (1 << i) - 1)
-                std::cout << "}" << std::endl;
-            else
-                std::cout << "}," << std::endl;
+            std::cout << " }";
         }
     
-    std::cout << "};" << std::endl;
+    std::cout << std::endl << "};" << std::endl;
 }
 
+// For debug
 void print_debug(const int len)
 {
     Line line;

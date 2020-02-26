@@ -3,6 +3,8 @@
 #include <iostream>
 #include <string>
 
+// Line length constants. Change MAX_LEN to generate tables
+// for board of different sizes.
 constexpr int MIN_LEN = 5;
 constexpr int MAX_LEN = 15;
 constexpr int MAX_SIZE = 1 << (MAX_LEN + 1);
@@ -49,37 +51,37 @@ enum MaterialMask {
     MATERIAL_MASK_NB = 16
 };
 
-constexpr Material operator+(const Material m, const int i)
+constexpr Material operator+(Material m, int i)
 {
-    return static_cast<Material>(static_cast<int>(m) + i);
+    return Material(static_cast<int>(m) + i);
 }
 
-constexpr Material operator-(const Material m, const int i)
+constexpr Material operator-(Material m, int i)
 {
-    return static_cast<Material>(static_cast<int>(m) - i);
+    return Material(static_cast<int>(m) - i);
 }
 
 inline Material &operator++(Material &m)
 {
-    return m = static_cast<Material>(static_cast<int>(m) + 1);
+    return m = m + 1;
 }
 
-constexpr Material promote(const Material m)
+constexpr Material promote(Material m)
 {
     return m >= B4 ? m - 2 : m;
 }
 
-constexpr Material demote(const Material m)
+constexpr Material demote(Material m)
 {
     return C5 <= m && m <= B2 ? m + 2 : m;
 }
 
-constexpr int piece_req_of(const Material m)
+constexpr int piece_req_of(Material m)
 {
     return m == C6 ? 6 : 5 - m / 2;
 }
 
-inline bool prior_to(const Material m1, const Material m2)
+inline bool prior_to(Material m1, Material m2)
 {
     return m2 - m1 >= 2 ? true
          : m2 - m1 <= 0 ? false
@@ -94,20 +96,20 @@ public:
     static int MatTable[MAX_SIZE][MATERIAL_NB];
 
     Line() = default;
-    void init(const std::string str);
-    void init(const uint32_t ind, const int len);
+    void init(const std::string &str);
+    void init(uint32_t ind, int len);
     int size() const;
     int index() const;
-    template<Rule r> int check(const Material m);
-    bool check_promotion(const Material m, const int pos);
-    bool check_defend(const Material m, const int pos);
+    template<Rule r> int check(Material m);
+    bool check_promotion(Material m, int pos);
+    bool check_defend(Material m, int pos);
 
 private:
     std::string lstr;
-    bool is_empty(const int pos) const;
-    void fill(const int pos);
-    void take(const int pos);
-    int lookup(const Material m) const;
+    bool is_empty(int pos) const;
+    void fill(int pos);
+    void take(int pos);
+    int lookup(Material m) const;
     int piece_avail() const;
     int check_C6() const;
     template<Rule r> int check_C5() const;
@@ -116,7 +118,7 @@ private:
 
 std::ostream &operator<<(std::ostream &os, const Line &l);
 
-inline void Line::init(const std::string str)
+inline void Line::init(const std::string &str)
 {
     lstr = str;
 }
@@ -126,24 +128,24 @@ inline int Line::size() const
     return lstr.size();
 }
 
-inline bool Line::is_empty(const int pos) const
+inline bool Line::is_empty(int pos) const
 {
     return lstr[pos] == '0';
 }
 
-inline void Line::fill(const int pos)
+inline void Line::fill(int pos)
 {
     lstr[pos] = '1';
 }
 
-inline void Line::take(const int pos)
+inline void Line::take(int pos)
 {
     lstr[pos] = '0';
 }
 
-inline int Line::lookup(const Material m) const
+inline int Line::lookup(Material m) const
 {
     return MatTable[index()][m];
 }
 
-void generate(const Rule r);
+void generate(Rule r);

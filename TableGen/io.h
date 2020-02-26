@@ -1,7 +1,5 @@
 #pragma once
 
-#include <iostream>
+void output_table();
 
 void print_debug(const int len);
-
-void output_table();
