@@ -179,6 +179,15 @@ constexpr Score vcxed_in(int ply)
     return -SCORE_VCX + ply;
 }
 
+// This overload is not intuitive
+constexpr Direction operator~(Direction d)
+{
+    return d == D_RANK ? D_FILE
+         : d == D_FILE ? D_RANK
+         : d == D_MDIAG ? D_ADIAG
+         : d == D_ADIAG ? D_MDIAG : DIRECTION_NB;
+}
+
 template<typename T> inline void set_bit(T &tar, int a)
 {
     tar |= 1u << a;

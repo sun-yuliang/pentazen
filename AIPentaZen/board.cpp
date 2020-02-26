@@ -54,29 +54,6 @@ void Board::init()
     reset();
 }
 
-void Board::reset()
-{
-    pieceCnt = 0;
-    sideToMove = BLACK;
-    oppoToMove = ~sideToMove;
-
-    memset(material, 0, sizeof(material));
-    memset(vectorBoard, 0, sizeof(vectorBoard));
-    memset(see, 0, sizeof(see));
-
-    for (auto m = Move(0); m != MOVE_CAPACITY; ++m)
-        board[m] = is_ok(m) ? EMPTY : PIECE_INVALID;
-
-    for (auto p = 0; p != PIECE_NB; ++p)
-        for (auto m = Move(0); m != MOVE_CAPACITY; ++m)
-            if (is_ok(m))
-                for (auto d = Direction(0); d != DIRECTION_NB; ++d)
-                {
-                    interval[p][index_of(m, d)][index_on(m, d)].start = 0; 
-                    interval[p][index_of(m, d)][index_on(m, d)].end = distance_between(start_of(m, d), end_of(m, d));
-                }
-}
-
 Move Board::start_of(Move m, Direction d) const
 {
     assert(is_ok(m));
@@ -195,7 +172,11 @@ template<> void Board::line_update<INC>(Piece p, int vind, Interval &itv)
     int len = itv.length();
 
     if (len < 5)
+    {
+        for (auto i = 0; i != len; ++i)
+            see[p][vind][i + itv.start] = MATERIAL_MASK_NULL;
         return;
+    }
     
     int tmp = query_vectorBoard(p, vind, itv);
     int mind = tmp + (1 << len) - 1;
@@ -324,6 +305,43 @@ void Board::undo_move()
     restore_see(m);
 }
 
+// Reset the board to empty status. The order of initializing board
+// members is important.
+void Board::reset()
+{
+    // Reset variables
+    pieceCnt = 0;
+    sideToMove = BLACK;
+    oppoToMove = ~sideToMove;
+
+    // Fill these arrays with zeros
+    memset(material, 0, sizeof(material));
+    memset(vectorBoard, 0, sizeof(vectorBoard));
+    memset(see, 0, sizeof(see));
+
+    // Set board array according to the square type
+    for (auto m = Move(0); m != MOVE_CAPACITY; ++m)
+        board[m] = is_ok(m) ? EMPTY : PIECE_INVALID;
+
+    // Initialize interval array
+    for (auto p = Piece(0); p != PIECE_NB; ++p)
+        for (auto m = Move(0); m != MOVE_CAPACITY; ++m)
+            if (is_ok(m))
+                for (auto d = Direction(0); d != DIRECTION_NB; ++d)
+                {
+                    interval[p][index_of(m, d)][index_on(m, d)].start = 0; 
+                    interval[p][index_of(m, d)][index_on(m, d)].end = distance_between(start_of(m, d), end_of(m, d));
+                }
+    
+    // Initialize see array. This array must be initialized because it
+    // should not be empty even though there is no piece on the board.
+    for (auto p = Piece(0); p != PIECE_NB; ++p)
+        for (auto d = Direction(0); d != DIRECTION_NB; ++d)
+            for (Move m = Move(0); m != MOVE_CAPACITY; ++m)
+                if (is_ok(m))
+                    line_update<INC>(p, index_of(m, ~d), interval[p][index_of(m, ~d)][index_on(m, ~d)]);
+}
+
 std::ostream &operator<<(std::ostream &os, const Board &bd)
 {
     Move m;
@@ -342,6 +360,7 @@ std::ostream &operator<<(std::ostream &os, const Board &bd)
                     std::cout << "O";
                 else if (bd.query(Board::TargetPiece, m, Board::TargetMM))
                     std::cout << "*";
+                    // std::cout << bd.query(Board::TargetPiece, m, Board::TargetMM);
                 else if (bd.board[m] == EMPTY)
                     std::cout << ".";
                 
