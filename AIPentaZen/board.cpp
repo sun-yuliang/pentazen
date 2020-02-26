@@ -15,6 +15,9 @@
 #include "board.h"
 #include "maintable_15r.h"
 
+int Board::indexOfTable[MOVE_CAPACITY][DIRECTION_NB];
+int Board::indexOnTable[MOVE_CAPACITY][DIRECTION_NB];
+
 Board::Board()
 {
     // Generate essential helper tables. These tables must be generated
@@ -174,13 +177,13 @@ void Board::restore_interval(Move m)
 
 template<> void Board::line_update<INC>(Piece p, int vind, Interval &itv)
 {
-    int mind, tmp, len = itv.length();
+    int len = itv.length();
 
     if (len < 5)
         return;
-
-    tmp = query_vectorBoard(p, vind, itv);
-    mind = tmp + (1 << len) - 1;
+    
+    int tmp = query_vectorBoard(p, vind, itv);
+    int mind = tmp + (1 << len) - 1;
     
     if (tmp != 0)
     {
@@ -199,22 +202,23 @@ template<> void Board::line_update<INC>(Piece p, int vind, Interval &itv)
 
 template<> void Board::line_update<DEC>(Piece p, int vind, Interval &itv)
 {
-    int mind;
+    int len = itv.length();
 
-    if (itv.length() < 5)
-        return;
-
-    if ((mind = query_vectorBoard(p, vind, itv)) == 0)
+    if (len < 5)
         return;
     
-    mind += (1 << itv.length()) - 1;
- 
-    for (auto i = 0; i != MATERIAL_CAPACITY; ++i)
+    int tmp = query_vectorBoard(p, vind, itv);
+    int mind = tmp + (1 << len) - 1;
+    
+    if (tmp != 0)
     {
-        if (MainTable[mind][i] == MATERIAL_NULL)
-            break;
-        else
-            --materialInc[p][MainTable[mind][i]];
+        for (auto i = 0; i != MATERIAL_CAPACITY; ++i)
+        {
+            if (MainTable[mind][i] == MATERIAL_NULL)
+                break;
+            else
+                --materialInc[p][MainTable[mind][i]];
+        }
     }
 }
 
@@ -225,6 +229,10 @@ void Board::update_material_see(Move m)
 
     memset(materialInc, 0, sizeof(materialInc));
     memcpy(material[pieceCnt], material[pieceCnt - 1], sizeof(material[pieceCnt]));
+    
+    for (auto p = Piece(0); p != PIECE_NB; ++p)
+        for (auto d = Direction(0); d != DIRECTION_NB; ++d)
+            memcpy(seeStack[pieceCnt - 1][p][d], see[p][index_of(m, d)], sizeof(see[p][index_of(m, d)]));
 
     for (auto p = Piece(0); p != PIECE_NB; ++p)
         for (auto d = Direction(0); d != DIRECTION_NB; ++d)
@@ -253,6 +261,13 @@ void Board::update_material_see(Move m)
     for (auto p = Piece(0); p != PIECE_NB; ++p)
         for (auto i = Material(0); i != MATERIAL_NB; ++i)
             material[pieceCnt][p][i] += materialInc[p][i];
+}
+
+void Board::restore_see(Move m)
+{
+    for (auto p = Piece(0); p != PIECE_NB; ++p)
+        for (auto d = Direction(0); d != DIRECTION_NB; ++d)
+            memcpy(see[p][index_of(m, d)], seeStack[pieceCnt][p][d], sizeof(see[p][index_of(m, d)]));
 }
 
 void Board::do_move(int r, int f)
@@ -291,6 +306,7 @@ void Board::undo_move()
     oppoToMove = ~oppoToMove;
     board[m] = EMPTY;
     restore_interval(m);
+    restore_see(m);
 }
 
 std::ostream &operator<<(std::ostream &os, const Board &bd)

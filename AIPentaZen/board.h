@@ -54,19 +54,20 @@ public:
 
 private:
     // Helper tables
-    int indexOfTable[MOVE_CAPACITY][DIRECTION_NB];
-    int indexOnTable[MOVE_CAPACITY][DIRECTION_NB];
+    static int indexOfTable[MOVE_CAPACITY][DIRECTION_NB];
+    static int indexOnTable[MOVE_CAPACITY][DIRECTION_NB];
 
     // High level helpers
     void reset();
     bool in_board(Move m) const;
     int index_of(Move m, Direction d) const;
     int index_on(Move m, Direction d) const;
-    void update_interval(Move m);
-    void restore_interval(Move m);
     void update_vectorBoard(Move m);
     void restore_vectorBoard(Move m);
+    void update_interval(Move m);
+    void restore_interval(Move m);
     void update_material_see(Move m);
+    void restore_see(Move m);
 
     // Low level helpers
     Move start_of(Move m, Direction d) const;
@@ -93,6 +94,7 @@ private:
     uint32_t vectorBoard[PIECE_NB][VECTOR_SIZE];
     Interval interval[PIECE_NB][VECTOR_SIZE][BOARD_SIDE];
     uint16_t see[PIECE_NB][VECTOR_SIZE][BOARD_SIDE];
+    uint16_t seeStack[STACK_SIZE][PIECE_NB][DIRECTION_NB][BOARD_SIDE];
 };
 
 std::ostream &operator<<(std::ostream &os, const Board &bd);

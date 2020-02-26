@@ -45,9 +45,9 @@ constexpr int D[4] = {
 };
 
 enum Move : uint16_t {
-    MOVE_NULL       = 0,
-    MOVE_SIZE       = BOARD_SIDE * BOARD_SIDE,
-    MOVE_CAPACITY   = BOARD_SIDE_CAPACITY * BOARD_SIDE_CAPACITY
+    MOVE_NULL     = 0,
+    MOVE_SIZE     = BOARD_SIDE * BOARD_SIDE,
+    MOVE_CAPACITY = BOARD_SIDE_CAPACITY * BOARD_SIDE_CAPACITY
 };
 
 // BLACK refers to the first move side, not necessary to be black.
@@ -194,7 +194,7 @@ template<typename T> inline void reset_bit(T &tar, int a)
     tar &= ~(1u << a);
 }
 
-// Inclusive bound a to b
+// Inclusive bound index a and b
 template<typename T> inline T get_bits(T tar, int a, int b)
 {
     return (tar >> a) & ((1u << (b - a + 1)) - 1);
