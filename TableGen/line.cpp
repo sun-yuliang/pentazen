@@ -166,7 +166,11 @@ bool Line::check_defend(Material m, int pos)
     left.init(lstr.substr(0, pos));
     right.init(lstr.substr(pos + 1, lstr.size() - 1 - pos));
 
-    return left.lookup(m) + right.lookup(m) < lookup(m) ? true : false;
+    // Restrict F3d. Must defend all F3.
+    if (m == F3 && lookup(m) > 0)
+        return left.lookup(m) + right.lookup(m) == 0 ? true : false;
+    else
+        return left.lookup(m) + right.lookup(m) < lookup(m) ? true : false;
 }
 
 // Return the number of material m
