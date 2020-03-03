@@ -1,8 +1,8 @@
 #include "line.h"
 
 #include <algorithm>
-#include <memory.h>
 #include <cmath>
+#include <memory.h>
 
 int Line::MatTable[MAX_SIZE][MATERIAL_NB]; 
 
@@ -35,19 +35,6 @@ int pop_cnt(const std::string &str)
     return ret;
 }
 
-// Generate all types of materials info of one length
-template<Rule r> void generate(int len)
-{
-    Line line;
-
-    for (auto i = C6; i != MATERIAL_NB; ++i)
-        for (auto j = 0; j != (1 << len); ++j)
-        {
-            line.init(j, len);
-            line.MatTable[line.index()][i] = line.check<r>(i);
-        }
-}
-
 } // namespace
 
 // Initialize the line with index and length
@@ -61,88 +48,125 @@ void Line::init(uint32_t ind, int len)
 // Return lookup table index
 int Line::index() const
 {
-    int res = 0; 
-    auto sz = lstr.size();
+    int ret = 0;
 
-    for (size_t i = 0; i != sz; ++i)
-        res += (lstr[i] - '0') << (sz - 1 - i);
-
-    return res + (1 << sz) - 1;
+    for (auto i = 0; i != size(); ++i)
+    {
+        ret <<= 1;
+        ret += lstr[i] - '0';
+    }
+    
+    return ret + (1 << size()) - 1;
 }
 
-// Return the available '1's for material matching
+// Return the available pieces for material judgement. If C5 exists
+// in line, return 0. The return value maybe inexact in some cases.
 int Line::piece_avail() const
 {
     int ret = pop_cnt(lstr);
 
-    for (auto i =  C5; i != MATERIAL_NB; ++i)
+    for (auto i = C6; i != MATERIAL_NB; ++i)
+        ret -= MatTable[index()][i] * piece_req_of(i);
+
+    return std::max(ret, 0);
+}
+
+bool Line::judge_C6() const
+{
+    return num_of(lstr, "111111");
+}
+
+template<> bool Line::judge_C5<FREESTYLE>() const
+{
+    return num_of(lstr, "11111");
+}
+
+template<> int Line::judge_F4<FREESTYLE>() const
+{
+    return num_of(lstr, "011110");
+}
+
+template<> int Line::judge_F3<FREESTYLE>() const
+{
+    std::string::size_type tmp, pos = 0;
+    int ret = 0;
+
+    while (static_cast<int>(pos) < size())
     {
-        if (i == F3)
-            ret -= ceil(MatTable[index()][i] / 2.0) * piece_req_of(i);
-        else
-            ret -= MatTable[index()][i] * piece_req_of(i);
+        tmp = std::min({lstr.find("001110", pos), lstr.find("010110", pos),
+                        lstr.find("011010", pos), lstr.find("011100", pos)});
+
+        if (tmp == std::string::npos)
+            break;
+        
+        pos = tmp + 4;
+        ++ret;
     }
 
     return ret;
 }
 
-int Line::check_C6() const
+template<> bool Line::judge_C5<RENJU>() const
 {
-    return num_of(lstr, "111111");
+    return size() < 6 ? num_of(lstr, "11111")
+                      : num_of(lstr.substr(0, 6), "111110")
+                      + num_of(lstr, "0111110")
+                      + num_of(lstr.substr(size() - 6, 6), "011111");
 }
 
-template<> int Line::check_C5<FREESTYLE>() const
+template<> int Line::judge_F4<RENJU>() const
 {
-    return num_of(lstr, "11111");
+    return size() < 7 ? num_of(lstr, "011110")
+                      : num_of(lstr.substr(0, 7), "0111100")
+                      + num_of(lstr, "00111100")
+                      + num_of(lstr.substr(size() - 7, 7), "0011110");
 }
 
-template<> int Line::check_F4<FREESTYLE>() const
+template<> int Line::judge_F3<RENJU>() const
 {
-    return num_of(lstr, "011110");
-}
+    std::string::size_type tmp, pos = 0;
+    int ret = 0;
 
-template<> int Line::check_C5<RENJU>() const
-{
-    return lstr.size() <= 5 ? num_of(lstr, "11111")
-                            : num_of(lstr.substr(0, 6), "111110")
-                            + num_of(lstr, "0111110") 
-                            + num_of(lstr.substr(lstr.size() - 6, 6), "011111");
-}
+    std::string str = "0" + lstr + "0";
 
-template<> int Line::check_F4<RENJU>() const
-{
-    return lstr.size() <= 6 ? num_of(lstr, "011110")
-                            : num_of(lstr.substr(0, 7), "0111100")
-                            + num_of(lstr, "00111100") 
-                            + num_of(lstr.substr(lstr.size() - 7, 7), "0011110");
+    while (static_cast<int>(pos) < size())
+    {
+        tmp = std::min({lstr.find("00011100", pos), lstr.find("00101100", pos),
+                        lstr.find("00110100", pos), lstr.find("00111000", pos)});
+
+        if (tmp == std::string::npos)
+            break;
+        
+        pos = tmp + 4;
+        ++ret;
+    }
+
+    return ret;
 }
 
 // Return true if material m increases when adding one piece at pos.
 // Return false if pos is not empty.
-bool Line::check_promotion(Material m, int pos)
+bool Line::judge_promotion(Material m, int pos) const
 {
     if (!is_empty(pos))
         return false;
 
-    int tmp;
+    Line tmp(lstr);
     bool ret = false;
 
-    tmp = lookup(m);
-    fill(pos);
+    tmp.fill(pos);
 
-    if (lookup(m) > tmp)
+    if (tmp.lookup(m) > lookup(m))
     {
         ret = true;
-        for (Material i = C5; !prior_to(demote(m), i); ++i)
+
+        // Check if fake promotion
+        for (Material i = C6; !prior_to(demote(m), i); ++i)
         {
             if (i == m || i == demote(m))
                 continue;
 
-            take(pos);
-            tmp = lookup(i);
-            fill(pos);
-
-            if (lookup(i) < tmp)
+            if (tmp.lookup(m) < lookup(m))
             {
                 ret = false;
                 break;
@@ -150,86 +174,84 @@ bool Line::check_promotion(Material m, int pos)
         }
     }
 
-    take(pos);
     return ret;
 }
 
-// Return true if material m decreases when adding one piece at pos.
-// Return false if pos is not empty.
-bool Line::check_defend(Material m, int pos)
-{
-    if (!is_empty(pos))
-        return false;
-
-    Line left, right;
-
-    left.init(lstr.substr(0, pos));
-    right.init(lstr.substr(pos + 1, lstr.size() - 1 - pos));
-
-    // Restrict F3d. Must defend all F3.
-    if (m == F3 && lookup(m) > 0)
-        return left.lookup(m) + right.lookup(m) == 0 ? true : false;
-    else
-        return left.lookup(m) + right.lookup(m) < lookup(m) ? true : false;
-}
-
 // Return the number of material m
-template<Rule r> int Line::check(Material m)
+template<Rule r> int Line::judge(Material m) const
 {
-    int tmp = 0, ret = 0;
+    int ret = 0, pa = piece_avail();
+
+    // Return if there are not enough pieces for material m
+    if (pa < piece_req_of(m))
+        return ret;
 
     if (m == C6 && r == RENJU)
-        tmp = check_C6();
+        ret = judge_C6();
 
     else if (m == C5)
-        tmp = check_C5<r>();
+        ret = judge_C5<r>();
 
     else if (m == F4)
-        tmp = check_F4<r>();
+        ret = judge_F4<r>();
+    
+    else if (m == F3)
+        ret = judge_F3<r>();
 
     else
-        for (unsigned int i = 0; i != lstr.size(); ++i)
-        {
-            // This judgement is essential here but the reason is forgotten...
-            if (piece_avail() < piece_req_of(m))
-                break;
+    {
+        // calculate boundary according to material m
+        int b = m == B4 ? 1
+              : m == B3 ? 2
+              : m == F2 ? 2
+              : m == B2 ? 3
+              : m == F1 ? 3
+              : m == B1 ? 4 : 4;
 
-            if (check_promotion(promote(m), i))
-                ++tmp;
-        }
+        for (auto i = std::max(start() - b, 0); i <= std::min(end() + b, size() - 1); ++i)
+            if (judge_promotion(promote(m), i))
+                ++ret;
+    }
 
-    // Adjust to meaningful number
+    // Adjust ret to actual material number
     switch(m)
     {
-        case C6:
-        case C5:
-            tmp = static_cast<bool>(tmp);
-            break;
         case B4:
         case B3:
         case B2:
         case B1:
-            tmp = tmp < 5 - piece_req_of(m) ? 0 : ceil(tmp / (5.0 - piece_req_of(m)));
+            ret = ret < 5 - piece_req_of(m) ? 0 : ceil(ret / (5.0 - piece_req_of(m)));
             break;
         case F2:
-            tmp = tmp < 2 ? 0 : ceil(tmp / 4.0);
+            ret = ret < 2 ? 0 : ceil(ret / 4.0);
             break;
         case F1:
-            tmp = tmp < 3 ? 0 : ceil(tmp / 6.0);
+            ret = ret < 3 ? 0 : ceil(ret / 6.0);
             break;
         default:
             break;
     }
 
-    // Restrict according to piece requirement
-    if (m == F3)
-        ret = tmp;
-    else
-        while (piece_avail() - piece_req_of(m) * ret > 0 && ret < tmp)
-            ++ret;
-
-    return ret;
+    // Restrict the return value
+    return std::min((int)(ceil((double)pa / piece_req_of(m))), ret);
 }
+
+namespace {
+
+// Generate part of tables, with the same line length
+template<Rule r> void generate(int len)
+{
+    Line line;
+
+    for (auto m = C6; m != MATERIAL_NB; ++m)
+        for (auto i = 0; i != (1 << len); ++i)
+        {
+            line.init(i, len);
+            line.MatTable[line.index()][m] = line.judge<r>(m);
+        }
+}
+
+} // namespace
 
 // Generate all tables
 void generate(Rule r)

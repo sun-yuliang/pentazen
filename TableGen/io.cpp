@@ -5,75 +5,102 @@
 
 namespace {
 
-// Return merged position info
-uint16_t merged_position_info(Line &line, const int pos)
+// Return merged material info for line
+uint32_t merged_material_info(const Line &line)
 {
-    uint16_t ret = 0;
+    int ret = 0, cnt = 0, tmp;
 
-    if (pos >= line.size())
-        return ret;
-
-    ret |= line.check_promotion(C6, pos) ? 1 << C6a : 0;
-    ret |= line.check_promotion(F4, pos) ? 1 << F4a : 0;
-    ret |= line.check_promotion(B4, pos) ? 1 << B4a : 0;
-    ret |= line.check_promotion(F3, pos) ? 1 << F3a : 0;
-    ret |= line.check_promotion(B3, pos) ? 1 << B3a : 0;
-    ret |= line.check_promotion(F2, pos) ? 1 << F2a : 0;
-    ret |= line.check_promotion(B2, pos) ? 1 << B2a : 0;
-    ret |= line.check_promotion(F1, pos) ? 1 << F1a : 0;
-    ret |= line.check_promotion(B1, pos) ? 1 << B1a : 0;
-    ret |= line.check_defend(B4, pos) ? 1 << B4d : 0;
-    ret |= line.check_defend(F3, pos) ? 1 << F3d : 0;
-    ret |= line.check_defend(B3, pos) ? 1 << B3d : 0;
-    ret |= line.check_defend(F2, pos) ? 1 << F2d : 0;
-    ret |= line.check_defend(B2, pos) ? 1 << B2d : 0;
-    ret |= line.check_defend(F1, pos) ? 1 << F1d : 0;
-    ret |= line.check_defend(B1, pos) ? 1 << B1d : 0;
-
-    return ret;
-}
-
-// Output one line in MainTable
-void output_table(Line &line)
-{
-    int tmp, cnt = 0;
-
-    // Skip lower level materials when C6, C5 or F4 exist
-    for (auto i = C6; i <= F4; ++i)
+    // Skip lower level materials if C6, C5 or F4 exist
+    for (auto m = C6; m <= F4; ++m)
     {
-        if (Line::MatTable[line.index()][i] > 0)
+        if (lookup(line, m) > 0)
         {
-            std::cout << " " << i;
-            ++cnt;
+            ret |= m << cnt++ * 4;
             goto A;
         }
     }
 
     // Output other materials
-    for (auto i = B4; i <= B1; ++i)
+    for (auto m = B4; m <= B1; ++m)
     {
-        // Output one F3 when there are multiple F3s
-        tmp = (i == F3 ? std::min(Line::MatTable[line.index()][i], 1)
-                       : Line::MatTable[line.index()][i]);
-
+        tmp = lookup(line, m);
         while (tmp--)
-        {
-            std::cout << (cnt == 0 ? " " : ", ") << i;
-            ++cnt;
-        }
+            ret |= m << cnt++ * 4;
     }
+
 A:
-    // Program crashes when this message is printed
+    // This message should not be printed. If does, the return value is wrong.
     if (cnt > MATERIAL_CAPACITY)
-        std::cerr << "material capacity is too small" << std::endl << line << std::endl;
+        std::cerr << "material capacity is too small\n" << line << std::endl;
 
     // Fill with material null
-    while (cnt < 5)
-        std::cout << (cnt++ == 0 ? " " : ", ") << MATERIAL_NULL;
+    while (cnt < MATERIAL_CAPACITY)
+        ret |= MATERIAL_NULL << cnt++ * 4;
+    
+    return ret;
+}
 
-    // Output remaining info. The order must be reversed.
-    for (auto i = line.size() - 1; i >= 0; --i)
-        std::cout << ", " << merged_position_info(line, i);
+// Return merged position info for pos in line
+uint32_t merged_position_info(const Line &line, const int pos)
+{
+    if (line.size() < 5)
+        return 0;
+    
+    if (!line.is_empty(pos))
+        return 0;
+
+    Line tmp = line;
+    Line left(line.lstr.substr(0, pos));
+    Line right(line.lstr.substr(pos + 1, line.size() - 1 - pos));
+    uint32_t ret = 0;
+
+    tmp.fill(pos);
+
+    // Promotion caused by filling my piece
+    if (lookup(tmp, B4) > lookup(line, B4)) ret |= 1u << 0;
+    if (lookup(tmp, F3) > lookup(line, F3)) ret |= 1u << 1;
+    if (lookup(tmp, B3) > lookup(line, B3)) ret |= 1u << 2;
+    if (lookup(tmp, F2) > lookup(line, F2)) ret |= 1u << 3;
+    if (lookup(tmp, B2) > lookup(line, B2)) ret |= 1u << 4;
+    if (lookup(tmp, F1) > lookup(line, F1)) ret |= 1u << 5;
+    if (lookup(tmp, B1) > lookup(line, B1)) ret |= 1u << 6;
+
+    // Demotion caused by filling my piece
+    if (lookup(tmp, B4) < lookup(line, B4)) ret |= 1u << 7;
+    if (lookup(tmp, F3) < lookup(line, F3)) ret |= 1u << 8;
+    if (lookup(tmp, B3) < lookup(line, B3)) ret |= 1u << 9;
+    if (lookup(tmp, F2) < lookup(line, F2)) ret |= 1u << 10;
+    if (lookup(tmp, B2) < lookup(line, B2)) ret |= 1u << 11;
+    if (lookup(tmp, F1) < lookup(line, F1)) ret |= 1u << 12;
+    if (lookup(tmp, B1) < lookup(line, B1)) ret |= 1u << 13;
+
+    // Promotion caused by filling opposite piece
+    if (lookup(left, B4) + lookup(right, B4) > lookup(line, B4)) ret |= 1u << 14;
+    if (lookup(left, F3) + lookup(right, F3) > lookup(line, F3)) ret |= 1u << 15;
+    if (lookup(left, B3) + lookup(right, B3) > lookup(line, B3)) ret |= 1u << 16;
+    if (lookup(left, F2) + lookup(right, F2) > lookup(line, F2)) ret |= 1u << 17;
+    if (lookup(left, B2) + lookup(right, B2) > lookup(line, B2)) ret |= 1u << 18;
+    if (lookup(left, F1) + lookup(right, F1) > lookup(line, F1)) ret |= 1u << 19;
+    if (lookup(left, B1) + lookup(right, B1) > lookup(line, B1)) ret |= 1u << 20;
+
+    // Demotion caused by filling opposite piece
+    if (lookup(left, B4) + lookup(right, B4) < lookup(line, B4)) ret |= 1u << 21;
+    if (lookup(left, F3) + lookup(right, F3) < lookup(line, F3)) ret |= 1u << 22;
+    if (lookup(left, B3) + lookup(right, B3) < lookup(line, B3)) ret |= 1u << 23;
+    if (lookup(left, F2) + lookup(right, F2) < lookup(line, F2)) ret |= 1u << 24;
+    if (lookup(left, B2) + lookup(right, B2) < lookup(line, B2)) ret |= 1u << 25;
+    if (lookup(left, F1) + lookup(right, F1) < lookup(line, F1)) ret |= 1u << 26;
+    if (lookup(left, B1) + lookup(right, B1) < lookup(line, B1)) ret |= 1u << 27;
+
+    // Other promotion caused by filling my piece
+    if (lookup(tmp, F4) > lookup(line, F4)) ret |= 1u << 28;
+    if (lookup(tmp, C5) > lookup(line, C5)) ret |= 1u << 29;
+    if (lookup(tmp, C6) > lookup(line, C6)) ret |= 1u << 30;
+    
+    // VCF sign
+
+
+    return ret;
 }
 
 } // namespace
@@ -84,22 +111,22 @@ void output_table()
     Line line;
 
     std::cout << "#include <stdint.h>" << std::endl << std::endl;
-    std::cout << "static uint16_t MainTable[" << MAX_SIZE << "][" << MATERIAL_CAPACITY + MAX_LEN << "] = {"; 
+    std::cout << "static uint32_t MainTable[" << MAX_SIZE << "][" << MAX_LEN + 1 << "] = {"; 
 
     for (auto i = 0; i <= MAX_LEN; ++i)
         for (auto j = 0; j != (1 << i); ++j)
         {
-            if (i != 0)
-                std::cout << ",";
-            std::cout << std::endl << "    {";
-
             line.init(j, i);
-            output_table(line);
+
+            std::cout << (i != 0 ? ",\n" : "\n") << "    { " << merged_material_info(line);
+
+            for (auto i = line.size() - 1; i >= 0; --i)
+                std::cout << ", " << merged_position_info(line, i);
 
             std::cout << " }";
         }
     
-    std::cout << std::endl << "};" << std::endl;
+    std::cout << "\n};" << std::endl;
 }
 
 // For debug
@@ -112,8 +139,8 @@ void print_debug(const int len)
         line.init(i, len);
         std::cout << line << " ";
 
-        for (auto j = 0; j != MATERIAL_NB; ++j)
-            std::cout << Line::MatTable[line.index()][j] << " ";
+        for (auto m = 0; m != MATERIAL_NB; ++m)
+            std::cout << Line::MatTable[line.index()][m] << " ";
 
         std::cout << std::endl;
     }

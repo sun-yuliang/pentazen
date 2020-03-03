@@ -12,7 +12,7 @@ int main()
 {
 #if 1
 
-    generate(RENJU);
+    generate(FREESTYLE);
     output_table();
 
 #else
@@ -23,8 +23,8 @@ int main()
     generate(FREESTYLE);
     t2 = get_ms();
 
-    print_debug(MAX_LEN);
-    // std::cout << t2 - t1 << std::endl;
+    print_debug(9);
+    std::cout << t2 - t1;
 
 #endif
 
