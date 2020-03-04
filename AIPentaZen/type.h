@@ -94,11 +94,6 @@ enum Material {
     MATERIAL_CAPACITY = 8
 };
 
-enum SeeType {
-    SEE_TYPE_NB = 32,
-    SEE_TYPE_NULL = 33
-};
-
 #define ENABLE_ADDITION_OPERATORS_ON(T)                                                      \
 constexpr T operator+(T d1, T d2) { return T(static_cast<int>(d1) + static_cast<int>(d2)); } \
 constexpr T operator-(T d1, T d2) { return T(static_cast<int>(d1) - static_cast<int>(d2)); } \

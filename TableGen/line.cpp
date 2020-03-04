@@ -131,8 +131,8 @@ template<> int Line::judge_F3<RENJU>() const
 
     while (static_cast<int>(pos) < size())
     {
-        tmp = std::min({lstr.find("00011100", pos), lstr.find("00101100", pos),
-                        lstr.find("00110100", pos), lstr.find("00111000", pos)});
+        tmp = std::min({str.find("00011100", pos), str.find("00101100", pos),
+                        str.find("00110100", pos), str.find("00111000", pos)});
 
         if (tmp == std::string::npos)
             break;

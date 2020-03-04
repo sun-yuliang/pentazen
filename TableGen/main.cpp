@@ -23,7 +23,7 @@ int main()
     generate(FREESTYLE);
     t2 = get_ms();
 
-    print_debug(9);
+    print_debug(15);
     std::cout << t2 - t1;
 
 #endif

@@ -24,8 +24,6 @@ bool Board::DisplayBoard;
 bool Board::DisplayPieceList;
 bool Board::DisplaySideToMove;
 bool Board::DisplayMaterial;
-Piece Board::TargetPiece;
-SeeType Board::TargetSee;
 
 namespace {
 
@@ -111,18 +109,15 @@ Board::Board()
             }
     
     // Initialize rule
-    rule = FREESTYLE;
+    rule = RENJU;
     
     // Reset the board
     reset();
 
-    // Disable all display options
-    DisplayBoard = false;
-    DisplayPieceList = false;
-    DisplaySideToMove = false;
-    DisplayMaterial = false;
-    TargetPiece = BLACK;
-    TargetSee = SEE_TYPE_NULL;
+    DisplayBoard = true;
+    DisplayPieceList = true;
+    DisplaySideToMove = true;
+    DisplayMaterial = true;
 }
 
 void Board::init()
@@ -315,6 +310,7 @@ void Board::undo_move()
     board[m] = EMPTY;
     restore_interval(m);
     restore_see(m);
+    restore_vectorBoard(m);
 }
 
 // Reset the board to empty status. The order of initializing board members
@@ -368,15 +364,13 @@ std::ostream &operator<<(std::ostream &os, const Board &bd)
                 m = make_move(r, f);
 
                 if (bd.board[m] == BLACK)
-                    std::cout << "X";
+                    std::cout << "X ";
                 else if (bd.board[m] == WHITE)
-                    std::cout << "O";
-                else if (bd.query(BLACK, m, SeeType(1)))
-                    std::cout << "*";
+                    std::cout << "O ";
+                else if (bd.query<US, INC>(BLACK, m, {B4}))
+                    std::cout << "* ";
                 else if (bd.board[m] == EMPTY)
-                    std::cout << ".";
-                
-                std::cout << " ";
+                    std::cout << ". ";
             }
             std::cout << BOARD_SIDE - r << std::endl;
         }

@@ -10,13 +10,21 @@
 
 #pragma once
 
+#include <initializer_list>
 #include <iostream>
 
 #include "type.h"
 
+enum SideType {
+    US,
+    OPP,
+    SIDE_TYPE_NB = 2
+};
+
 enum Operation {
     INC,
-    DEC
+    DEC,
+    OPERATION_NB = 2
 };
 
 struct Interval {
@@ -24,11 +32,11 @@ struct Interval {
 public:
     Interval() = default;
     void init(int bg, int ed) { begin_p = bg; end_p = ed; }
-    int begin() { return begin_p; }
-    int end() { return end_p; }
+    int begin() const { return begin_p; }
+    int end() const { return end_p; }
+    int length() const { return end_p - begin_p; }
     void set_begin(int bg) { begin_p = bg; }
     void set_end(int ed) { end_p = ed; }
-    int length() { return end_p - begin_p; }
 
 private:
     int begin_p;
@@ -48,7 +56,8 @@ public:
 
     // query functions
     int query(Piece p, Material m) const;
-    int query(Piece p, Move m, SeeType st) const;
+    template<SideType, Operation>
+    int query(Piece p, Move m, std::initializer_list<Material> il) const;
 
     // Doing and undoing moves
     void do_move(Move m);
@@ -75,7 +84,7 @@ private:
 
     // Low level helpers
     int query_vectorBoard(Piece p, int vind, Interval &itv) const;
-    bool query_see(Piece p, int vind, int sind, SeeType st) const;
+    bool query_see(Piece p, int vind, int sind, uint32_t mask) const;
     template<Operation> void line_update(Piece p, int vind, Interval &itv);
 
     // Data members
@@ -98,8 +107,6 @@ public:
     static bool DisplayPieceList;
     static bool DisplaySideToMove;
     static bool DisplayMaterial;
-    static Piece TargetPiece;
-    static SeeType TargetSee;
 };
 
 std::ostream &operator<<(std::ostream &os, const Board &bd);
@@ -136,9 +143,9 @@ inline int Board::query_vectorBoard(Piece p, int vind, Interval &itv) const
     return get_bits<uint32_t>(vectorBoard[p][vind], itv.begin(), itv.end());
 }
 
-inline bool Board::query_see(Piece p, int vind, int sind, SeeType st) const
+inline bool Board::query_see(Piece p, int vind, int sind, uint32_t mask) const
 {
-    return see[p][vind][sind] & st;
+    return see[p][vind][sind] & mask;
 }
 
 inline int Board::query(Piece p, Material m) const
@@ -146,10 +153,74 @@ inline int Board::query(Piece p, Material m) const
     return material[pieceCnt][p][m];
 }
 
-inline int Board::query(Piece p, Move m, SeeType st) const
+template<>
+inline int Board::query<US, INC>(Piece p, Move m, std::initializer_list<Material> il) const
 {
     int ret = 0;
+    uint32_t mask = 0;
+
+    for (auto mat = il.begin(); mat != il.end(); ++mat)
+    {
+        assert(C6 <= *mat && *mat <= B1);
+        mask |= 1u << *mat;
+    }
+
     for (auto d = Direction(0); d != DIRECTION_NB; ++d)
-        ret += query_see(p, index_of(m, d), index_on(m, d), st);
+        ret += query_see(p, index_of(m, d), index_on(m, d), mask);
+
+    return ret;
+}
+
+template<>
+inline int Board::query<US, DEC>(Piece p, Move m, std::initializer_list<Material> il) const
+{
+    int ret = 0;
+    uint32_t mask = 0;
+
+    for (auto mat = il.begin(); mat != il.end(); ++mat)
+    {
+        assert(B4 <= *mat && *mat <= B1);
+        mask |= 1u << (*mat + 7);
+    }
+
+    for (auto d = Direction(0); d != DIRECTION_NB; ++d)
+        ret += query_see(p, index_of(m, d), index_on(m, d), mask);
+
+    return ret;
+}
+
+template<>
+inline int Board::query<OPP, INC>(Piece p, Move m, std::initializer_list<Material> il) const
+{
+    int ret = 0;
+    uint32_t mask = 0;
+
+    for (auto mat = il.begin(); mat != il.end(); ++mat)
+    {
+        assert(B4 <= *mat && *mat <= B1);
+        mask |= 1u << (*mat + 14);
+    }
+
+    for (auto d = Direction(0); d != DIRECTION_NB; ++d)
+        ret += query_see(~p, index_of(m, d), index_on(m, d), mask);
+
+    return ret;
+}
+
+template<>
+inline int Board::query<OPP, DEC>(Piece p, Move m, std::initializer_list<Material> il) const
+{
+    int ret = 0;
+    uint32_t mask = 0;
+
+    for (auto mat = il.begin(); mat != il.end(); ++mat)
+    {
+        assert(B4 <= *mat && *mat <= B1);
+        mask |= 1u << (*mat + 21);
+    }
+
+    for (auto d = Direction(0); d != DIRECTION_NB; ++d)
+        ret += query_see(~p, index_of(m, d), index_on(m, d), mask);
+
     return ret;
 }

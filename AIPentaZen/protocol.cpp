@@ -44,18 +44,6 @@ void loop(Board &bd)
             Board::DisplayMaterial = true;
         }
 
-        else if (cmd == "TARGETPIECE")
-        {
-            std::cin >> tmp;
-            Board::TargetPiece = Piece(stoi(tmp));
-        }
-
-        else if (cmd == "TARGETMM")
-        {
-            std::cin >> tmp;
-            Board::TargetSee = SeeType(stoi(tmp));
-        }
-
         else if (cmd == "D")
         {
             std::cin >> tmp;

@@ -57,48 +57,43 @@ uint32_t merged_position_info(const Line &line, const int pos)
     tmp.fill(pos);
 
     // Promotion caused by filling my piece
-    if (lookup(tmp, B4) > lookup(line, B4)) ret |= 1u << 0;
-    if (lookup(tmp, F3) > lookup(line, F3)) ret |= 1u << 1;
-    if (lookup(tmp, B3) > lookup(line, B3)) ret |= 1u << 2;
-    if (lookup(tmp, F2) > lookup(line, F2)) ret |= 1u << 3;
-    if (lookup(tmp, B2) > lookup(line, B2)) ret |= 1u << 4;
-    if (lookup(tmp, F1) > lookup(line, F1)) ret |= 1u << 5;
-    if (lookup(tmp, B1) > lookup(line, B1)) ret |= 1u << 6;
+    if (lookup(tmp, C6) > lookup(line, C6)) ret |= 1u << 0;
+    if (lookup(tmp, C5) > lookup(line, C5)) ret |= 1u << 1;
+    if (lookup(tmp, F4) > lookup(line, F4)) ret |= 1u << 2;
+    if (lookup(tmp, B4) > lookup(line, B4)) ret |= 1u << 3;
+    if (lookup(tmp, F3) > lookup(line, F3)) ret |= 1u << 4;
+    if (lookup(tmp, B3) > lookup(line, B3)) ret |= 1u << 5;
+    if (lookup(tmp, F2) > lookup(line, F2)) ret |= 1u << 6;
+    if (lookup(tmp, B2) > lookup(line, B2)) ret |= 1u << 7;
+    if (lookup(tmp, F1) > lookup(line, F1)) ret |= 1u << 8;
+    if (lookup(tmp, B1) > lookup(line, B1)) ret |= 1u << 9;
 
     // Demotion caused by filling my piece
-    if (lookup(tmp, B4) < lookup(line, B4)) ret |= 1u << 7;
-    if (lookup(tmp, F3) < lookup(line, F3)) ret |= 1u << 8;
-    if (lookup(tmp, B3) < lookup(line, B3)) ret |= 1u << 9;
-    if (lookup(tmp, F2) < lookup(line, F2)) ret |= 1u << 10;
-    if (lookup(tmp, B2) < lookup(line, B2)) ret |= 1u << 11;
-    if (lookup(tmp, F1) < lookup(line, F1)) ret |= 1u << 12;
-    if (lookup(tmp, B1) < lookup(line, B1)) ret |= 1u << 13;
+    if (lookup(tmp, B4) < lookup(line, B4)) ret |= 1u << 10;
+    if (lookup(tmp, F3) < lookup(line, F3)) ret |= 1u << 11;
+    if (lookup(tmp, B3) < lookup(line, B3)) ret |= 1u << 12;
+    if (lookup(tmp, F2) < lookup(line, F2)) ret |= 1u << 13;
+    if (lookup(tmp, B2) < lookup(line, B2)) ret |= 1u << 14;
+    if (lookup(tmp, F1) < lookup(line, F1)) ret |= 1u << 15;
+    if (lookup(tmp, B1) < lookup(line, B1)) ret |= 1u << 16;
 
     // Promotion caused by filling opposite piece
-    if (lookup(left, B4) + lookup(right, B4) > lookup(line, B4)) ret |= 1u << 14;
-    if (lookup(left, F3) + lookup(right, F3) > lookup(line, F3)) ret |= 1u << 15;
-    if (lookup(left, B3) + lookup(right, B3) > lookup(line, B3)) ret |= 1u << 16;
-    if (lookup(left, F2) + lookup(right, F2) > lookup(line, F2)) ret |= 1u << 17;
-    if (lookup(left, B2) + lookup(right, B2) > lookup(line, B2)) ret |= 1u << 18;
-    if (lookup(left, F1) + lookup(right, F1) > lookup(line, F1)) ret |= 1u << 19;
-    if (lookup(left, B1) + lookup(right, B1) > lookup(line, B1)) ret |= 1u << 20;
+    if (lookup(left, B4) + lookup(right, B4) > lookup(line, B4)) ret |= 1u << 17;
+    if (lookup(left, F3) + lookup(right, F3) > lookup(line, F3)) ret |= 1u << 18;
+    if (lookup(left, B3) + lookup(right, B3) > lookup(line, B3)) ret |= 1u << 19;
+    if (lookup(left, F2) + lookup(right, F2) > lookup(line, F2)) ret |= 1u << 20;
+    if (lookup(left, B2) + lookup(right, B2) > lookup(line, B2)) ret |= 1u << 21;
+    if (lookup(left, F1) + lookup(right, F1) > lookup(line, F1)) ret |= 1u << 22;
+    if (lookup(left, B1) + lookup(right, B1) > lookup(line, B1)) ret |= 1u << 23;
 
     // Demotion caused by filling opposite piece
-    if (lookup(left, B4) + lookup(right, B4) < lookup(line, B4)) ret |= 1u << 21;
-    if (lookup(left, F3) + lookup(right, F3) < lookup(line, F3)) ret |= 1u << 22;
-    if (lookup(left, B3) + lookup(right, B3) < lookup(line, B3)) ret |= 1u << 23;
-    if (lookup(left, F2) + lookup(right, F2) < lookup(line, F2)) ret |= 1u << 24;
-    if (lookup(left, B2) + lookup(right, B2) < lookup(line, B2)) ret |= 1u << 25;
-    if (lookup(left, F1) + lookup(right, F1) < lookup(line, F1)) ret |= 1u << 26;
-    if (lookup(left, B1) + lookup(right, B1) < lookup(line, B1)) ret |= 1u << 27;
-
-    // Other promotion caused by filling my piece
-    if (lookup(tmp, F4) > lookup(line, F4)) ret |= 1u << 28;
-    if (lookup(tmp, C5) > lookup(line, C5)) ret |= 1u << 29;
-    if (lookup(tmp, C6) > lookup(line, C6)) ret |= 1u << 30;
-    
-    // VCF sign
-
+    if (lookup(left, B4) + lookup(right, B4) < lookup(line, B4)) ret |= 1u << 24;
+    if (lookup(left, F3) + lookup(right, F3) < lookup(line, F3)) ret |= 1u << 25;
+    if (lookup(left, B3) + lookup(right, B3) < lookup(line, B3)) ret |= 1u << 26;
+    if (lookup(left, F2) + lookup(right, F2) < lookup(line, F2)) ret |= 1u << 27;
+    if (lookup(left, B2) + lookup(right, B2) < lookup(line, B2)) ret |= 1u << 28;
+    if (lookup(left, F1) + lookup(right, F1) < lookup(line, F1)) ret |= 1u << 29;
+    if (lookup(left, B1) + lookup(right, B1) < lookup(line, B1)) ret |= 1u << 30;
 
     return ret;
 }
