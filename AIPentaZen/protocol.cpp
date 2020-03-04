@@ -53,7 +53,7 @@ void loop(Board &bd)
         else if (cmd == "TARGETMM")
         {
             std::cin >> tmp;
-            Board::TargetMM = MaterialMask(stoi(tmp));
+            Board::TargetSee = SeeType(stoi(tmp));
         }
 
         else if (cmd == "D")

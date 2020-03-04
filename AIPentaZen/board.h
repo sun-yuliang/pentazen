@@ -21,13 +21,18 @@ enum Operation {
 
 struct Interval {
 
-    // Inclusive bound indices
-    int start;
-    int end;
-
+public:
     Interval() = default;
-    void init(int s, int e) { start = s; end = e; }
-    int length() { return end - start + 1; }
+    void init(int bg, int ed) { begin_p = bg; end_p = ed; }
+    int begin() { return begin_p; }
+    int end() { return end_p; }
+    void set_begin(int bg) { begin_p = bg; }
+    void set_end(int ed) { end_p = ed; }
+    int length() { return end_p - begin_p; }
+
+private:
+    int begin_p;
+    int end_p;
 };
 
 class Board {
@@ -43,7 +48,7 @@ public:
 
     // query functions
     int query(Piece p, Material m) const;
-    int query(Piece p, Move m, MaterialMask mm) const;
+    int query(Piece p, Move m, SeeType st) const;
 
     // Doing and undoing moves
     void do_move(Move m);
@@ -69,20 +74,12 @@ private:
     void restore_see(Move m);
 
     // Low level helpers
-    Move start_of(Move m, Direction d) const;
-    Move end_of(Move m, Direction d) const;
-    int mdiag_of(Move m) const;
-    int adiag_of(Move m) const;
-    int mdiag_index_on(Move m) const;
-    int adiag_index_on(Move m) const;
-    int index_of_helper(Move m, Direction d) const;
-    int index_on_helper(Move m, Direction d) const;
-
     int query_vectorBoard(Piece p, int vind, Interval &itv) const;
-    bool query_see(Piece p, int vind, int sind, MaterialMask mm) const;
+    bool query_see(Piece p, int vind, int sind, SeeType st) const;
     template<Operation> void line_update(Piece p, int vind, Interval &itv);
 
     // Data members
+    Rule rule;
     int pieceCnt;
     Piece sideToMove;
     Piece oppoToMove;
@@ -92,8 +89,8 @@ private:
     int16_t material[STACK_SIZE][PIECE_NB][MATERIAL_NB];
     uint32_t vectorBoard[PIECE_NB][VECTOR_SIZE];
     Interval interval[PIECE_NB][VECTOR_SIZE][BOARD_SIDE];
-    uint16_t see[PIECE_NB][VECTOR_SIZE][BOARD_SIDE];
-    uint16_t seeStack[STACK_SIZE][PIECE_NB][DIRECTION_NB][BOARD_SIDE];
+    uint32_t see[PIECE_NB][VECTOR_SIZE][BOARD_SIDE];
+    uint32_t seeStack[STACK_SIZE][PIECE_NB][DIRECTION_NB][BOARD_SIDE];
 
 public:
     // Display options
@@ -102,7 +99,7 @@ public:
     static bool DisplaySideToMove;
     static bool DisplayMaterial;
     static Piece TargetPiece;
-    static MaterialMask TargetMM;
+    static SeeType TargetSee;
 };
 
 std::ostream &operator<<(std::ostream &os, const Board &bd);
@@ -136,12 +133,12 @@ inline void Board::restore_vectorBoard(Move m)
 
 inline int Board::query_vectorBoard(Piece p, int vind, Interval &itv) const
 {
-    return get_bits<uint32_t>(vectorBoard[p][vind], itv.start, itv.end);
+    return get_bits<uint32_t>(vectorBoard[p][vind], itv.begin(), itv.end());
 }
 
-inline bool Board::query_see(Piece p, int vind, int sind, MaterialMask mm) const
+inline bool Board::query_see(Piece p, int vind, int sind, SeeType st) const
 {
-    return see[p][vind][sind] & mm;
+    return see[p][vind][sind] & st;
 }
 
 inline int Board::query(Piece p, Material m) const
@@ -149,10 +146,10 @@ inline int Board::query(Piece p, Material m) const
     return material[pieceCnt][p][m];
 }
 
-inline int Board::query(Piece p, Move m, MaterialMask mm) const
+inline int Board::query(Piece p, Move m, SeeType st) const
 {
     int ret = 0;
     for (auto d = Direction(0); d != DIRECTION_NB; ++d)
-        ret += query_see(p, index_of(m, d), index_on(m, d), mm);
+        ret += query_see(p, index_of(m, d), index_on(m, d), st);
     return ret;
 }

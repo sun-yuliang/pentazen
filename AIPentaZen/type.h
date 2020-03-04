@@ -17,8 +17,6 @@
 #include <cmath>
 #include <stdint.h>
 
-#define FREESTYLE_MAIN_TABLE         0
-
 // Board size constants
 constexpr int BOARD_SIDE           = 15;
 constexpr int BOARD_SIDE_BIT       = 5;
@@ -36,6 +34,12 @@ constexpr int D[4] = {
     (1 << BOARD_SIDE_BIT) - 1,    // down left
     (1 << BOARD_SIDE_BIT),        // down
     (1 << BOARD_SIDE_BIT) + 1,    // down right
+};
+
+enum Rule {
+    FREESTYLE,
+    STANDARD,
+    RENJU
 };
 
 enum Move : uint16_t {
@@ -86,29 +90,13 @@ enum Material {
     F1,
     B1,
     MATERIAL_NB = 10,
-    MATERIAL_NULL = 11,
-    MATERIAL_CAPACITY = 5
+    MATERIAL_NULL = 15,
+    MATERIAL_CAPACITY = 8
 };
 
-enum MaterialMask {
-    C6a = 1,
-    F4a = 2,
-    B4a = 4,
-    F3a = 8,
-    B3a = 16,
-    F2a = 32,
-    B2a = 64,
-    F1a = 128,
-    B1a = 256,
-    B4d = 512,
-    F3d = 1024,
-    B3d = 2048,
-    F2d = 4096,
-    B2d = 8192,
-    F1d = 16384,
-    B1d = 32768,
-    MATERIAL_MASK_NB = 16,
-    MATERIAL_MASK_NULL = 0
+enum SeeType {
+    SEE_TYPE_NB = 32,
+    SEE_TYPE_NULL = 33
 };
 
 #define ENABLE_ADDITION_OPERATORS_ON(T)                                                      \
@@ -135,7 +123,6 @@ ENABLE_ADDITION_OPERATORS_ON(Piece)
 ENABLE_ADDITION_OPERATORS_ON(Score)
 ENABLE_ADDITION_OPERATORS_ON(Direction)
 ENABLE_ADDITION_OPERATORS_ON(Material)
-ENABLE_ADDITION_OPERATORS_ON(MaterialMask)
 ENABLE_SCALAR_OPERATORS_ON(Score)
 
 constexpr int rank_of(Move m)
@@ -201,7 +188,7 @@ template<typename T> inline void reset_bit(T &tar, int a)
 // Inclusive bound index a and b
 template<typename T> inline T get_bits(T tar, int a, int b)
 {
-    return (tar >> a) & ((1u << (b - a + 1)) - 1);
+    return (tar >> a) & ((1u << (b - a)) - 1);
 }
 
 inline std::ostream &operator<<(std::ostream &os, Move m)
