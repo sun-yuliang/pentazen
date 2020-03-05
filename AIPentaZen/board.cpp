@@ -13,17 +13,13 @@
 #include <string>
 
 #include "board.h"
+
+// Change these files according to board size and game rule
 #include "maintable_15f.h"
 #include "maintable_15r.h"
 
-// Static board members
 int Board::indexOfTable[MOVE_CAPACITY][DIRECTION_NB];
 int Board::indexOnTable[MOVE_CAPACITY][DIRECTION_NB];
-
-bool Board::DisplayBoard;
-bool Board::DisplayPieceList;
-bool Board::DisplaySideToMove;
-bool Board::DisplayMaterial;
 
 namespace {
 
@@ -108,16 +104,11 @@ Board::Board()
                 indexOnTable[m][d] = index_on_helper(m, d);
             }
     
-    // Initialize rule
+    // Initialize a rule
     rule = RENJU;
     
     // Reset the board
     reset();
-
-    DisplayBoard = true;
-    DisplayPieceList = true;
-    DisplaySideToMove = true;
-    DisplayMaterial = true;
 }
 
 void Board::init()
@@ -143,7 +134,7 @@ template<> void Board::line_update<INC>(Piece p, int vind, Interval &itv)
     else
         ptr = MainTable_r[query_vectorBoard(p, vind, itv) + (1 << itv.length()) - 1];
 
-    // The first element contains material info
+    // The first element contains merged material info
     uint32_t ele = *ptr;
 
     // Update materialInc
@@ -160,43 +151,45 @@ template<> void Board::line_update<INC>(Piece p, int vind, Interval &itv)
 
 template<> void Board::line_update<DEC>(Piece p, int vind, Interval &itv)
 {
+    // Nothing to do if interval length is smaller than 5
     if (itv.length() < 5)
         return;
     
     int tmp = query_vectorBoard(p, vind, itv);
+
+    // Nothing to do if there is no piece on the interval
+    if (tmp == 0)
+        return;
     
-    if (tmp != 0)
+    const uint32_t *ptr;
+
+    // Get main table entry pointer
+    if (rule == FREESTYLE || (rule == RENJU && p == WHITE)) 
+        ptr = MainTable_f[tmp + (1 << itv.length()) - 1];
+    else
+        ptr = MainTable_r[tmp + (1 << itv.length()) - 1];
+
+    // The first element contains merged material info
+    uint32_t ele = *ptr;
+
+    // Update materialInc
+    while ((ele & 0xf) != MATERIAL_NULL)
     {
-        int mind = tmp + (1 << itv.length()) - 1;
-        const uint32_t *ptr;
-
-        // Get main table entry pointer
-        if (rule == FREESTYLE || (rule == RENJU && p == WHITE)) 
-            ptr = MainTable_f[mind];
-        else
-            ptr = MainTable_r[mind];
-
-        // The first element contains material info
-        uint32_t ele = *ptr;
-
-        // Update materialInc
-        while ((ele & 0xf) != MATERIAL_NULL)
-        {
-            --materialInc[p][ele & 0xf];
-            ele >>= 4;
-        }
+        --materialInc[p][ele & 0xf];
+        ele >>= 4;
     }
 }
 
 void Board::update_material_see(Move m)
 {
-    Interval tmp;
     int iof, ion;
+    Interval tmp;
 
+    // Clear materialInc and make material stack grow
     memset(materialInc, 0, sizeof(materialInc));
     memcpy(material[pieceCnt], material[pieceCnt - 1], sizeof(material[pieceCnt]));
     
-    // Store all related see entries in see stack for restoring.
+    // Save related see array elements in see stack for restoring
     for (auto p = Piece(0); p != PIECE_NB; ++p)
         for (auto d = Direction(0); d != DIRECTION_NB; ++d)
             memcpy(seeStack[pieceCnt - 1][p][d], see[p][index_of(m, d)], sizeof(see[p][index_of(m, d)]));
@@ -228,7 +221,7 @@ void Board::update_material_see(Move m)
         line_update<INC>(oppoToMove, iof, tmp);
     }
 
-    // Add materialInc to material
+    // Update material from materialInc
     for (auto p = Piece(0); p != PIECE_NB; ++p)
         for (auto i = Material(0); i != MATERIAL_NB; ++i)
             material[pieceCnt][p][i] += materialInc[p][i];
@@ -236,7 +229,7 @@ void Board::update_material_see(Move m)
 
 void Board::restore_see(Move m)
 {
-    // Memcpy the copy in seeStack to the current see
+    // Copy the backup in seeStack to the related see elements
     for (auto p = Piece(0); p != PIECE_NB; ++p)
         for (auto d = Direction(0); d != DIRECTION_NB; ++d)
             memcpy(see[p][index_of(m, d)], seeStack[pieceCnt][p][d], sizeof(see[p][index_of(m, d)]));
@@ -308,13 +301,12 @@ void Board::undo_move()
     sideToMove = ~sideToMove;
     oppoToMove = ~oppoToMove;
     board[m] = EMPTY;
-    restore_interval(m);
     restore_see(m);
     restore_vectorBoard(m);
+    restore_interval(m);
 }
 
-// Reset the board to empty status. The order of initializing board members
-// is critical.
+// Reset the board to empty status. The order of is critical.
 void Board::reset()
 {
     // Reset member variables
@@ -342,7 +334,7 @@ void Board::reset()
                 }
     
     // Initialize see array. This array must be initialized because it
-    // should not be empty even though there is no piece on the board.
+    // is non-empty even though there is no piece on the board.
     for (auto p = Piece(0); p != PIECE_NB; ++p)
         for (auto d = Direction(0); d != DIRECTION_NB; ++d)
             for (Move m = Move(0); m != MOVE_CAPACITY; ++m)
@@ -353,52 +345,57 @@ void Board::reset()
 // Print the board for test and debug.
 std::ostream &operator<<(std::ostream &os, const Board &bd)
 {
-    Move m;
-
-    if (Board::DisplayBoard)
+#if 1
+    // Display Board
+    for (auto r = 0; r != BOARD_SIDE; ++r)
     {
-        for (auto r = 0; r != BOARD_SIDE; ++r)
+        for (auto f = 0; f != BOARD_SIDE; ++f)
         {
-            for (auto f = 0; f != BOARD_SIDE; ++f)
-            {
-                m = make_move(r, f);
+            Move m = make_move(r, f);
 
-                if (bd.board[m] == BLACK)
-                    std::cout << "X ";
-                else if (bd.board[m] == WHITE)
-                    std::cout << "O ";
-                else if (bd.query<US, INC>(BLACK, m, {B4}))
-                    std::cout << "* ";
-                else if (bd.board[m] == EMPTY)
-                    std::cout << ". ";
-            }
-            std::cout << BOARD_SIDE - r << std::endl;
+            if (bd.board[m] == BLACK)
+                std::cout << "X";
+            else if (bd.board[m] == WHITE)
+                std::cout << "O";
+            else if (bd.query<US, INC>(BLACK, m, {}))
+                std::cout << "*";
+            else if (bd.board[m] == EMPTY)
+                std::cout << ".";
+            
+            std::cout << " ";
         }
-
-        for (auto i = 0; i != BOARD_SIDE; ++i)
-            std::cout << std::left << std::setw(2) << static_cast<char>('A' + i) << std::right;
+        std::cout << BOARD_SIDE - r << std::endl;
     }
 
-    if (Board::DisplayPieceList)
+    for (auto i = 0; i != BOARD_SIDE; ++i)
+        std::cout << std::left << std::setw(2) << static_cast<char>('A' + i) << std::right;
+#endif
+
+#if 1
+    // Display piece list
+    std::cout << std::endl << bd.pieceCnt << (bd.pieceCnt < 2 ? " move " : " moves ");
+
+    for (auto i = Move(0); i != bd.pieceCnt; ++i)
+        std::cout << bd.pieceList[i];
+#endif
+
+#if 1
+    // Display side to move
+    std::cout << std::endl << "side to move " << bd.sideToMove;
+#endif
+
+#if 1
+    // Display materials
+    std::cout << std::endl << "      C6 C5 F4 B4 F3 B3 F2 B2 F1 B1";
+
+    for (auto p = Piece(0); p != PIECE_NB; ++p)
     {
-        std::cout << std::endl << bd.pieceCnt << (bd.pieceCnt < 2 ? " move " : " moves ");
-        for (auto i = Move(0); i != bd.pieceCnt; ++i)
-            std::cout << bd.pieceList[i];
-    }
+        std::cout << std::endl << p; 
 
-    if (Board::DisplaySideToMove)
-        std::cout << std::endl << "side to move " << bd.sideToMove;
-
-    if (Board::DisplayMaterial)
-    {
-        std::cout << std::endl << "      C6 C5 F4 B4 F3 B3 F2 B2 F1 B1";
-        for (auto p = Piece(0); p != PIECE_NB; ++p)
-        {
-            std::cout << std::endl << p; 
-            for (auto i = Material(0); i != MATERIAL_NB; ++i)
-                std::cout << std::setw(3) << bd.query(p, i);
-        }
+        for (auto i = Material(0); i != MATERIAL_NB; ++i)
+            std::cout << std::setw(3) << bd.query(p, i);
     }
+#endif
 
     return os;
 }

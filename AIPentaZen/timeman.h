@@ -12,7 +12,7 @@
 
 #include <chrono>
 
-typedef std::chrono::milliseconds::rep TimePoint;   // a value in ms
+typedef std::chrono::milliseconds::rep TimePoint;    // a value in ms
 
 static_assert(sizeof(TimePoint) == sizeof(int64_t), "TimePoint should be 64 bits");
 

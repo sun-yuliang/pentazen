@@ -10,8 +10,6 @@
 
 #include "protocol.h"
 
-#include "board.h"
-
 int main()
 {
     Board Bd;

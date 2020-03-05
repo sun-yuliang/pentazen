@@ -8,8 +8,6 @@
  * PentaZen, a Gomoku/Renju playing engine developed by Sun Yuliang.
  */
 
-#include <iostream>
-
 #include "protocol.h"
 
 namespace {
@@ -35,14 +33,6 @@ void loop(Board &bd)
 #ifndef NDEBUG
         if (cmd == "RESET")
             bd.init();
-
-        else if (cmd == "DISPLAYALL")
-        {
-            Board::DisplayBoard = true;
-            Board::DisplayPieceList = true;
-            Board::DisplaySideToMove = true;
-            Board::DisplayMaterial = true;
-        }
 
         else if (cmd == "D")
         {

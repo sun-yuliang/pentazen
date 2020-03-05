@@ -27,6 +27,8 @@ enum Operation {
     OPERATION_NB = 2
 };
 
+// Interval struct stores a begin and an end index, working like
+// iterators, with some basic functions
 struct Interval {
 
 public:
@@ -43,6 +45,8 @@ private:
     int end_p;
 };
 
+// Board class is the most important class, storing all necessary
+// information for board operations in searching and game playing.
 class Board {
     friend std::ostream &operator<<(std::ostream &os, const Board &bd);
 
@@ -77,10 +81,10 @@ private:
     int index_on(Move m, Direction d) const;
     void update_vectorBoard(Move m);
     void restore_vectorBoard(Move m);
-    void update_interval(Move m);
-    void restore_interval(Move m);
     void update_material_see(Move m);
     void restore_see(Move m);
+    void update_interval(Move m);
+    void restore_interval(Move m);
 
     // Low level helpers
     int query_vectorBoard(Piece p, int vind, Interval &itv) const;
@@ -100,13 +104,6 @@ private:
     Interval interval[PIECE_NB][VECTOR_SIZE][BOARD_SIDE];
     uint32_t see[PIECE_NB][VECTOR_SIZE][BOARD_SIDE];
     uint32_t seeStack[STACK_SIZE][PIECE_NB][DIRECTION_NB][BOARD_SIDE];
-
-public:
-    // Display options
-    static bool DisplayBoard;
-    static bool DisplayPieceList;
-    static bool DisplaySideToMove;
-    static bool DisplayMaterial;
 };
 
 std::ostream &operator<<(std::ostream &os, const Board &bd);

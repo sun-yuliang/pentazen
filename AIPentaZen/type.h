@@ -39,7 +39,8 @@ constexpr int D[4] = {
 enum Rule {
     FREESTYLE,
     STANDARD,
-    RENJU
+    RENJU,
+    RULE_NB = 3
 };
 
 enum Move : uint16_t {
@@ -138,7 +139,7 @@ constexpr bool is_ok(Move m)
 
 constexpr Move make_move(int r, int f)
 {
-    return static_cast<Move>(((r + BOARD_BOUNDARY) << BOARD_SIDE_BIT) + f + BOARD_BOUNDARY);
+    return Move(((r + BOARD_BOUNDARY) << BOARD_SIDE_BIT) + f + BOARD_BOUNDARY);
 }
 
 inline int distance_between(Move m1, Move m2)
@@ -148,7 +149,7 @@ inline int distance_between(Move m1, Move m2)
 
 constexpr Piece operator~(Piece c)
 {
-    return static_cast<Piece>(c ^ WHITE);
+    return Piece(c ^ WHITE);
 }
 
 constexpr Score vcx_in(int ply)
@@ -161,7 +162,6 @@ constexpr Score vcxed_in(int ply)
     return -SCORE_VCX + ply;
 }
 
-// This overload is not intuitive
 constexpr Direction operator~(Direction d)
 {
     return d == D_RANK ? D_FILE
@@ -170,20 +170,19 @@ constexpr Direction operator~(Direction d)
          : d == D_ADIAG ? D_MDIAG : DIRECTION_NB;
 }
 
-template<typename T> inline void set_bit(T &tar, int a)
+template<typename T> inline void set_bit(T &tar, int ind)
 {
-    tar |= 1u << a;
+    tar |= 1u << ind;
 }
 
-template<typename T> inline void reset_bit(T &tar, int a)
+template<typename T> inline void reset_bit(T &tar, int ind)
 {
-    tar &= ~(1u << a);
+    tar &= ~(1u << ind);
 }
 
-// Inclusive bound index a and b
-template<typename T> inline T get_bits(T tar, int a, int b)
+template<typename T> inline T get_bits(T tar, int begin, int end)
 {
-    return (tar >> a) & ((1u << (b - a)) - 1);
+    return (tar >> begin) & ((1u << (end - begin)) - 1);
 }
 
 inline std::ostream &operator<<(std::ostream &os, Move m)
