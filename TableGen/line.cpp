@@ -124,6 +124,9 @@ template<> int Line::judge_F4<RENJU>() const
 
 template<> int Line::judge_F3<RENJU>() const
 {
+    if (size() < 7) 
+        return 0;    // this is necessary
+
     std::string::size_type tmp, pos = 0;
     int ret = 0;
 
