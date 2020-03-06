@@ -142,7 +142,7 @@ void Board::init()
 }
 
 template<>
-void Board::line_update<INC>(Piece p, int vind, int sind, Interval &itv)
+void Board::line_update<INC>(Piece p, int vind, int sind, const Interval &itv)
 {
     // Reset related see array elements if interval length is smaller than 5
     if (itv.length() < 5)
@@ -177,13 +177,13 @@ void Board::line_update<INC>(Piece p, int vind, int sind, Interval &itv)
 }
 
 template<>
-void Board::line_update<DEC>(Piece p, int vind, int sind, Interval &itv)
+void Board::line_update<DEC>(Piece p, int vind, int sind, const Interval &itv)
 {
     // Nothing to do if interval length is smaller than 5
     if (itv.length() < 5)
         return;
     
-    int tmp = query_vectorBoard(p, vind, itv);
+    const int tmp = query_vectorBoard(p, vind, itv);
 
     // Nothing to do if there is no piece on the interval
     if (tmp == 0)

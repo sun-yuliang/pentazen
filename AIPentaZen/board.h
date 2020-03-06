@@ -93,10 +93,10 @@ private:
     void restore_interval(Move m);
 
     // Low level helpers
-    int query_vectorBoard(Piece p, int vind, Interval &itv) const;
+    int query_vectorBoard(Piece p, int vind, const Interval &itv) const;
     bool query_see(Piece p, int vind, int sind, uint32_t mask) const;
     template<Operation>
-    void line_update(Piece p, int vind, int sind, Interval &itv);
+    void line_update(Piece p, int vind, int sind, const Interval &itv);
 
     // Data members
     Rule rule;
@@ -143,7 +143,7 @@ inline void Board::restore_vectorBoard(Move m)
         reset_bit<uint32_t>(vectorBoard[sideToMove][index_of(m, d)], index_on(m, d));
 }
 
-inline int Board::query_vectorBoard(Piece p, int vind, Interval &itv) const
+inline int Board::query_vectorBoard(Piece p, int vind, const Interval &itv) const
 {
     return get_bits<uint32_t>(vectorBoard[p][vind], itv.begin(), itv.end());
 }
