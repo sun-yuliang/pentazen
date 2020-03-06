@@ -27,8 +27,14 @@ enum Operation {
     OPERATION_NB = 2
 };
 
-// Interval struct stores a begin and an end index, working like
-// iterators, with some basic functions
+enum IntervalType {
+    OUTER,
+    INNER,
+    INTERVAL_TYPE_NB = 2
+};
+
+// Interval struct stores a begin and an end index with some basic
+// functions, working like iterators
 struct Interval {
 
 public:
@@ -89,7 +95,8 @@ private:
     // Low level helpers
     int query_vectorBoard(Piece p, int vind, Interval &itv) const;
     bool query_see(Piece p, int vind, int sind, uint32_t mask) const;
-    template<Operation> void line_update(Piece p, int vind, Interval &itv);
+    template<Operation>
+    void line_update(Piece p, int vind, int sind, Interval &itv);
 
     // Data members
     Rule rule;
@@ -104,6 +111,7 @@ private:
     Interval interval[PIECE_NB][VECTOR_SIZE][BOARD_SIDE];
     uint32_t see[PIECE_NB][VECTOR_SIZE][BOARD_SIDE];
     uint32_t seeStack[STACK_SIZE][PIECE_NB][DIRECTION_NB][BOARD_SIDE];
+    Score score[STACK_SIZE][PIECE_NB];
 };
 
 std::ostream &operator<<(std::ostream &os, const Board &bd);

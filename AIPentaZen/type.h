@@ -25,9 +25,6 @@ constexpr int BOARD_BOUNDARY       = 4;
 constexpr int STACK_SIZE           = BOARD_SIDE * BOARD_SIDE + 1;
 constexpr int VECTOR_SIZE          = BOARD_SIDE * 6 - 2;
 
-// Search constants
-constexpr int MAX_PLY              = 128;
-
 // Direction constants
 constexpr int D[4] = {
     1,                            // right
@@ -59,18 +56,6 @@ enum Piece {
     PIECE_INVALID = 3
 };
 
-enum Score : int {
-    SCORE_NULL      = 0,
-    SCORE_DRAW      = 0,
-    SCORE_KNOWN_WIN = 10000,
-    SCORE_VCX       = 32000,
-    SCORE_INFINITE  = 32001,
-    SCORE_INVALID   = 32002,
-
-    SCORE_VCX_IN_MAX_PLY   =  SCORE_VCX - 2 * MAX_PLY,
-    SCORE_VCXED_IN_MAX_PLY = -SCORE_VCX + 2 * MAX_PLY,
-};
-
 enum Direction {
     D_RANK,
     D_ADIAG,
@@ -93,6 +78,25 @@ enum Material {
     MATERIAL_NB = 10,
     MATERIAL_NULL = 15,
     MATERIAL_CAPACITY = 8
+};
+
+enum Score : int32_t {
+    SCORE_NULL       = 0,
+    SCORE_DRAW       = 0,
+    SCORE_VCX        = 100000,
+    SCORE_INFINITE   = 100001,
+    SCORE_INVALID    = 100002,
+
+    SCORE_VCX_THRE   =  SCORE_VCX - STACK_SIZE,
+    SCORE_VCXED_THRE = -SCORE_VCX + STACK_SIZE,
+
+    B4ScoreO = 3000,  B4ScoreI = 3000,
+    F3ScoreO = 3000,  F3ScoreI = 3000,
+    B3ScoreO = 1000,  B3ScoreI = 1000,
+    F2ScoreO = 1000,  F2ScoreI = 1000,
+    B2ScoreO = 200,   B2ScoreI = 200,
+    F1ScoreO = 200,   F1ScoreI = 200,
+    B1ScoreO = 10,    B1ScoreI = 10
 };
 
 #define ENABLE_ADDITION_OPERATORS_ON(T)                                                      \

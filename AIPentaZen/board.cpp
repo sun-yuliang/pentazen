@@ -23,6 +23,24 @@ int Board::indexOnTable[MOVE_CAPACITY][DIRECTION_NB];
 
 namespace {
 
+// Origin interval array is used for interval type check. This
+// array is copied from the immediately reset interval.
+Interval OriginInterval[PIECE_NB][VECTOR_SIZE][BOARD_SIDE];
+
+// Score helper array
+Score ScoreHelper[MATERIAL_NB][INTERVAL_TYPE_NB] = {
+    { SCORE_NULL, SCORE_NULL },
+    { SCORE_NULL, SCORE_NULL },
+    { SCORE_NULL, SCORE_NULL },
+    {   B4ScoreO,   B4ScoreI },
+    {   F3ScoreO,   F3ScoreI },
+    {   B3ScoreO,   B3ScoreI },
+    {   F2ScoreO,   F2ScoreI },
+    {   B2ScoreO,   B2ScoreI },
+    {   F1ScoreO,   F1ScoreI },
+    {   B1ScoreO,   B1ScoreI },
+};
+
 // Helper functions
 Move start_of(Move m, Direction d)
 {
@@ -90,6 +108,13 @@ int index_on_helper(Move m, Direction d)
          : d == D_ADIAG ? adiag_index_on(m) : 0;
 }
 
+// Return the type of interval, either outer or inner
+IntervalType type_of(const Interval &itv, Piece p, int vind, int sind)
+{
+    return itv.begin() == OriginInterval[p][vind][sind].begin()
+        || itv.end() == OriginInterval[p][vind][sind].end() ? OUTER : INNER;
+}
+
 } // namespace
 
 Board::Board()
@@ -116,7 +141,8 @@ void Board::init()
     reset();
 }
 
-template<> void Board::line_update<INC>(Piece p, int vind, Interval &itv)
+template<>
+void Board::line_update<INC>(Piece p, int vind, int sind, Interval &itv)
 {
     // Reset related see array elements if interval length is smaller than 5
     if (itv.length() < 5)
@@ -137,10 +163,11 @@ template<> void Board::line_update<INC>(Piece p, int vind, Interval &itv)
     // The first element contains merged material info
     uint32_t ele = *ptr;
 
-    // Update materialInc
+    // Update materialInc and score
     while ((ele & 0xf) != MATERIAL_NULL)
     {
         ++materialInc[p][ele & 0xf];
+        score[pieceCnt][p] += ScoreHelper[ele & 0xf][type_of(itv, p, vind, sind)];
         ele >>= 4;
     }
 
@@ -149,7 +176,8 @@ template<> void Board::line_update<INC>(Piece p, int vind, Interval &itv)
         see[p][vind][i] = *++ptr;
 }
 
-template<> void Board::line_update<DEC>(Piece p, int vind, Interval &itv)
+template<>
+void Board::line_update<DEC>(Piece p, int vind, int sind, Interval &itv)
 {
     // Nothing to do if interval length is smaller than 5
     if (itv.length() < 5)
@@ -172,10 +200,11 @@ template<> void Board::line_update<DEC>(Piece p, int vind, Interval &itv)
     // The first element contains merged material info
     uint32_t ele = *ptr;
 
-    // Update materialInc
+    // Update materialInc and score
     while ((ele & 0xf) != MATERIAL_NULL)
     {
         --materialInc[p][ele & 0xf];
+        score[pieceCnt][p] -= ScoreHelper[ele & 0xf][type_of(itv, p, vind, sind)];
         ele >>= 4;
     }
 }
@@ -185,9 +214,10 @@ void Board::update_material_see(Move m)
     int iof, ion;
     Interval tmp;
 
-    // Clear materialInc and make material stack grow
+    // Clear materialInc, make material stack grow and initialize current score
     memset(materialInc, 0, sizeof(materialInc));
     memcpy(material[pieceCnt], material[pieceCnt - 1], sizeof(material[pieceCnt]));
+    memcpy(score[pieceCnt], score[pieceCnt - 1], sizeof(score[pieceCnt]));
     
     // Save related see array elements in see stack for restoring
     for (auto p = Piece(0); p != PIECE_NB; ++p)
@@ -200,7 +230,7 @@ void Board::update_material_see(Move m)
         {
             iof = index_of(m, d);
             ion = index_on(m, d);
-            line_update<DEC>(p, iof, interval[p][iof][ion]);
+            line_update<DEC>(p, iof, ion, interval[p][iof][ion]);
         }
 
     // Update vector board
@@ -212,13 +242,13 @@ void Board::update_material_see(Move m)
         iof = index_of(m, d);
         ion = index_on(m, d);
 
-        line_update<INC>(sideToMove, iof, interval[sideToMove][iof][ion]);
+        line_update<INC>(sideToMove, iof, ion, interval[sideToMove][iof][ion]);
 
         tmp.init(interval[oppoToMove][iof][ion].begin(), ion);
-        line_update<INC>(oppoToMove, iof, tmp);
+        line_update<INC>(oppoToMove, iof, ion, tmp);
 
         tmp.init(ion + 1, interval[oppoToMove][iof][ion].end());
-        line_update<INC>(oppoToMove, iof, tmp);
+        line_update<INC>(oppoToMove, iof, ion, tmp);
     }
 
     // Update material from materialInc
@@ -318,6 +348,7 @@ void Board::reset()
     memset(material, 0, sizeof(material));
     memset(vectorBoard, 0, sizeof(vectorBoard));
     memset(see, 0, sizeof(see));
+    memset(score, 0, sizeof(score));
 
     // Set board array according to the square type
     for (auto m = Move(0); m != MOVE_CAPACITY; ++m)
@@ -333,13 +364,16 @@ void Board::reset()
                     interval[p][index_of(m, d)][index_on(m, d)].set_end(distance_between(start_of(m, d), end_of(m, d)) + 1);
                 }
     
+    // Copy to origin interval
+    memcpy(OriginInterval, interval, sizeof(interval));
+    
     // Initialize see array. This array must be initialized because it
     // is non-empty even though there is no piece on the board.
     for (auto p = Piece(0); p != PIECE_NB; ++p)
         for (auto d = Direction(0); d != DIRECTION_NB; ++d)
             for (Move m = Move(0); m != MOVE_CAPACITY; ++m)
                 if (is_ok(m))
-                    line_update<INC>(p, index_of(m, ~d), interval[p][index_of(m, ~d)][index_on(m, ~d)]);
+                    line_update<INC>(p, index_of(m, ~d), index_on(m, ~d), interval[p][index_of(m, ~d)][index_on(m, ~d)]);
 }
 
 // Print the board for test and debug.
@@ -394,6 +428,8 @@ std::ostream &operator<<(std::ostream &os, const Board &bd)
 
         for (auto i = Material(0); i != MATERIAL_NB; ++i)
             std::cout << std::setw(3) << bd.query(p, i);
+        
+        // std::cout << " (" << bd.score[bd.pieceCnt][p] << ")";
     }
 #endif
 

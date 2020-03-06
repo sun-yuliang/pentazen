@@ -31,16 +31,13 @@ void loop(Board &bd)
         to_upper(cmd);
 
 #ifndef NDEBUG
-        if (cmd == "RESET")
-            bd.init();
-
-        else if (cmd == "D")
+        if (cmd == "RST")
         {
-            std::cin >> tmp;
-            bd.do_move(tmp);
+            bd.init();
+            std::cout << bd << std::endl;
         }
 
-        else if (cmd == "DP")
+        else if (cmd == "D")
         {
             std::cin >> tmp;
             bd.do_move(tmp);
@@ -48,17 +45,11 @@ void loop(Board &bd)
         }
 
         else if (cmd == "U")
-            bd.undo_move();
-        
-        else if (cmd == "UP")
         {
             bd.undo_move();
             std::cout << bd << std::endl;
         }
 
-        else if (cmd == "P")
-            std::cout << bd << std::endl;
-        
         else if (cmd == "EXIT")
             break;
 #endif
