@@ -17,13 +17,22 @@
 #include <cmath>
 #include <stdint.h>
 
+typedef int8_t   Int8;
+typedef int16_t  Int16;
+typedef int32_t  Int32;
+typedef int64_t  Int64;
+typedef uint8_t  UInt8;
+typedef uint16_t UInt16;
+typedef uint32_t UInt32;
+typedef uint64_t UInt64;
+
 // Board size constants
-constexpr int BOARD_SIDE           = 15;
-constexpr int BOARD_SIDE_BIT       = 5;
-constexpr int BOARD_SIDE_CAPACITY  = 1 << BOARD_SIDE_BIT;
-constexpr int BOARD_BOUNDARY       = 4;
-constexpr int STACK_SIZE           = BOARD_SIDE * BOARD_SIDE + 1;
-constexpr int VECTOR_SIZE          = BOARD_SIDE * 6 - 2;
+constexpr int BOARD_SIDE          = 15;
+constexpr int BOARD_SIDE_BIT      = 5;
+constexpr int BOARD_SIDE_CAPACITY = 1 << BOARD_SIDE_BIT;
+constexpr int BOARD_BOUNDARY      = 4;
+constexpr int STACK_SIZE          = BOARD_SIDE * BOARD_SIDE + 1;
+constexpr int VECTOR_SIZE         = BOARD_SIDE * 6 - 2;
 
 // Direction constants
 constexpr int D[4] = {
@@ -40,7 +49,7 @@ enum Rule {
     RULE_NB = 3
 };
 
-enum Move : uint16_t {
+enum Move : UInt16 {
     MOVE_NULL     = 0,
     MOVE_SIZE     = BOARD_SIDE * BOARD_SIDE,
     MOVE_CAPACITY = BOARD_SIDE_CAPACITY * BOARD_SIDE_CAPACITY
@@ -80,7 +89,7 @@ enum Material {
     MATERIAL_CAPACITY = 8
 };
 
-enum Score : int32_t {
+enum Score : Int32 {
     SCORE_NULL       = 0,
     SCORE_DRAW       = 0,
     SCORE_VCX        = 100000,
@@ -174,17 +183,17 @@ constexpr Direction operator~(Direction d)
          : d == D_ADIAG ? D_MDIAG : DIRECTION_NB;
 }
 
-template<typename T> inline void set_bit(T &tar, int ind)
+template <typename T> inline void set_bit(T &tar, int ind)
 {
     tar |= 1u << ind;
 }
 
-template<typename T> inline void reset_bit(T &tar, int ind)
+template <typename T> inline void reset_bit(T &tar, int ind)
 {
     tar &= ~(1u << ind);
 }
 
-template<typename T> inline T get_bits(T tar, int begin, int end)
+template <typename T> inline T get_bits(T tar, int begin, int end)
 {
     return (tar >> begin) & ((1u << (end - begin)) - 1);
 }

@@ -9,7 +9,6 @@
  */
 
 #include <iomanip>
-#include <memory.h>
 #include <string>
 
 #include "board.h"
@@ -18,14 +17,14 @@
 #include "maintable_15f.h"
 #include "maintable_15r.h"
 
-int Board::indexOfTable[MOVE_CAPACITY][DIRECTION_NB];
-int Board::indexOnTable[MOVE_CAPACITY][DIRECTION_NB];
+NArray<int, MOVE_CAPACITY, DIRECTION_NB> Board::indexOfTable;
+NArray<int, MOVE_CAPACITY, DIRECTION_NB> Board::indexOnTable;
 
 namespace {
 
-// Origin interval array is used for interval type check. This
-// array is copied from the immediately reset interval.
-Interval OriginInterval[PIECE_NB][VECTOR_SIZE][BOARD_SIDE];
+// Origin interval array is used for interval type check. This array is copied
+// from the immediately reset interval.
+NArray<Interval, PIECE_NB, VECTOR_SIZE, BOARD_SIDE> RawInterval;
 
 // Score helper array
 Score ScoreHelper[MATERIAL_NB][INTERVAL_TYPE_NB] = {
@@ -111,16 +110,16 @@ int index_on_helper(Move m, Direction d)
 // Return the type of interval, either outer or inner
 IntervalType type_of(const Interval &itv, Piece p, int vind, int sind)
 {
-    return itv.begin() == OriginInterval[p][vind][sind].begin()
-        || itv.end() == OriginInterval[p][vind][sind].end() ? OUTER : INNER;
+    return itv.begin() == RawInterval[p][vind][sind].begin()
+        || itv.end() == RawInterval[p][vind][sind].end() ? OUTER : INNER;
 }
 
 } // namespace
 
 Board::Board()
 {
-    // Calculate index of and index on table. They must be generated
-    // at first or the other tables will not be initialized correctly.
+    // Calculate index of and index on table. They must be generated at first
+    // or the other tables will not be initialized correctly.
     for (auto m = Move(0); m != MOVE_CAPACITY; ++m)
         for (auto d = Direction(0); d != DIRECTION_NB; ++d)
             if (is_ok(m))
@@ -152,7 +151,7 @@ void Board::line_update<INC>(Piece p, int vind, int sind, const Interval &itv)
         return;
     }
     
-    const uint32_t *ptr;
+    const UInt32 *ptr;
 
     // Get main table entry pointer
     if (rule == FREESTYLE || (rule == RENJU && p == WHITE)) 
@@ -161,7 +160,7 @@ void Board::line_update<INC>(Piece p, int vind, int sind, const Interval &itv)
         ptr = MainTable_r[query_vectorBoard(p, vind, itv) + (1 << itv.length()) - 1];
 
     // The first element contains merged material info
-    uint32_t ele = *ptr;
+    UInt32 ele = *ptr;
 
     // Update materialInc and score
     while ((ele & 0xf) != MATERIAL_NULL)
@@ -189,7 +188,7 @@ void Board::line_update<DEC>(Piece p, int vind, int sind, const Interval &itv)
     if (tmp == 0)
         return;
     
-    const uint32_t *ptr;
+    const UInt32 *ptr;
 
     // Get main table entry pointer
     if (rule == FREESTYLE || (rule == RENJU && p == WHITE)) 
@@ -198,7 +197,7 @@ void Board::line_update<DEC>(Piece p, int vind, int sind, const Interval &itv)
         ptr = MainTable_r[tmp + (1 << itv.length()) - 1];
 
     // The first element contains merged material info
-    uint32_t ele = *ptr;
+    UInt32 ele = *ptr;
 
     // Update materialInc and score
     while ((ele & 0xf) != MATERIAL_NULL)
@@ -215,14 +214,14 @@ void Board::update_material_see(Move m)
     Interval tmp;
 
     // Clear materialInc, make material stack grow and initialize current score
-    memset(materialInc, 0, sizeof(materialInc));
-    memcpy(material[pieceCnt], material[pieceCnt - 1], sizeof(material[pieceCnt]));
-    memcpy(score[pieceCnt], score[pieceCnt - 1], sizeof(score[pieceCnt]));
+    materialInc.fill(0);
+    material[pieceCnt] = material[pieceCnt - 1];
+    score[pieceCnt] = score[pieceCnt - 1];
     
     // Save related see array elements in see stack for restoring
     for (auto p = Piece(0); p != PIECE_NB; ++p)
         for (auto d = Direction(0); d != DIRECTION_NB; ++d)
-            memcpy(seeStack[pieceCnt - 1][p][d], see[p][index_of(m, d)], sizeof(see[p][index_of(m, d)]));
+            seeStack[pieceCnt - 1][p][d] = see[p][index_of(m, d)];
 
     // Substract old info on four directions
     for (auto p = Piece(0); p != PIECE_NB; ++p)
@@ -262,7 +261,7 @@ void Board::restore_see(Move m)
     // Copy the backup in seeStack to the related see elements
     for (auto p = Piece(0); p != PIECE_NB; ++p)
         for (auto d = Direction(0); d != DIRECTION_NB; ++d)
-            memcpy(see[p][index_of(m, d)], seeStack[pieceCnt][p][d], sizeof(see[p][index_of(m, d)]));
+            see[p][index_of(m, d)] = seeStack[pieceCnt][p][d];
 }
 
 void Board::update_interval(Move m)
@@ -345,10 +344,10 @@ void Board::reset()
     oppoToMove = ~sideToMove;
 
     // Fill these arrays with zeros
-    memset(material, 0, sizeof(material));
-    memset(vectorBoard, 0, sizeof(vectorBoard));
-    memset(see, 0, sizeof(see));
-    memset(score, 0, sizeof(score));
+    material.fill(0);
+    score.fill(Score(0));
+    see.fill(0);
+    vectorBoard.fill(0);
 
     // Set board array according to the square type
     for (auto m = Move(0); m != MOVE_CAPACITY; ++m)
@@ -365,7 +364,7 @@ void Board::reset()
                 }
     
     // Copy to origin interval
-    memcpy(OriginInterval, interval, sizeof(interval));
+    RawInterval = interval;
     
     // Initialize see array. This array must be initialized because it
     // is non-empty even though there is no piece on the board.

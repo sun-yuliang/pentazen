@@ -10,31 +10,36 @@
 
 #pragma once
 
+#include <array>
 #include <initializer_list>
 #include <iostream>
 
 #include "type.h"
 
-enum SideType {
-    US,
-    OPP,
-    SIDE_TYPE_NB = 2
+// Some type enumerators
+enum SideType { US, OPP };
+enum Operation { INC, DEC };
+enum IntervalType { OUTER, INNER, INTERVAL_TYPE_NB };
+
+// NArray is a generic N-dimensional array. The first template parameter T is
+// the base type of the array, the other template parameters (Size and Sizes)
+// encode the dimensions of the array.
+template <typename T, int Size, int... Sizes>
+struct NArray : public std::array<NArray<T, Sizes...>, Size> {
+
+    // Fill the array with v
+    void fill(const T &v)
+    {
+        T *p = reinterpret_cast<T*>(this);
+        std::fill(p, p + sizeof(*this) / sizeof(T), v);
+    }
 };
 
-enum Operation {
-    INC,
-    DEC,
-    OPERATION_NB = 2
-};
+template <typename T, int Size>
+struct NArray<T, Size> : public std::array<T, Size> {};
 
-enum IntervalType {
-    OUTER,
-    INNER,
-    INTERVAL_TYPE_NB = 2
-};
-
-// Interval struct stores a begin and an end index with some basic
-// functions, working like iterators
+// Interval struct stores a begin and an end index with some basic functions,
+// working like iterators
 struct Interval {
 
 public:
@@ -51,8 +56,8 @@ private:
     int end_p;
 };
 
-// Board class is the most important class, storing all necessary
-// information for board operations in searching and game playing.
+// Board class is the most important class, storing all necessary information
+// for board operations in searching and game playing.
 class Board {
     friend std::ostream &operator<<(std::ostream &os, const Board &bd);
 
@@ -66,7 +71,7 @@ public:
 
     // query functions
     int query(Piece p, Material m) const;
-    template<SideType, Operation>
+    template <SideType, Operation>
     int query(Piece p, Move m, std::initializer_list<Material> il) const;
 
     // Doing and undoing moves
@@ -77,8 +82,8 @@ public:
 
 private:
     // Helper tables
-    static int indexOfTable[MOVE_CAPACITY][DIRECTION_NB];
-    static int indexOnTable[MOVE_CAPACITY][DIRECTION_NB];
+    static NArray<int, MOVE_CAPACITY, DIRECTION_NB> indexOfTable;
+    static NArray<int, MOVE_CAPACITY, DIRECTION_NB> indexOnTable;
 
     // High level helpers
     void reset();
@@ -94,8 +99,8 @@ private:
 
     // Low level helpers
     int query_vectorBoard(Piece p, int vind, const Interval &itv) const;
-    bool query_see(Piece p, int vind, int sind, uint32_t mask) const;
-    template<Operation>
+    bool query_see(Piece p, int vind, int sind, UInt32 mask) const;
+    template <Operation>
     void line_update(Piece p, int vind, int sind, const Interval &itv);
 
     // Data members
@@ -103,15 +108,16 @@ private:
     int pieceCnt;
     Piece sideToMove;
     Piece oppoToMove;
-    Move pieceList[MOVE_SIZE];
-    Piece board[MOVE_CAPACITY];
-    int16_t materialInc[PIECE_NB][MATERIAL_NB];
-    int16_t material[STACK_SIZE][PIECE_NB][MATERIAL_NB];
-    uint32_t vectorBoard[PIECE_NB][VECTOR_SIZE];
-    Interval interval[PIECE_NB][VECTOR_SIZE][BOARD_SIDE];
-    uint32_t see[PIECE_NB][VECTOR_SIZE][BOARD_SIDE];
-    uint32_t seeStack[STACK_SIZE][PIECE_NB][DIRECTION_NB][BOARD_SIDE];
-    Score score[STACK_SIZE][PIECE_NB];
+
+    NArray <Move,     MOVE_SIZE>                                         pieceList;
+    NArray <Piece,    MOVE_CAPACITY>                                     board;
+    NArray <Int16,    PIECE_NB,   MATERIAL_NB>                           materialInc;
+    NArray <Int16,    STACK_SIZE, PIECE_NB,    MATERIAL_NB>              material;
+    NArray <Score,    STACK_SIZE, PIECE_NB>                              score;
+    NArray <UInt32,   STACK_SIZE, PIECE_NB,    DIRECTION_NB, BOARD_SIDE> seeStack;
+    NArray <UInt32,   PIECE_NB,   VECTOR_SIZE, BOARD_SIDE>               see;
+    NArray <UInt32,   PIECE_NB,   VECTOR_SIZE>                           vectorBoard;
+    NArray <Interval, PIECE_NB,   VECTOR_SIZE, BOARD_SIDE>               interval;
 };
 
 std::ostream &operator<<(std::ostream &os, const Board &bd);
@@ -134,21 +140,21 @@ inline int Board::index_on(Move m, Direction d) const
 inline void Board::update_vectorBoard(Move m)
 {
     for (auto d = Direction(0); d != DIRECTION_NB; ++d)
-        set_bit<uint32_t>(vectorBoard[sideToMove][index_of(m, d)], index_on(m, d));
+        set_bit<UInt32>(vectorBoard[sideToMove][index_of(m, d)], index_on(m, d));
 }
 
 inline void Board::restore_vectorBoard(Move m)
 {
     for (auto d = Direction(0); d != DIRECTION_NB; ++d)
-        reset_bit<uint32_t>(vectorBoard[sideToMove][index_of(m, d)], index_on(m, d));
+        reset_bit<UInt32>(vectorBoard[sideToMove][index_of(m, d)], index_on(m, d));
 }
 
 inline int Board::query_vectorBoard(Piece p, int vind, const Interval &itv) const
 {
-    return get_bits<uint32_t>(vectorBoard[p][vind], itv.begin(), itv.end());
+    return get_bits<UInt32>(vectorBoard[p][vind], itv.begin(), itv.end());
 }
 
-inline bool Board::query_see(Piece p, int vind, int sind, uint32_t mask) const
+inline bool Board::query_see(Piece p, int vind, int sind, UInt32 mask) const
 {
     return see[p][vind][sind] & mask;
 }
@@ -162,7 +168,7 @@ template<>
 inline int Board::query<US, INC>(Piece p, Move m, std::initializer_list<Material> il) const
 {
     int ret = 0;
-    uint32_t mask = 0;
+    UInt32 mask = 0;
 
     for (auto mat = il.begin(); mat != il.end(); ++mat)
     {
@@ -180,7 +186,7 @@ template<>
 inline int Board::query<US, DEC>(Piece p, Move m, std::initializer_list<Material> il) const
 {
     int ret = 0;
-    uint32_t mask = 0;
+    UInt32 mask = 0;
 
     for (auto mat = il.begin(); mat != il.end(); ++mat)
     {
@@ -198,7 +204,7 @@ template<>
 inline int Board::query<OPP, INC>(Piece p, Move m, std::initializer_list<Material> il) const
 {
     int ret = 0;
-    uint32_t mask = 0;
+    UInt32 mask = 0;
 
     for (auto mat = il.begin(); mat != il.end(); ++mat)
     {
@@ -216,7 +222,7 @@ template<>
 inline int Board::query<OPP, DEC>(Piece p, Move m, std::initializer_list<Material> il) const
 {
     int ret = 0;
-    uint32_t mask = 0;
+    UInt32 mask = 0;
 
     for (auto mat = il.begin(); mat != il.end(); ++mat)
     {
