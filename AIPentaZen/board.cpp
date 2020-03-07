@@ -8,6 +8,7 @@
  * PentaZen, a Gomoku/Renju playing engine developed by Sun Yuliang.
  */
 
+#include <algorithm>
 #include <iomanip>
 #include <string>
 
@@ -22,12 +23,22 @@ NArray<int, MOVE_CAPACITY, DIRECTION_NB> Board::indexOnTable;
 
 namespace {
 
-// Origin interval array is used for interval type check. This array is copied
-// from the immediately reset interval.
-NArray<Interval, PIECE_NB, VECTOR_SIZE, BOARD_SIDE> RawInterval;
+constexpr int D[4] = {
+    1,                            // right
+    (1 << BOARD_SIDE_BIT) - 1,    // down left
+    (1 << BOARD_SIDE_BIT),        // down
+    (1 << BOARD_SIDE_BIT) + 1,    // down right
+};
 
-// Score helper array
-const Score ScoreHelper[MATERIAL_NB][INTERVAL_TYPE_NB] = {
+constexpr int N2[16] = {
+    -D[3] - D[3], -D[2] - D[2], -D[1] - D[1],
+    -D[3]       , -D[2]       , -D[1]       ,
+    -D[0] - D[0], -D[0] , D[0],  D[0] + D[0],
+     D[1]       ,  D[2]       ,  D[3]       ,
+     D[1] + D[1],  D[2] + D[2],  D[3] + D[3]
+};
+
+constexpr Score ScoreHelper[MATERIAL_NB][INTERVAL_TYPE_NB] = {
     { SCORE_NULL, SCORE_NULL },
     { SCORE_NULL, SCORE_NULL },
     { SCORE_NULL, SCORE_NULL },
@@ -39,6 +50,10 @@ const Score ScoreHelper[MATERIAL_NB][INTERVAL_TYPE_NB] = {
     {   F1ScoreO,   F1ScoreI },
     {   B1ScoreO,   B1ScoreI },
 };
+
+// Origin interval array is used for interval type check. This array is copied
+// from the immediately reset interval.
+NArray<Interval, PIECE_NB, VECTOR_SIZE, BOARD_SIDE> RawInterval;
 
 // Helper functions
 Move start_of(Move m, Direction d)
@@ -295,6 +310,15 @@ void Board::restore_interval(Move m)
     }
 }
 
+void Board::update_movelist(Move m)
+{
+    mListStack[pieceCnt] = mListStack[pieceCnt - 1];
+
+    for (auto &i : N2)
+        if (in_board(m + i))
+            mListStack[pieceCnt].insert(m + i);
+}
+
 void Board::do_move(int r, int f)
 {
     assert(0 <= r && r < BOARD_SIDE);
@@ -318,6 +342,7 @@ void Board::do_move(Move m)
     board[m] = sideToMove;
     update_material_see(m);
     update_interval(m);
+    update_movelist(m);
     sideToMove = ~sideToMove;
     oppoToMove = ~oppoToMove;
 }
@@ -348,6 +373,9 @@ void Board::reset()
     score.fill(Score(0));
     see.fill(0);
     vectorBoard.fill(0);
+
+    // Reset the initial move list
+    mListStack[pieceCnt].reset();
 
     // Set board array according to the square type
     for (auto m = Move(0); m != MOVE_CAPACITY; ++m)
@@ -390,6 +418,8 @@ std::ostream &operator<<(std::ostream &os, const Board &bd)
                 std::cout << "X";
             else if (bd.board[m] == WHITE)
                 std::cout << "O";
+            // else if (bd.mListStack[bd.pieceCnt].contains(m))
+            //     std::cout << "*";
             else if (bd.query<US, INC>(BLACK, m, {}))
                 std::cout << "*";
             else if (bd.board[m] == EMPTY)

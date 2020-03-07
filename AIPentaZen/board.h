@@ -15,6 +15,7 @@
 #include <iostream>
 
 #include "type.h"
+#include "movegen.h"
 
 // Some type enumerators
 enum SideType { US, OPP };
@@ -96,6 +97,7 @@ private:
     void restore_see(Move m);
     void update_interval(Move m);
     void restore_interval(Move m);
+    void update_movelist(Move m);
 
     // Low level helpers
     int query_vectorBoard(Piece p, int vind, const Interval &itv) const;
@@ -109,15 +111,16 @@ private:
     Piece sideToMove;
     Piece oppoToMove;
 
-    NArray <Move,     MOVE_SIZE>                                         pieceList;
-    NArray <Piece,    MOVE_CAPACITY>                                     board;
-    NArray <Int16,    PIECE_NB,   MATERIAL_NB>                           materialInc;
-    NArray <Int16,    STACK_SIZE, PIECE_NB,    MATERIAL_NB>              material;
-    NArray <Score,    STACK_SIZE, PIECE_NB>                              score;
-    NArray <UInt32,   STACK_SIZE, PIECE_NB,    DIRECTION_NB, BOARD_SIDE> seeStack;
-    NArray <UInt32,   PIECE_NB,   VECTOR_SIZE, BOARD_SIDE>               see;
-    NArray <UInt32,   PIECE_NB,   VECTOR_SIZE>                           vectorBoard;
-    NArray <Interval, PIECE_NB,   VECTOR_SIZE, BOARD_SIDE>               interval;
+    NArray <Move,     MOVE_SIZE>                                           pieceList;
+    NArray <Piece,    MOVE_CAPACITY>                                       board;
+    NArray <Int16,    PIECE_NB,    MATERIAL_NB>                            materialInc;
+    NArray <Int16,    STACK_SIZE,  PIECE_NB,    MATERIAL_NB>               material;
+    NArray <Score,    STACK_SIZE,  PIECE_NB>                               score;
+    NArray <UInt32,   STACK_SIZE,  PIECE_NB,    DIRECTION_NB, BOARD_SIDE>  seeStack;
+    NArray <MoveList, STACK_SIZE>                                          mListStack;
+    NArray <UInt32,   PIECE_NB,    VECTOR_SIZE, BOARD_SIDE>                see;
+    NArray <UInt32,   PIECE_NB,    VECTOR_SIZE>                            vectorBoard;
+    NArray <Interval, PIECE_NB,    VECTOR_SIZE, BOARD_SIDE>                interval;
 };
 
 std::ostream &operator<<(std::ostream &os, const Board &bd);

@@ -37,14 +37,6 @@ constexpr int BOARD_BOUNDARY      = 4;
 constexpr int STACK_SIZE          = BOARD_SIDE * BOARD_SIDE + 1;
 constexpr int VECTOR_SIZE         = BOARD_SIDE * 6 - 2;
 
-// Direction constants
-constexpr int D[4] = {
-    1,                            // right
-    (1 << BOARD_SIDE_BIT) - 1,    // down left
-    (1 << BOARD_SIDE_BIT),        // down
-    (1 << BOARD_SIDE_BIT) + 1,    // down right
-};
-
 enum Rule {
     FREESTYLE,
     STANDARD,
