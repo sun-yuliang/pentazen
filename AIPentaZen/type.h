@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <cassert>
 #include <cmath>
+#include <iostream>
 #include <stdint.h>
 
 typedef int8_t   Int8;
@@ -25,6 +26,8 @@ typedef uint8_t  UInt8;
 typedef uint16_t UInt16;
 typedef uint32_t UInt32;
 typedef uint64_t UInt64;
+
+static_assert(sizeof(int) == sizeof(Int32), "int should be 32 bits");
 
 // Board size constants
 constexpr int BOARD_SIDE          = 15;
@@ -200,7 +203,7 @@ template <typename T> inline T get_bits(T tar, int begin, int end)
 
 inline std::ostream &operator<<(std::ostream &os, Move m)
 {
-    std::cout << "[" << rank_of(m) << " " << file_of(m) << "]"; 
+    std::cout << static_cast<char>('a' + file_of(m)) << 15 - rank_of(m);
     return os;
 }
 

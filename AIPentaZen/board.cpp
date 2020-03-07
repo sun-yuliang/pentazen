@@ -27,7 +27,7 @@ namespace {
 NArray<Interval, PIECE_NB, VECTOR_SIZE, BOARD_SIDE> RawInterval;
 
 // Score helper array
-Score ScoreHelper[MATERIAL_NB][INTERVAL_TYPE_NB] = {
+const Score ScoreHelper[MATERIAL_NB][INTERVAL_TYPE_NB] = {
     { SCORE_NULL, SCORE_NULL },
     { SCORE_NULL, SCORE_NULL },
     { SCORE_NULL, SCORE_NULL },
@@ -409,7 +409,7 @@ std::ostream &operator<<(std::ostream &os, const Board &bd)
     std::cout << std::endl << bd.pieceCnt << (bd.pieceCnt < 2 ? " move " : " moves ");
 
     for (auto i = Move(0); i != bd.pieceCnt; ++i)
-        std::cout << bd.pieceList[i];
+        std::cout << bd.pieceList[i] << " ";
 #endif
 
 #if 1

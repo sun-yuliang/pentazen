@@ -10,6 +10,10 @@
 
 #include "protocol.h"
 
+#ifndef NDEBUG
+#include "movegen.h"
+#endif
+
 namespace {
 
 void to_upper(std::string &str)
@@ -31,7 +35,11 @@ void loop(Board &bd)
         to_upper(cmd);
 
 #ifndef NDEBUG
-        if (cmd == "RST")
+        // Board test
+        if (cmd == "EXIT")
+            break;
+            
+        else if (cmd == "RST")
         {
             bd.init();
             std::cout << bd << std::endl;
@@ -50,8 +58,42 @@ void loop(Board &bd)
             std::cout << bd << std::endl;
         }
 
-        else if (cmd == "EXIT")
-            break;
+        // Move list test
+        else if (cmd == "MOVELISTTEST")
+        {
+            MoveList ml;
+
+            while (true)
+            {
+                std::cin >> cmd;
+                to_upper(cmd);
+
+                if (cmd == "EXIT")
+                    break;
+                
+                else if (cmd == "RST")
+                {
+                    ml.reset();
+                    std::cout << cmd << std::endl << ml << std::endl;
+                }
+
+                else if (cmd == "I")
+                {
+                    int m;
+                    std::cin >> m;
+                    ml.insert(Move(m));
+                    std::cout << cmd << " " << m << std::endl << ml << std::endl;
+                }
+
+                else if (cmd == "R")
+                {
+                    int m;
+                    std::cin >> m;
+                    ml.remove(Move(m));
+                    std::cout << cmd << " " << m << std::endl << ml << std::endl;
+                }
+            }
+        }
 #endif
     }
 }
