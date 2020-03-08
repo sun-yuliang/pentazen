@@ -164,26 +164,84 @@ void Board::init()
     reset();
 }
 
-template<>
-int Board::line_update<INC>(Piece p, int vind, int sind, const Interval &itv)
+// Return true if F3 is valid. This function is just a wrapper.
+inline bool Board::is_valid_F3(Piece p, Move m, Direction d, const Interval &itv)
 {
-    int ret = 0;
+    int ion = index_on(m, d);
+
+    if (rule == RENJU && p == BLACK)
+    {
+        for (auto i = m - D[d] * (ion - itv.begin()); i != m + D[d] * (itv.end() - ion); i += D[d])
+            if (   board[i] == EMPTY
+                && query<US, INC>(p, i, {F4}) == 1
+                && query<US, INC>(p, i, {B4}) == 0)
+                return true;
+
+        return false;
+    }
+    return true;
+}
+
+template<>
+void Board::line_update<INC>(Piece p, Move m, Direction d, const Interval &itv)
+{
+    int iof = index_of(m, d);
+    int ion = index_on(m, d);
 
     // Reset related see array elements if interval length is smaller than 5
     if (itv.length() < 5)
     {
         for (auto i = itv.begin(); i != itv.end(); ++i)
-            see[p][vind][i] = 0;
-        return 0;
+            see[p][iof][i] = 0;
+        return;
     }
     
-    const UInt32 *ptr;
-
     // Get main table entry pointer
-    if (rule == FREESTYLE || (rule == RENJU && p == WHITE)) 
-        ptr = MainTable_f[query_vectorBoard(p, vind, itv) + (1 << itv.length()) - 1];
-    else
-        ptr = MainTable_r[query_vectorBoard(p, vind, itv) + (1 << itv.length()) - 1];
+    const UInt32 *ptr = (rule == FREESTYLE || (rule == RENJU && p == WHITE))
+                        ? MainTable_f[query_vectorBoard(p, iof, itv) + (1 << itv.length()) - 1]
+                        : MainTable_r[query_vectorBoard(p, iof, itv) + (1 << itv.length()) - 1];
+
+    // The first element contains merged material info
+    UInt32 ele = *ptr, mat;
+
+    // The rest elements contain see info. Copy them to the related see array elements.
+    for (auto i = itv.begin(); i != itv.end(); ++i)
+        see[p][iof][i] = *++ptr;
+
+    // Update materialInc and score
+    while ((mat = (ele & 0xf)) != MATERIAL_NULL)
+    {
+        ele >>= 4;
+
+        // Further check for F3
+        if (mat == F3 && !is_valid_F3(p, m, d, itv))
+            continue;
+
+        ++materialInc[p][mat];
+        score[pieceCnt][p] += ScoreHelper[mat][type_of(itv, p, iof, ion)];
+    }
+}
+
+template<>
+void Board::line_update<DEC>(Piece p, Move m, Direction d, const Interval &itv)
+{
+    int iof = index_of(m, d);
+    int ion = index_on(m, d);
+
+    // Nothing to do if interval length is smaller than 5
+    if (itv.length() < 5)
+        return;
+    
+    const int tmp = query_vectorBoard(p, iof, itv);
+
+    // Nothing to do if there is no piece on the interval
+    if (tmp == 0)
+        return;
+    
+    // Get main table entry pointer
+    const UInt32 *ptr = (rule == FREESTYLE || (rule == RENJU && p == WHITE))
+                        ? MainTable_f[tmp + (1 << itv.length()) - 1]
+                        : MainTable_r[tmp + (1 << itv.length()) - 1];
 
     // The first element contains merged material info
     UInt32 ele = *ptr, mat;
@@ -191,61 +249,21 @@ int Board::line_update<INC>(Piece p, int vind, int sind, const Interval &itv)
     // Update materialInc and score
     while ((mat = (ele & 0xf)) != MATERIAL_NULL)
     {
-        // For further F3 check
-        if (mat == F3)
-            ++ret;
-
-        ++materialInc[p][mat];
-        score[pieceCnt][p] += ScoreHelper[ele & 0xf][type_of(itv, p, vind, sind)];
         ele >>= 4;
+
+        // Further check for F3
+        if (mat == F3 && !is_valid_F3(p, m, d, itv))
+            continue;
+
+        --materialInc[p][mat];
+        score[pieceCnt][p] -= ScoreHelper[mat][type_of(itv, p, iof, ion)];
     }
-
-    // The rest elements contain see info. Copy them to the related see array elements.
-    for (auto i = itv.begin(); i != itv.end(); ++i)
-        see[p][vind][i] = *++ptr;
-    
-    return ret;
-}
-
-template<>
-int Board::line_update<DEC>(Piece p, int vind, int sind, const Interval &itv)
-{
-    // Nothing to do if interval length is smaller than 5
-    if (itv.length() < 5)
-        return 0;
-    
-    const int tmp = query_vectorBoard(p, vind, itv);
-
-    // Nothing to do if there is no piece on the interval
-    if (tmp == 0)
-        return 0;
-    
-    const UInt32 *ptr;
-
-    // Get main table entry pointer
-    if (rule == FREESTYLE || (rule == RENJU && p == WHITE)) 
-        ptr = MainTable_f[tmp + (1 << itv.length()) - 1];
-    else
-        ptr = MainTable_r[tmp + (1 << itv.length()) - 1];
-
-    // The first element contains merged material info
-    UInt32 ele = *ptr;
-
-    // Update materialInc and score
-    while ((ele & 0xf) != MATERIAL_NULL)
-    {
-        --materialInc[p][ele & 0xf];
-        score[pieceCnt][p] -= ScoreHelper[ele & 0xf][type_of(itv, p, vind, sind)];
-        ele >>= 4;
-    }
-
-    return 0;
 }
 
 void Board::update_material_see(Move m)
 {
-    int iof, ion, F3_inc;
-    Interval tmp;
+    int iof, ion;
+    Interval tmpitv;
 
     // Clear materialInc, make material stack grow and initialize current score
     materialInc.fill(0);
@@ -260,11 +278,7 @@ void Board::update_material_see(Move m)
     // Substract old info on four directions
     for (auto p = Piece(0); p != PIECE_NB; ++p)
         for (auto d = Direction(0); d != DIRECTION_NB; ++d)
-        {
-            iof = index_of(m, d);
-            ion = index_on(m, d);
-            line_update<DEC>(p, iof, ion, interval[p][iof][ion]);
-        }
+            line_update<DEC>(p, m, d, interval[p][index_of(m, d)][index_on(m, d)]);
 
     // Update vector board
     update_vectorBoard(m);
@@ -275,26 +289,13 @@ void Board::update_material_see(Move m)
         iof = index_of(m, d);
         ion = index_on(m, d);
 
-        F3_inc = line_update<INC>(sideToMove, iof, ion, interval[sideToMove][iof][ion]);
+        line_update<INC>(sideToMove, m, d, interval[sideToMove][iof][ion]);
 
-        // Further check if the new F3 is valid. More than one F3 on the line is not considered. 
-        if (rule == RENJU && sideToMove == BLACK && F3_inc)
-        {
-            for (auto i = m - D[d] * 3; i <= m + D[d] * 3; i += D[d])
-                if (   in_board(i) 
-                    && board[i] == EMPTY
-                    && query<US, INC>(sideToMove, i, {F4}) == 1
-                    && query<US, INC>(sideToMove, i, {B4}) == 0)
-                    goto pass;
+        tmpitv.init(interval[oppoToMove][iof][ion].begin(), ion);
+        line_update<INC>(oppoToMove, m, d, tmpitv);
 
-            --materialInc[sideToMove][F3];
-        }
-pass:
-        tmp.init(interval[oppoToMove][iof][ion].begin(), ion);
-        line_update<INC>(oppoToMove, iof, ion, tmp);
-
-        tmp.init(ion + 1, interval[oppoToMove][iof][ion].end());
-        line_update<INC>(oppoToMove, iof, ion, tmp);
+        tmpitv.init(ion + 1, interval[oppoToMove][iof][ion].end());
+        line_update<INC>(oppoToMove, m, d, tmpitv);
     }
 
     // Update material from materialInc
@@ -370,11 +371,12 @@ void Board::do_move(Move m)
     assert(board[m] == EMPTY);
     assert(0 <= pieceCnt && pieceCnt < MOVE_SIZE);
 
+    // The order of these function calls are extremely critical
     pieceList[pieceCnt++] = m;
-    board[m] = sideToMove;
     update_material_see(m);
     update_interval(m);
     update_movelist(m);
+    board[m] = sideToMove;
     sideToMove = ~sideToMove;
     oppoToMove = ~oppoToMove;
 }
@@ -383,9 +385,9 @@ void Board::undo_move()
 {
     assert(0 < pieceCnt && pieceCnt <= MOVE_SIZE);
 
-    Move m = pieceList[--pieceCnt];
     sideToMove = ~sideToMove;
     oppoToMove = ~oppoToMove;
+    Move m = pieceList[--pieceCnt];
     board[m] = EMPTY;
     restore_see(m);
     restore_vectorBoard(m);
@@ -455,7 +457,7 @@ void Board::reset()
         for (auto d = Direction(0); d != DIRECTION_NB; ++d)
             for (Move m = Move(0); m != MOVE_CAPACITY; ++m)
                 if (is_ok(m))
-                    line_update<INC>(p, index_of(m, ~d), index_on(m, ~d), interval[p][index_of(m, ~d)][index_on(m, ~d)]);
+                    line_update<INC>(p, m, ~d, interval[p][index_of(m, ~d)][index_on(m, ~d)]);
 }
 
 // Print the board for test and debug.

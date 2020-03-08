@@ -106,7 +106,8 @@ private:
     int query_vectorBoard(Piece p, int vind, const Interval &itv) const;
     bool query_see(Piece p, int vind, int sind, UInt32 mask) const;
     template <Operation>
-    int line_update(Piece p, int vind, int sind, const Interval &itv);
+    void line_update(Piece p, Move m, Direction d, const Interval &itv);
+    bool is_valid_F3(Piece p, Move m, Direction d, const Interval &itv);
 
     // Data members
     Rule rule;
