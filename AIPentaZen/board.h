@@ -14,8 +14,8 @@
 #include <initializer_list>
 #include <iostream>
 
-#include "type.h"
 #include "movelist.h"
+#include "type.h"
 
 // Some type enumerators
 enum SideType { US, OPP };
@@ -61,6 +61,7 @@ private:
 // for board operations in searching and game playing.
 class Board {
     friend std::ostream &operator<<(std::ostream &os, const Board &bd);
+    friend class MoveGen;
 
 public:
     Board();
@@ -70,21 +71,23 @@ public:
     // Initializer
     void init();
 
-    // query functions
-    int query(Piece p, Material m) const;
-    template <SideType, Operation>
-    int query(Piece p, Move m, std::initializer_list<Material> il) const;
-
     // Doing and undoing moves
     void do_move(Move m);
     void do_move(int r, int f);
     void do_move(std::string s);
     void undo_move();
 
+    // other functions
+    int query(Piece p, Material m) const;
+    template <SideType, Operation>
+    int query(Piece p, Move m, std::initializer_list<Material> il) const;
+    Score see_of(Move m) const;
+
 private:
     // Helper tables
-    static NArray<int, MOVE_CAPACITY, DIRECTION_NB> indexOfTable;
-    static NArray<int, MOVE_CAPACITY, DIRECTION_NB> indexOnTable;
+    static NArray<int,   MOVE_CAPACITY,    DIRECTION_NB>  indexOfTable;
+    static NArray<int,   MOVE_CAPACITY,    DIRECTION_NB>  indexOnTable;
+    static NArray<Score, INTERVAL_TYPE_NB, 128>           ScoreTable;
 
     // High level helpers
     void reset();

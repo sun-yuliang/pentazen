@@ -18,8 +18,9 @@
 #include "maintable_15f.h"
 #include "maintable_15r.h"
 
-NArray<int, MOVE_CAPACITY, DIRECTION_NB> Board::indexOfTable;
-NArray<int, MOVE_CAPACITY, DIRECTION_NB> Board::indexOnTable;
+NArray<int,   MOVE_CAPACITY,    DIRECTION_NB>  Board::indexOfTable;
+NArray<int,   MOVE_CAPACITY,    DIRECTION_NB>  Board::indexOnTable;
+NArray<Score, INTERVAL_TYPE_NB, 128>           Board::ScoreTable;
 
 namespace {
 
@@ -123,7 +124,7 @@ int index_on_helper(Move m, Direction d)
 }
 
 // Return the type of interval, either outer or inner
-IntervalType type_of(const Interval &itv, Piece p, int vind, int sind)
+inline IntervalType type_of(const Interval &itv, Piece p, int vind, int sind)
 {
     return itv.begin() == RawInterval[p][vind][sind].begin()
         || itv.end() == RawInterval[p][vind][sind].end() ? OUTER : INNER;
@@ -134,7 +135,7 @@ IntervalType type_of(const Interval &itv, Piece p, int vind, int sind)
 Board::Board()
 {
     // Calculate index of and index on table. They must be generated at first
-    // or the other tables will not be initialized correctly.
+    // or some other tables will not be initialized correctly.
     for (auto m = Move(0); m != MOVE_CAPACITY; ++m)
         for (auto d = Direction(0); d != DIRECTION_NB; ++d)
             if (is_ok(m))
@@ -142,7 +143,15 @@ Board::Board()
                 indexOfTable[m][d] = index_of_helper(m, d);
                 indexOnTable[m][d] = index_on_helper(m, d);
             }
-    
+
+    // Calculate score table
+    ScoreTable.fill(SCORE_NULL);
+    for (auto i = 0; i != INTERVAL_TYPE_NB; ++i)
+        for (UInt8 j = 0; j != 128; ++j)
+            for (auto m = Material(B4); m != MATERIAL_NB; ++m)
+                if (j & (1 << (m - 3)))
+                    ScoreTable[i][j] += ScoreHelper[m][i];
+
     // Initialize a rule
     rule = RENJU;
     
@@ -360,6 +369,29 @@ void Board::undo_move()
     restore_interval(m);
 }
 
+// Return see value of the move
+Score Board::see_of(Move m) const
+{
+    int iof, ion;
+    IntervalType itvtp_us, itvtp_opp;
+    Score ret = SCORE_NULL;
+
+    for (auto d = Direction(0); d != DIRECTION_NB; ++d)
+    {
+        iof = index_of(m, d);
+        ion = index_on(m, d);
+        itvtp_us = type_of(interval[sideToMove][iof][ion], sideToMove, iof, ion);
+        itvtp_opp = type_of(interval[~sideToMove][iof][ion], ~sideToMove, iof, ion);
+
+        ret += ScoreTable[itvtp_us][(see[sideToMove][iof][ion] >> 3) & 0x7f];
+        ret -= ScoreTable[itvtp_us][(see[sideToMove][iof][ion] >> 10) & 0x7f];
+        ret -= ScoreTable[itvtp_opp][(see[~sideToMove][iof][ion] >> 17) & 0x7f];
+        ret += ScoreTable[itvtp_opp][(see[~sideToMove][iof][ion] >> 24) & 0x7f];
+    }
+
+    return ret;
+}
+
 // Reset the board to empty status. The order of is critical.
 void Board::reset()
 {
@@ -370,7 +402,7 @@ void Board::reset()
 
     // Fill these arrays with zeros
     material.fill(0);
-    score.fill(Score(0));
+    score.fill(SCORE_NULL);
     see.fill(0);
     vectorBoard.fill(0);
 

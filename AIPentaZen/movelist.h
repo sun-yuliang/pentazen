@@ -52,23 +52,23 @@ public:
 
     MoveList() { reset(); }
     iterator begin() { return movelist; }
-    iterator end() { return off_the_end; }
+    iterator end() { return offTheEnd; }
     const_iterator begin() const { return movelist; }
-    const_iterator end() const { return off_the_end; }
-    size_type size() const { return off_the_end - movelist; }
+    const_iterator end() const { return offTheEnd; }
+    size_type size() const { return offTheEnd - movelist; }
     void reset();
     bool contains(Move m) const;
     void insert(Move m, Score s = SCORE_INVALID);
     void remove(Move m);
 
 private:
-    T movelist[MOVE_SIZE + 1], *off_the_end;
+    T movelist[MOVE_SIZE + 1], *offTheEnd;
     BitBoard bitboard;
 };
 
 template <typename T> inline void MoveList<T>::reset()
 {
-    off_the_end = movelist;
+    offTheEnd = movelist;
     bitboard.reset();
 }
 
@@ -85,7 +85,7 @@ template <> inline void MoveList<Move>::insert(Move m, Score s)
 
     if (!contains(m))
     {
-        *off_the_end++ = m;
+        *offTheEnd++ = m;
         bitboard.insert(m);
     }
 }
@@ -96,7 +96,7 @@ template <> inline void MoveList<ExtMove>::insert(Move m, Score s)
 
     if (!contains(m))
     {
-        *off_the_end++ = {m, s};
+        *offTheEnd++ = {m, s};
         bitboard.insert(m);
     }
 }
@@ -108,7 +108,7 @@ template <> inline void MoveList<Move>::remove(Move m)
     if (contains(m))
     {
         Move *pos = std::find_if(begin(), end(), [&](const Move &e){ return e == m; });
-        *pos = *--off_the_end;
+        *pos = *--offTheEnd;
         bitboard.remove(m);
     }
 }
@@ -120,7 +120,7 @@ template <> inline void MoveList<ExtMove>::remove(Move m)
     if (contains(m))
     {
         ExtMove *pos = std::find_if(begin(), end(), [&](const ExtMove &e){ return e.move == m; });
-        *pos = *--off_the_end;
+        *pos = *--offTheEnd;
         bitboard.remove(m);
     }
 }
