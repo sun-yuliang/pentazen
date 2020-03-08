@@ -165,14 +165,16 @@ void Board::init()
 }
 
 template<>
-void Board::line_update<INC>(Piece p, int vind, int sind, const Interval &itv)
+int Board::line_update<INC>(Piece p, int vind, int sind, const Interval &itv)
 {
+    int ret = 0;
+
     // Reset related see array elements if interval length is smaller than 5
     if (itv.length() < 5)
     {
         for (auto i = itv.begin(); i != itv.end(); ++i)
             see[p][vind][i] = 0;
-        return;
+        return 0;
     }
     
     const UInt32 *ptr;
@@ -184,12 +186,16 @@ void Board::line_update<INC>(Piece p, int vind, int sind, const Interval &itv)
         ptr = MainTable_r[query_vectorBoard(p, vind, itv) + (1 << itv.length()) - 1];
 
     // The first element contains merged material info
-    UInt32 ele = *ptr;
+    UInt32 ele = *ptr, mat;
 
     // Update materialInc and score
-    while ((ele & 0xf) != MATERIAL_NULL)
+    while ((mat = (ele & 0xf)) != MATERIAL_NULL)
     {
-        ++materialInc[p][ele & 0xf];
+        // For further F3 check
+        if (mat == F3)
+            ++ret;
+
+        ++materialInc[p][mat];
         score[pieceCnt][p] += ScoreHelper[ele & 0xf][type_of(itv, p, vind, sind)];
         ele >>= 4;
     }
@@ -197,20 +203,22 @@ void Board::line_update<INC>(Piece p, int vind, int sind, const Interval &itv)
     // The rest elements contain see info. Copy them to the related see array elements.
     for (auto i = itv.begin(); i != itv.end(); ++i)
         see[p][vind][i] = *++ptr;
+    
+    return ret;
 }
 
 template<>
-void Board::line_update<DEC>(Piece p, int vind, int sind, const Interval &itv)
+int Board::line_update<DEC>(Piece p, int vind, int sind, const Interval &itv)
 {
     // Nothing to do if interval length is smaller than 5
     if (itv.length() < 5)
-        return;
+        return 0;
     
     const int tmp = query_vectorBoard(p, vind, itv);
 
     // Nothing to do if there is no piece on the interval
     if (tmp == 0)
-        return;
+        return 0;
     
     const UInt32 *ptr;
 
@@ -230,11 +238,13 @@ void Board::line_update<DEC>(Piece p, int vind, int sind, const Interval &itv)
         score[pieceCnt][p] -= ScoreHelper[ele & 0xf][type_of(itv, p, vind, sind)];
         ele >>= 4;
     }
+
+    return 0;
 }
 
 void Board::update_material_see(Move m)
 {
-    int iof, ion;
+    int iof, ion, F3_inc;
     Interval tmp;
 
     // Clear materialInc, make material stack grow and initialize current score
@@ -265,8 +275,21 @@ void Board::update_material_see(Move m)
         iof = index_of(m, d);
         ion = index_on(m, d);
 
-        line_update<INC>(sideToMove, iof, ion, interval[sideToMove][iof][ion]);
+        F3_inc = line_update<INC>(sideToMove, iof, ion, interval[sideToMove][iof][ion]);
 
+        // Further check if the new F3 is valid. More than one F3 on the line is not considered. 
+        if (rule == RENJU && sideToMove == BLACK && F3_inc)
+        {
+            for (auto i = m - D[d] * 3; i <= m + D[d] * 3; i += D[d])
+                if (   in_board(i) 
+                    && board[i] == EMPTY
+                    && query<US, INC>(sideToMove, i, {F4}) == 1
+                    && query<US, INC>(sideToMove, i, {B4}) == 0)
+                    goto pass;
+
+            --materialInc[sideToMove][F3];
+        }
+pass:
         tmp.init(interval[oppoToMove][iof][ion].begin(), ion);
         line_update<INC>(oppoToMove, iof, ion, tmp);
 
