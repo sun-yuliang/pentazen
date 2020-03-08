@@ -11,7 +11,7 @@
 #include "protocol.h"
 
 #ifndef NDEBUG
-#include "movegen.h"
+#include "movelist.h"
 #endif
 
 namespace {
@@ -61,7 +61,7 @@ void loop(Board &bd)
         // Move list test
         else if (cmd == "MOVELISTTEST")
         {
-            MoveList ml;
+            MoveList<ExtMove> ml;
 
             while (true)
             {

@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <memory.h>
+#include <type_traits>
 
 #include "type.h"
 
@@ -37,63 +38,89 @@ private:
     UInt64 bitboard[BITBOARD_SIZE];
 };
 
-// MoveList class stores Extmove.
+// MoveList class is a templated class storing Moves or ExtMoves. T can only
+// be these two types. 
+template <typename T>
 class MoveList {
 
+    static_assert(std::is_same<T, Move>::value || std::is_same<T, ExtMove>::value, "Invalid type T");
+
 public:
-    typedef ExtMove* iterator;
-    typedef const ExtMove* const_iterator;
+    typedef T* iterator;
+    typedef const T* const_iterator;
     typedef std::size_t size_type;
 
     MoveList() { reset(); }
     iterator begin() { return movelist; }
-    iterator end() { return one_past_the_end; }
+    iterator end() { return off_the_end; }
     const_iterator begin() const { return movelist; }
-    const_iterator end() const { return one_past_the_end; }
-    size_type size() const { return one_past_the_end - movelist; }
+    const_iterator end() const { return off_the_end; }
+    size_type size() const { return off_the_end - movelist; }
     void reset();
     bool contains(Move m) const;
     void insert(Move m, Score s = SCORE_INVALID);
     void remove(Move m);
 
 private:
-    ExtMove movelist[MOVE_SIZE + 1], *one_past_the_end;
+    T movelist[MOVE_SIZE + 1], *off_the_end;
     BitBoard bitboard;
 };
 
-inline void MoveList::reset()
+template <typename T> inline void MoveList<T>::reset()
 {
-    one_past_the_end = movelist;
+    off_the_end = movelist;
     bitboard.reset();
 }
 
-inline bool MoveList::contains(Move m) const
+template <typename T> inline bool MoveList<T>::contains(Move m) const
 {
     assert(is_ok(m));
 
     return bitboard.contains(m);
 }
 
-inline void MoveList::insert(Move m, Score s)
+template <> inline void MoveList<Move>::insert(Move m, Score s)
 {
     assert(is_ok(m));
 
     if (!contains(m))
     {
-        *one_past_the_end++ = {m, s};
+        *off_the_end++ = m;
         bitboard.insert(m);
     }
 }
 
-inline void MoveList::remove(Move m)
+template <> inline void MoveList<ExtMove>::insert(Move m, Score s)
+{
+    assert(is_ok(m));
+
+    if (!contains(m))
+    {
+        *off_the_end++ = {m, s};
+        bitboard.insert(m);
+    }
+}
+
+template <> inline void MoveList<Move>::remove(Move m)
 {
     assert(is_ok(m));
 
     if (contains(m))
     {
-        ExtMove *pos = const_cast<ExtMove*>(std::find_if(begin(), end(), 
-                           [m](const ExtMove &em) { return em.move == m; }));
-        *pos = *--one_past_the_end;
+        Move *pos = std::find_if(begin(), end(), [&](const Move &e){ return e == m; });
+        *pos = *--off_the_end;
+        bitboard.remove(m);
+    }
+}
+
+template <> inline void MoveList<ExtMove>::remove(Move m)
+{
+    assert(is_ok(m));
+
+    if (contains(m))
+    {
+        ExtMove *pos = std::find_if(begin(), end(), [&](const ExtMove &e){ return e.move == m; });
+        *pos = *--off_the_end;
         bitboard.remove(m);
     }
 }
@@ -104,7 +131,8 @@ inline std::ostream &operator<<(std::ostream &os, const ExtMove &em)
     return os;
 }
 
-inline std::ostream &operator<<(std::ostream &os, const MoveList &ml)
+template <typename T>
+inline std::ostream &operator<<(std::ostream &os, const MoveList<T> &ml)
 {
     for (auto &i : ml)
         std::cout << i;

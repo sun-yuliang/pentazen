@@ -15,7 +15,7 @@
 #include <iostream>
 
 #include "type.h"
-#include "movegen.h"
+#include "movelist.h"
 
 // Some type enumerators
 enum SideType { US, OPP };
@@ -117,10 +117,10 @@ private:
     NArray <Int16,    STACK_SIZE,  PIECE_NB,    MATERIAL_NB>               material;
     NArray <Score,    STACK_SIZE,  PIECE_NB>                               score;
     NArray <UInt32,   STACK_SIZE,  PIECE_NB,    DIRECTION_NB, BOARD_SIDE>  seeStack;
-    NArray <MoveList, STACK_SIZE>                                          mListStack;
     NArray <UInt32,   PIECE_NB,    VECTOR_SIZE, BOARD_SIDE>                see;
     NArray <UInt32,   PIECE_NB,    VECTOR_SIZE>                            vectorBoard;
     NArray <Interval, PIECE_NB,    VECTOR_SIZE, BOARD_SIDE>                interval;
+    NArray <MoveList<Move>,        STACK_SIZE>                             mListStack;
 };
 
 std::ostream &operator<<(std::ostream &os, const Board &bd);
