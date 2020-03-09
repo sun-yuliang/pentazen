@@ -14,26 +14,36 @@
 #include "movelist.h"
 #include "type.h"
 
-enum GenType { ALL, WIN, LOSE, DEFEND_B4, DEFEND_F3, LEGAL };
+enum GenType { WIN, LOSE, DEFEND_B4, DEFEND_F3, ALL, LEGAL };
 
 // MoveGen class is used to generate moves as the requested type and
 // pick one move at a time from the current position.
 class MoveGen {
 
+    friend std::ostream &operator<<(std::ostream &os, const MoveGen &mg);
+
 public:
     MoveGen(const MoveGen&) = delete;
     MoveGen& operator=(const MoveGen&) = delete;
-    MoveGen() = default;
-    void reset();
+    MoveGen(); 
 
+    void reset();
     template <GenType T> void generate(const Board &bd);
     Move next_move();
 
 private:
+    void score();
+
     MoveList<ExtMove> movelist;
 };
 
 inline void MoveGen::reset()
 {
     movelist.reset();
+}
+
+inline std::ostream &operator<<(std::ostream &os, const MoveGen &mg)
+{
+    std::cout << mg.movelist;
+    return os;
 }

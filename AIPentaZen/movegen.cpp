@@ -10,8 +10,19 @@
 
 #include "movegen.h"
 
-// Generate all pseudo-legal moves with score
-template <> void MoveGen::generate<ALL>(const Board &bd)
+MoveGen::MoveGen()
+{
+    ;
+}
+
+// Generate at most one move to win
+template <> void MoveGen::generate<WIN>(const Board &bd)
+{
+
+}
+
+// Generate at most one move to lose
+template <> void MoveGen::generate<LOSE>(const Board &bd)
 {
 
 }
@@ -22,26 +33,36 @@ template <> void MoveGen::generate<DEFEND_B4>(const Board &bd)
 
 }
 
-// Generate moves to defend opponent's F3 or form own B4 with score
+// Generate moves to defend opponent's F3 or form own B4 
 template <> void MoveGen::generate<DEFEND_F3>(const Board &bd)
 {
 
 }
 
-// Generate at most one winning move 
-template <> void MoveGen::generate<WIN>(const Board &bd)
+// Generate all moves if no forced move 
+template <> void MoveGen::generate<ALL>(const Board &bd)
 {
-
-}
-
-// Generate at most losing move 
-template <> void MoveGen::generate<LOSE>(const Board &bd)
-{
-
+    for (auto &m : bd.mListStack[bd.pieceCnt])
+        movelist.insert(m, bd.see_of(m));
 }
 
 // Generate all legal moves for side to move
 template <> void MoveGen::generate<LEGAL>(const Board &bd)
 {
-    movelist.reset();
+    reset();
+
+    if (false)
+        generate<WIN>(bd);
+
+    else if (false)
+        generate<LOSE>(bd);
+
+    else if (bd.query(bd.oppoToMove, B4))
+        generate<DEFEND_B4>(bd);
+    
+    else if (bd.query(bd.oppoToMove, F3))
+        generate<DEFEND_F3>(bd);
+
+    else
+        generate<ALL>(bd);
 }

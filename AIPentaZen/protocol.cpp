@@ -58,6 +58,9 @@ void loop(Board &bd)
             std::cout << bd << std::endl;
         }
 
+        else if (cmd == "P")
+            std::cout << bd << std::endl;
+
         // Move list test
         else if (cmd == "MOVELISTTEST")
         {

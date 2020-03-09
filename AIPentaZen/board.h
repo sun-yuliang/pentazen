@@ -17,7 +17,6 @@
 #include "movelist.h"
 #include "type.h"
 
-// Some type enumerators
 enum SideType { US, OPP };
 enum Operation { INC, DEC };
 enum IntervalType { OUTER, INNER, INTERVAL_TYPE_NB };
@@ -171,7 +170,7 @@ inline int Board::query(Piece p, Material m) const
     return material[pieceCnt][p][m];
 }
 
-template<>
+template <>
 inline int Board::query<US, INC>(Piece p, Move m, std::initializer_list<Material> il) const
 {
     int ret = 0;
@@ -189,7 +188,7 @@ inline int Board::query<US, INC>(Piece p, Move m, std::initializer_list<Material
     return ret;
 }
 
-template<>
+template <>
 inline int Board::query<US, DEC>(Piece p, Move m, std::initializer_list<Material> il) const
 {
     int ret = 0;
@@ -207,7 +206,7 @@ inline int Board::query<US, DEC>(Piece p, Move m, std::initializer_list<Material
     return ret;
 }
 
-template<>
+template <>
 inline int Board::query<OPP, INC>(Piece p, Move m, std::initializer_list<Material> il) const
 {
     int ret = 0;
@@ -225,7 +224,7 @@ inline int Board::query<OPP, INC>(Piece p, Move m, std::initializer_list<Materia
     return ret;
 }
 
-template<>
+template <>
 inline int Board::query<OPP, DEC>(Piece p, Move m, std::initializer_list<Material> il) const
 {
     int ret = 0;
