@@ -23,9 +23,9 @@ class MoveGen {
     friend std::ostream &operator<<(std::ostream &os, const MoveGen &mg);
 
 public:
-    MoveGen(const MoveGen&) = delete;
-    MoveGen& operator=(const MoveGen&) = delete;
     MoveGen(); 
+    MoveGen(const MoveGen &) = delete;
+    MoveGen &operator=(const MoveGen &) = delete;
 
     void reset();
     template <GenType T> void generate(const Board &bd);

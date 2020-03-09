@@ -64,8 +64,8 @@ class Board {
 
 public:
     Board();
-    Board(const Board&) = delete;
-    Board &operator=(const Board&) = delete;
+    Board(const Board &) = delete;
+    Board &operator=(const Board &) = delete;
 
     // Initializer
     void init();

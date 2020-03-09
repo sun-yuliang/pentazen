@@ -51,11 +51,15 @@ public:
     typedef std::size_t size_type;
 
     MoveList() { reset(); }
+    MoveList(const MoveList<T> &ml);
+    MoveList<T> &operator=(const MoveList<T> &ml);
+
     iterator begin() { return movelist; }
     iterator end() { return offTheEnd; }
     const_iterator begin() const { return movelist; }
     const_iterator end() const { return offTheEnd; }
     size_type size() const { return offTheEnd - movelist; }
+
     void reset();
     bool contains(Move m) const;
     void insert(Move m, Score s = SCORE_INVALID);
@@ -65,6 +69,23 @@ private:
     T movelist[MOVE_SIZE + 1], *offTheEnd;
     BitBoard bitboard;
 };
+
+template <typename T>
+inline MoveList<T>::MoveList(const MoveList<T> &ml)
+{
+    memcpy(movelist, ml.movelist, sizeof(movelist));
+    offTheEnd = movelist + (ml.offTheEnd - ml.movelist);
+    bitboard = ml.bitboard;
+}
+
+template <typename T>
+inline MoveList<T> &MoveList<T>::operator=(const MoveList<T> &ml)
+{
+    memcpy(movelist, ml.movelist, sizeof(movelist));
+    offTheEnd = movelist + (ml.offTheEnd - ml.movelist);
+    bitboard = ml.bitboard;
+    return *this;
+}
 
 template <typename T> inline void MoveList<T>::reset()
 {
