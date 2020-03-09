@@ -164,18 +164,25 @@ void Board::init()
     reset();
 }
 
-// Return true if F3 is valid. This function is just a wrapper.
+// Return true if F3 is valid. This function is just a wrapper. More than one
+// F3 on the interval is not considered.
 inline bool Board::is_valid_F3(Piece p, Move m, Direction d, const Interval &itv)
 {
+    int iof = index_of(m, d);
     int ion = index_on(m, d);
 
     if (rule == RENJU && p == BLACK)
     {
-        for (auto i = m - D[d] * (ion - itv.begin()); i != m + D[d] * (itv.end() - ion); i += D[d])
+        // Find a position to form one F4 without B4
+        for (auto i = m + D[d] * (itv.begin() - ion); i != m + D[d] * (itv.end() - ion); i += D[d])
             if (   board[i] == EMPTY
                 && query<US, INC>(p, i, {F4}) == 1
                 && query<US, INC>(p, i, {B4}) == 0)
                 return true;
+
+        // If fails the check, clear the relevant see bits on the interval
+        for (auto i = itv.begin(); i != itv.end(); ++i)
+            see[p][iof][i] &= ~((1u << 2) | (1u << 25));
 
         return false;
     }
