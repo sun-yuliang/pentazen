@@ -11,15 +11,12 @@
 #pragma once
 
 #include <array>
-#include <initializer_list>
-#include <iostream>
 
 #include "movelist.h"
 #include "type.h"
 
 enum SideType { US, OPP };
 enum Operation { INC, DEC };
-enum IntervalType { OUTER, INNER, INTERVAL_TYPE_NB };
 
 // NArray is a generic N-dimensional array. The first template parameter T is
 // the base type of the array, the other template parameters (Size and Sizes)
@@ -78,15 +75,14 @@ public:
 
     // other functions
     int query(Piece p, Material m) const;
-    template <SideType, Operation>
-    int query(Piece p, Move m, std::initializer_list<Material> il) const;
+    template <SideType, Operation> int query(Piece p, Move m, Material mat) const;
     Score see_of(Move m, double atk = 1.0, double def = 1.0) const;
 
 private:
     // Helper tables
     static NArray<int,   MOVE_CAPACITY,    DIRECTION_NB>  indexOfTable;
     static NArray<int,   MOVE_CAPACITY,    DIRECTION_NB>  indexOnTable;
-    static NArray<Score, INTERVAL_TYPE_NB, 1024>          ScoreTable;
+    static NArray<Score, 1024>                            ScoreTable;
 
     // High level helpers
     void reset();
@@ -170,17 +166,13 @@ inline int Board::query(Piece p, Material m) const
     return material[pieceCnt][p][m];
 }
 
-template <>
-inline int Board::query<US, INC>(Piece p, Move m, std::initializer_list<Material> il) const
+template <> inline int Board::query<US, INC>(Piece p, Move m, Material mat) const
 {
-    int ret = 0;
-    UInt32 mask = 0;
+    assert(is_ok(m));
+    assert(C6 <= mat && mat <= B1);
 
-    for (auto mat = il.begin(); mat != il.end(); ++mat)
-    {
-        assert(C6 <= *mat && *mat <= B1);
-        mask |= 1u << *mat;
-    }
+    int ret = 0;
+    UInt32 mask = 1u << mat;
 
     for (auto d = Direction(0); d != DIRECTION_NB; ++d)
         ret += query_see(p, index_of(m, d), index_on(m, d), mask);
@@ -188,17 +180,13 @@ inline int Board::query<US, INC>(Piece p, Move m, std::initializer_list<Material
     return ret;
 }
 
-template <>
-inline int Board::query<US, DEC>(Piece p, Move m, std::initializer_list<Material> il) const
+template <> inline int Board::query<US, DEC>(Piece p, Move m, Material mat) const
 {
-    int ret = 0;
-    UInt32 mask = 0;
+    assert(is_ok(m));
+    assert(B4 <= mat && mat <= B1);
 
-    for (auto mat = il.begin(); mat != il.end(); ++mat)
-    {
-        assert(B4 <= *mat && *mat <= B1);
-        mask |= 1u << (*mat + 7);
-    }
+    int ret = 0;
+    UInt32 mask = 1u << (mat + 7);
 
     for (auto d = Direction(0); d != DIRECTION_NB; ++d)
         ret += query_see(p, index_of(m, d), index_on(m, d), mask);
@@ -206,17 +194,13 @@ inline int Board::query<US, DEC>(Piece p, Move m, std::initializer_list<Material
     return ret;
 }
 
-template <>
-inline int Board::query<OPP, INC>(Piece p, Move m, std::initializer_list<Material> il) const
+template <> inline int Board::query<OPP, INC>(Piece p, Move m, Material mat) const
 {
-    int ret = 0;
-    UInt32 mask = 0;
+    assert(is_ok(m));
+    assert(B4 <= mat && mat <= B1);
 
-    for (auto mat = il.begin(); mat != il.end(); ++mat)
-    {
-        assert(B4 <= *mat && *mat <= B1);
-        mask |= 1u << (*mat + 14);
-    }
+    int ret = 0;
+    UInt32 mask = 1u << (mat + 14);
 
     for (auto d = Direction(0); d != DIRECTION_NB; ++d)
         ret += query_see(~p, index_of(m, d), index_on(m, d), mask);
@@ -224,17 +208,13 @@ inline int Board::query<OPP, INC>(Piece p, Move m, std::initializer_list<Materia
     return ret;
 }
 
-template <>
-inline int Board::query<OPP, DEC>(Piece p, Move m, std::initializer_list<Material> il) const
+template <> inline int Board::query<OPP, DEC>(Piece p, Move m, Material mat) const
 {
-    int ret = 0;
-    UInt32 mask = 0;
+    assert(is_ok(m));
+    assert(B4 <= mat && mat <= B1);
 
-    for (auto mat = il.begin(); mat != il.end(); ++mat)
-    {
-        assert(B4 <= *mat && *mat <= B1);
-        mask |= 1u << (*mat + 21);
-    }
+    int ret = 0;
+    UInt32 mask = 1u << (mat + 21);
 
     for (auto d = Direction(0); d != DIRECTION_NB; ++d)
         ret += query_see(~p, index_of(m, d), index_on(m, d), mask);

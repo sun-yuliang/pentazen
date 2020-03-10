@@ -20,7 +20,7 @@
 
 NArray<int,   MOVE_CAPACITY,    DIRECTION_NB>  Board::indexOfTable;
 NArray<int,   MOVE_CAPACITY,    DIRECTION_NB>  Board::indexOnTable;
-NArray<Score, INTERVAL_TYPE_NB, 1024>          Board::ScoreTable;
+NArray<Score, 1024>                            Board::ScoreTable;
 
 namespace {
 
@@ -39,22 +39,10 @@ constexpr int N2[16] = {
      D[1] + D[1],  D[2] + D[2],  D[3] + D[3]
 };
 
-constexpr Score ScoreHelper[MATERIAL_NB][INTERVAL_TYPE_NB] = {
-    { SCORE_NULL, SCORE_NULL },
-    { SCORE_NULL, SCORE_NULL },
-    { SCORE_NULL, SCORE_NULL },
-    {   B4ScoreO,   B4ScoreI },
-    {   F3ScoreO,   F3ScoreI },
-    {   B3ScoreO,   B3ScoreI },
-    {   F2ScoreO,   F2ScoreI },
-    {   B2ScoreO,   B2ScoreI },
-    {   F1ScoreO,   F1ScoreI },
-    {   B1ScoreO,   B1ScoreI },
+constexpr Score ScoreHelper[MATERIAL_NB] = {
+    SCORE_NULL, SCORE_NULL, SCORE_NULL, B4Score, F3Score, 
+    B3Score, F2Score, B2Score, F1Score, B1Score,
 };
-
-// Origin interval array is used for interval type check. This array is copied
-// from the immediately reset interval.
-NArray<Interval, PIECE_NB, VECTOR_SIZE, BOARD_SIDE> RawInterval;
 
 // Helper functions
 Move start_of(Move m, Direction d)
@@ -123,13 +111,6 @@ int index_on_helper(Move m, Direction d)
          : d == D_ADIAG ? adiag_index_on(m) : 0;
 }
 
-// Return the type of interval, either outer or inner
-inline IntervalType type_of(const Interval &itv, Piece p, int vind, int sind)
-{
-    return itv.begin() == RawInterval[p][vind][sind].begin()
-        || itv.end() == RawInterval[p][vind][sind].end() ? OUTER : INNER;
-}
-
 } // namespace
 
 Board::Board()
@@ -146,13 +127,12 @@ Board::Board()
 
     // Calculate score table
     ScoreTable.fill(SCORE_NULL);
-    for (auto i = 0; i != INTERVAL_TYPE_NB; ++i)
-        for (UInt16 j = 0; j != 1024; ++j)
+        for (UInt16 i = 0; i != 1024; ++i)
             for (auto m = Material(0); m != MATERIAL_NB; ++m)
-                if (j & (1u << m))
-                    ScoreTable[i][j] += ScoreHelper[m][i];
+                if (i & (1u << m))
+                    ScoreTable[i] += ScoreHelper[m];
 
-    // Initialize a rule
+    // Initialize a rule. Renju rule is good for test.
     rule = RENJU;
     
     // Reset the board
@@ -176,11 +156,11 @@ inline bool Board::is_valid_F3(Piece p, Move m, Direction d, const Interval &itv
         // Find a position to form one F4 without B4
         for (auto i = m + D[d] * (itv.begin() - ion); i != m + D[d] * (itv.end() - ion); i += D[d])
             if (   board[i] == EMPTY
-                && query<US, INC>(p, i, {F4}) == 1
-                && query<US, INC>(p, i, {B4}) == 0)
+                && query<US, INC>(p, i, F4) == 1
+                && query<US, INC>(p, i, B4) == 0)
                 return true;
 
-        // If fails the check, clear the relevant see bits on the interval
+        // If fails the check, clear all relevant see bits on the interval
         for (auto i = itv.begin(); i != itv.end(); ++i)
             see[p][iof][i] &= ~((1u << 2) | (1u << 25));
 
@@ -193,7 +173,6 @@ template<>
 void Board::line_update<INC>(Piece p, Move m, Direction d, const Interval &itv)
 {
     int iof = index_of(m, d);
-    int ion = index_on(m, d);
 
     // Reset related see array elements if interval length is smaller than 5
     if (itv.length() < 5)
@@ -225,21 +204,18 @@ void Board::line_update<INC>(Piece p, Move m, Direction d, const Interval &itv)
             continue;
 
         ++materialInc[p][mat];
-        score[pieceCnt][p] += ScoreHelper[mat][type_of(itv, p, iof, ion)];
+        score[pieceCnt][p] += ScoreHelper[mat];
     }
 }
 
 template<>
 void Board::line_update<DEC>(Piece p, Move m, Direction d, const Interval &itv)
 {
-    int iof = index_of(m, d);
-    int ion = index_on(m, d);
-
     // Nothing to do if interval length is smaller than 5
     if (itv.length() < 5)
         return;
     
-    const int tmp = query_vectorBoard(p, iof, itv);
+    const int tmp = query_vectorBoard(p, index_of(m, d), itv);
 
     // Nothing to do if there is no piece on the interval
     if (tmp == 0)
@@ -263,7 +239,7 @@ void Board::line_update<DEC>(Piece p, Move m, Direction d, const Interval &itv)
             continue;
 
         --materialInc[p][mat];
-        score[pieceCnt][p] -= ScoreHelper[mat][type_of(itv, p, iof, ion)];
+        score[pieceCnt][p] -= ScoreHelper[mat];
     }
 }
 
@@ -406,24 +382,21 @@ void Board::undo_move()
 Score Board::see_of(Move m, double atk, double def) const
 {
     int iof, ion;
-    IntervalType itvtp_us, itvtp_opp;
     double inc = 0, dec = 0;
 
     for (auto d = Direction(0); d != DIRECTION_NB; ++d)
     {
         iof = index_of(m, d);
         ion = index_on(m, d);
-        itvtp_us = type_of(interval[sideToMove][iof][ion], sideToMove, iof, ion);
-        itvtp_opp = type_of(interval[~sideToMove][iof][ion], ~sideToMove, iof, ion);
 
         // The mask is 10-bit long and should ensure the three right most bits to be 0
-        inc += ScoreTable[itvtp_us][(see[sideToMove][iof][ion]) & 1016u];
-        inc -= ScoreTable[itvtp_us][(see[sideToMove][iof][ion] >> 7) & 1016u];
-        dec -= ScoreTable[itvtp_opp][(see[~sideToMove][iof][ion] >> 14) & 1016u];
-        dec += ScoreTable[itvtp_opp][(see[~sideToMove][iof][ion] >> 21) & 1016u];
+        inc += ScoreTable[(see[sideToMove][iof][ion]) & 1016u];
+        inc -= ScoreTable[(see[sideToMove][iof][ion] >> 7) & 1016u];
+        dec -= ScoreTable[(see[~sideToMove][iof][ion] >> 14) & 1016u];
+        dec += ScoreTable[(see[~sideToMove][iof][ion] >> 21) & 1016u];
     }
 
-    return Score(inc * atk + dec * def);
+    return static_cast<Score>(inc * atk + dec * def);
 }
 
 // Reset the board to empty status. The order of is critical.
@@ -457,9 +430,6 @@ void Board::reset()
                     interval[p][index_of(m, d)][index_on(m, d)].set_end(distance_between(start_of(m, d), end_of(m, d)) + 1);
                 }
     
-    // Copy to origin interval
-    RawInterval = interval;
-    
     // Initialize see array. This array must be initialized because it
     // is non-empty even though there is no piece on the board.
     for (auto p = Piece(0); p != PIECE_NB; ++p)
@@ -486,8 +456,8 @@ std::ostream &operator<<(std::ostream &os, const Board &bd)
                 std::cout << "O";
             // else if (bd.mListStack[bd.pieceCnt].contains(m))
             //     std::cout << "*";
-            else if (bd.query<US, INC>(BLACK, m, {}))
-                std::cout << "*";
+            // else if (bd.query<US, INC>(BLACK, m, F3))
+            //     std::cout << "*";
             else if (bd.board[m] == EMPTY)
                 std::cout << ".";
             

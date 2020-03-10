@@ -33,7 +33,7 @@ template <> void MoveGen::generate<LOSE>(const Board &bd)
 template <> void MoveGen::generate<DEFEND_B4>(const Board &bd)
 {
     for (auto &m : bd.mListStack[bd.pieceCnt])
-        if (bd.query<OPP, DEC>(bd.sideToMove, m, {B4}))
+        if (bd.query<OPP, DEC>(bd.sideToMove, m, B4))
         {
             movelist.insert(m);
             break;
@@ -44,8 +44,8 @@ template <> void MoveGen::generate<DEFEND_B4>(const Board &bd)
 template <> void MoveGen::generate<DEFEND_F3>(const Board &bd)
 {
     for (auto &m : bd.mListStack[bd.pieceCnt])
-        if (   bd.query<OPP, DEC>(bd.sideToMove, m, {F3})
-            || bd.query<US, INC>(bd.sideToMove, m, {B4}))
+        if (   bd.query<OPP, DEC>(bd.sideToMove, m, F3)
+            || bd.query<US, INC>(bd.sideToMove, m, B4))
             movelist.insert(m, bd.see_of(m));
 }
 

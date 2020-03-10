@@ -81,7 +81,6 @@ enum Material {
     B1,
     MATERIAL_NB = 10,
     MATERIAL_NULL = 15,
-    MATERIAL_CAPACITY = 8
 };
 
 enum Score : Int32 {
@@ -94,13 +93,13 @@ enum Score : Int32 {
     SCORE_VCX_THRE   =  SCORE_VCX - STACK_SIZE,
     SCORE_VCXED_THRE = -SCORE_VCX + STACK_SIZE,
 
-    B4ScoreO = 3000,  B4ScoreI = 3000,
-    F3ScoreO = 3000,  F3ScoreI = 3000,
-    B3ScoreO = 1000,  B3ScoreI = 1000,
-    F2ScoreO = 1000,  F2ScoreI = 1000,
-    B2ScoreO = 200,   B2ScoreI = 200,
-    F1ScoreO = 200,   F1ScoreI = 200,
-    B1ScoreO = 10,    B1ScoreI = 10
+    B4Score = 3000,
+    F3Score = 3000,
+    B3Score = 1000,
+    F2Score = 1000,
+    B2Score = 200,
+    F1Score = 200,
+    B1Score = 10,
 };
 
 #define ENABLE_ADDITION_OPERATORS_ON(T)                                                      \
@@ -109,18 +108,18 @@ constexpr T operator-(T d1, T d2) { return T(static_cast<int>(d1) - static_cast<
 constexpr T operator+(T d, int i) { return T(static_cast<int>(d) + i); }                     \
 constexpr T operator-(T d, int i) { return T(static_cast<int>(d) - i); }                     \
 constexpr T operator-(T d)        { return T(-static_cast<int>(d)); }                        \
-inline T& operator+=(T& d1, T d2) { return d1 = d1 + d2; }                                   \
-inline T& operator-=(T& d1, T d2) { return d1 = d1 - d2; }                                   \
-inline T& operator+=(T& d, int i) { return d = d + i; }                                      \
-inline T& operator-=(T& d, int i) { return d = d - i; }                                      \
-inline T& operator++(T& d)        { return d = d + 1; }                                      \
-inline T& operator--(T& d)        { return d = d - 1; }
+inline T &operator+=(T &d1, T d2) { return d1 = d1 + d2; }                                   \
+inline T &operator-=(T &d1, T d2) { return d1 = d1 - d2; }                                   \
+inline T &operator+=(T &d, int i) { return d = d + i; }                                      \
+inline T &operator-=(T &d, int i) { return d = d - i; }                                      \
+inline T &operator++(T &d)        { return d = d + 1; }                                      \
+inline T &operator--(T &d)        { return d = d - 1; }
 
 #define ENABLE_SCALAR_OPERATORS_ON(T)                                                        \
 constexpr T operator*(T d, int i) { return T(static_cast<int>(d) * i); }                     \
 constexpr T operator/(T d, int i) { return T(static_cast<int>(d) / i); }                     \
-inline T& operator*=(T& d, int i) { return d = d * i; }                                      \
-inline T& operator/=(T& d, int i) { return d = d / i; }
+inline T &operator*=(T &d, int i) { return d = d * i; }                                      \
+inline T &operator/=(T &d, int i) { return d = d / i; }
 
 ENABLE_ADDITION_OPERATORS_ON(Move)
 ENABLE_ADDITION_OPERATORS_ON(Piece)

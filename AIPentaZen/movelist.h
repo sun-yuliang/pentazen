@@ -43,7 +43,7 @@ private:
 template <typename T>
 class MoveList {
 
-    static_assert(std::is_same<T, Move>::value || std::is_same<T, ExtMove>::value, "Invalid type T");
+    static_assert(std::is_same<T, Move>::value || std::is_same<T, ExtMove>::value, "T should be Move or ExtMove");
 
 public:
     typedef T* iterator;
