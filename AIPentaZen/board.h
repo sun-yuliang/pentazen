@@ -73,20 +73,20 @@ public:
     // Doing and undoing moves
     void do_move(Move m);
     void do_move(int r, int f);
-    void do_move(std::string s);
+    void do_move(const std::string &s);
     void undo_move();
 
     // other functions
     int query(Piece p, Material m) const;
     template <SideType, Operation>
     int query(Piece p, Move m, std::initializer_list<Material> il) const;
-    Score see_of(Move m) const;
+    Score see_of(Move m, double atk = 1.0, double def = 1.0) const;
 
 private:
     // Helper tables
     static NArray<int,   MOVE_CAPACITY,    DIRECTION_NB>  indexOfTable;
     static NArray<int,   MOVE_CAPACITY,    DIRECTION_NB>  indexOnTable;
-    static NArray<Score, INTERVAL_TYPE_NB, 128>           ScoreTable;
+    static NArray<Score, INTERVAL_TYPE_NB, 1024>          ScoreTable;
 
     // High level helpers
     void reset();

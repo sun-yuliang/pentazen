@@ -12,7 +12,6 @@
 
 #include "board.h"
 #include "movelist.h"
-#include "type.h"
 
 enum GenType { WIN, LOSE, DEFEND_B4, DEFEND_F3, ALL, LEGAL };
 
@@ -32,8 +31,6 @@ public:
     Move next_move();
 
 private:
-    void score();
-
     MoveList<ExtMove> movelist;
 };
 

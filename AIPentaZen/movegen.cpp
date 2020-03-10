@@ -8,6 +8,8 @@
  * PentaZen, a Gomoku/Renju playing engine developed by Sun Yuliang.
  */
 
+#include <algorithm>
+
 #include "movegen.h"
 
 MoveGen::MoveGen()
@@ -30,13 +32,21 @@ template <> void MoveGen::generate<LOSE>(const Board &bd)
 // Generate at most one move to defend opponent's B4
 template <> void MoveGen::generate<DEFEND_B4>(const Board &bd)
 {
-
+    for (auto &m : bd.mListStack[bd.pieceCnt])
+        if (bd.query<OPP, DEC>(bd.sideToMove, m, {B4}))
+        {
+            movelist.insert(m);
+            break;
+        }
 }
 
 // Generate moves to defend opponent's F3 or form own B4 
 template <> void MoveGen::generate<DEFEND_F3>(const Board &bd)
 {
-
+    for (auto &m : bd.mListStack[bd.pieceCnt])
+        if (   bd.query<OPP, DEC>(bd.sideToMove, m, {F3})
+            || bd.query<US, INC>(bd.sideToMove, m, {B4}))
+            movelist.insert(m, bd.see_of(m));
 }
 
 // Generate all moves if no forced move 

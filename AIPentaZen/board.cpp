@@ -20,7 +20,7 @@
 
 NArray<int,   MOVE_CAPACITY,    DIRECTION_NB>  Board::indexOfTable;
 NArray<int,   MOVE_CAPACITY,    DIRECTION_NB>  Board::indexOnTable;
-NArray<Score, INTERVAL_TYPE_NB, 128>           Board::ScoreTable;
+NArray<Score, INTERVAL_TYPE_NB, 1024>          Board::ScoreTable;
 
 namespace {
 
@@ -147,9 +147,9 @@ Board::Board()
     // Calculate score table
     ScoreTable.fill(SCORE_NULL);
     for (auto i = 0; i != INTERVAL_TYPE_NB; ++i)
-        for (UInt8 j = 0; j != 128; ++j)
-            for (auto m = Material(B4); m != MATERIAL_NB; ++m)
-                if (j & (1 << (m - 3)))
+        for (UInt16 j = 0; j != 1024; ++j)
+            for (auto m = Material(0); m != MATERIAL_NB; ++m)
+                if (j & (1u << m))
                     ScoreTable[i][j] += ScoreHelper[m][i];
 
     // Initialize a rule
@@ -353,6 +353,7 @@ void Board::restore_interval(Move m)
 void Board::update_movelist(Move m)
 {
     mListStack[pieceCnt] = mListStack[pieceCnt - 1];
+    mListStack[pieceCnt].remove(m);
 
     for (auto &i : N2)
         if (in_board(m + i))
@@ -367,7 +368,7 @@ void Board::do_move(int r, int f)
     do_move(make_move(r, f));
 }
 
-void Board::do_move(std::string s)
+void Board::do_move(const std::string &s)
 {
     do_move(BOARD_SIDE - stoi(s.substr(1, s.size() - 1)), toupper(s[0]) - 'A');
 }
@@ -402,11 +403,11 @@ void Board::undo_move()
 }
 
 // Return see value of the move
-Score Board::see_of(Move m) const
+Score Board::see_of(Move m, double atk, double def) const
 {
     int iof, ion;
     IntervalType itvtp_us, itvtp_opp;
-    Score ret = SCORE_NULL;
+    double inc = 0, dec = 0;
 
     for (auto d = Direction(0); d != DIRECTION_NB; ++d)
     {
@@ -415,13 +416,14 @@ Score Board::see_of(Move m) const
         itvtp_us = type_of(interval[sideToMove][iof][ion], sideToMove, iof, ion);
         itvtp_opp = type_of(interval[~sideToMove][iof][ion], ~sideToMove, iof, ion);
 
-        ret += ScoreTable[itvtp_us][(see[sideToMove][iof][ion] >> 3) & 0x7f];
-        ret -= ScoreTable[itvtp_us][(see[sideToMove][iof][ion] >> 10) & 0x7f];
-        ret -= ScoreTable[itvtp_opp][(see[~sideToMove][iof][ion] >> 17) & 0x7f];
-        ret += ScoreTable[itvtp_opp][(see[~sideToMove][iof][ion] >> 24) & 0x7f];
+        // The mask is 10-bit long and should ensure the three right most bits to be 0
+        inc += ScoreTable[itvtp_us][(see[sideToMove][iof][ion]) & 1016u];
+        inc -= ScoreTable[itvtp_us][(see[sideToMove][iof][ion] >> 7) & 1016u];
+        dec -= ScoreTable[itvtp_opp][(see[~sideToMove][iof][ion] >> 14) & 1016u];
+        dec += ScoreTable[itvtp_opp][(see[~sideToMove][iof][ion] >> 21) & 1016u];
     }
 
-    return ret;
+    return Score(inc * atk + dec * def);
 }
 
 // Reset the board to empty status. The order of is critical.
@@ -521,8 +523,11 @@ std::ostream &operator<<(std::ostream &os, const Board &bd)
 
         for (auto i = Material(0); i != MATERIAL_NB; ++i)
             std::cout << std::setw(3) << bd.query(p, i);
-        
-        // std::cout << " (" << bd.score[bd.pieceCnt][p] << ")";
+
+#if 0
+        // Display scores
+        std::cout << " (" << bd.score[bd.pieceCnt][p] << ")";
+#endif
     }
 #endif
 
