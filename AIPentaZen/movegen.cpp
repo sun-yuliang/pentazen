@@ -8,8 +8,6 @@
  * PentaZen, a Gomoku/Renju playing engine developed by Sun Yuliang.
  */
 
-#include <algorithm>
-
 #include "movegen.h"
 
 // Generate<WLD> generates one move to win/lose/draw when the game result is 
@@ -124,4 +122,6 @@ template <> void MoveGen::generate<DEFAULT>(Board &bd)
 
     else
         generate<ALL>(bd);
+    
+    movelist.sort<PARTIAL>();
 }

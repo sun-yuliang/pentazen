@@ -37,6 +37,9 @@ constexpr int BOARD_BOUNDARY      = 4;
 constexpr int STACK_SIZE          = BOARD_SIDE * BOARD_SIDE + 1;
 constexpr int VECTOR_SIZE         = BOARD_SIDE * 6 - 2;
 
+// Search constants
+constexpr int MAX_BRANCH          = 32;
+
 enum Rule {
     FREESTYLE,
     STANDARD,
