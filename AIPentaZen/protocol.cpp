@@ -8,11 +8,10 @@
  * PentaZen, a Gomoku/Renju playing engine developed by Sun Yuliang.
  */
 
-#include "protocol.h"
+#include <sstream>
 
-#ifndef NDEBUG
-#include "movelist.h"
-#endif
+#include "protocol.h"
+#include "search.h"
 
 namespace {
 
@@ -27,76 +26,115 @@ void to_upper(std::string &str)
 
 void loop(Board &bd)
 {
-    std::string cmd, tmp;
+    std::string cmd, str;
+    std::stringstream ss;
+    int num, r, f;
+    char comma;
+    ExtMove res;
 
     while (true)
     {
         std::cin >> cmd;
         to_upper(cmd);
 
+        // Piskvork commands
+        if (cmd == "START")
+        {
+            std::cin >> num;
+            if (num != BOARD_SIDE)
+                std::cout << "ERROR unsupported size";
+            else
+                bd.reset();
+            std::cout << "OK";
+        }
+
+        else if (cmd == "TURN")
+        {
+            // Do not check coordinate validity. GUI should ensure that.
+            std::cin >> r >> comma >> f;
+            bd.do_move(r, f);
+            res = main_search(bd);
+            bd.do_move(res.move);
+            std::cout << rank_of(res.move) << "," << file_of(res.move);
+        }
+
+        else if (cmd == "BEGIN")
+        {
+            res = main_search(bd);
+            bd.do_move(res.move);
+            std::cout << rank_of(res.move) << "," << file_of(res.move);
+        }
+
+        else if (cmd == "BOARD")
+        {
+            // Do not check input validity and do not support pass.
+            // GUI should ensure those to be correct.
+            std::cin >> cmd;
+            to_upper(cmd);
+
+            while (cmd != "DONE") {
+                ss.clear();
+                ss << cmd;
+                ss >> r >> comma >> f >> comma >> num;
+                bd.do_move(r, f);
+                std::cin >> cmd;
+                to_upper(cmd);
+            };
+
+            res = main_search(bd);
+            bd.do_move(res.move);
+            std::cout << rank_of(res.move) << "," << file_of(res.move);
+        }
+
+        else if (cmd == "END")
+            break;
+        
+        else if (cmd == "ABOUT")
+            std::cout << "name=\"PentaZen\", version=\"0.3.x\", author=\"Yuliang Sun\", country=\"China\"";
+        
+        else if (cmd == "RECTSTART")
+            std::cout << "ERROR rectangular board is not supported";
+
+        else if (cmd == "RESTART")
+        {
+            bd.reset();
+            std::cout << "OK";
+        }
+
+        else if (cmd == "TAKEBACK")
+        {
+            bd.undo_move();
+            std::cout << "OK";
+        }
+
 #ifndef NDEBUG
-        // Board test
-        if (cmd == "EXIT")
+        // Board test commands
+        else if (cmd == "EXIT")
             break;
             
         else if (cmd == "RST")
         {
-            bd.init();
-            std::cout << bd << std::endl;
+            bd.reset();
+            std::cout << bd;
         }
 
         else if (cmd == "D")
         {
-            std::cin >> tmp;
-            bd.do_move(tmp);
-            std::cout << bd << std::endl;
+            std::cin >> str;
+            bd.do_move(str);
+            std::cout << bd;
         }
 
         else if (cmd == "U")
         {
             bd.undo_move();
-            std::cout << bd << std::endl;
+            std::cout << bd;
         }
 
         else if (cmd == "P")
-            std::cout << bd << std::endl;
-
-        // Move list test
-        else if (cmd == "MOVELISTTEST")
-        {
-            MoveList<ExtMove> ml;
-
-            while (true)
-            {
-                std::cin >> cmd;
-                to_upper(cmd);
-
-                if (cmd == "EXIT")
-                    break;
-                
-                else if (cmd == "RST")
-                {
-                    ml.reset();
-                    std::cout << cmd << std::endl << ml << std::endl;
-                }
-
-                else if (cmd == "I")
-                {
-                    int m;
-                    std::cin >> m;
-                    ml.insert(Move(m));
-                    std::cout << cmd << " " << m << std::endl << ml << std::endl;
-                }
-
-                else if (cmd == "R")
-                {
-                    int m;
-                    std::cin >> m;
-                    ml.remove(Move(m));
-                    std::cout << cmd << " " << m << std::endl << ml << std::endl;
-                }
-            }
-        }
+            std::cout << bd;
 #endif
+
+        std::cout << std::endl;
     }
 }

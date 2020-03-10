@@ -143,11 +143,6 @@ Board::Board()
     reset();
 }
 
-void Board::init()
-{
-    reset();
-}
-
 // Return true if F3 is valid. This function is just a wrapper. More than one
 // F3 on the interval is not considered.
 inline bool Board::is_valid_F3(Piece p, Move m, Direction d, const Interval &itv)
@@ -159,7 +154,7 @@ inline bool Board::is_valid_F3(Piece p, Move m, Direction d, const Interval &itv
     {
         // Find a position to form one F4 without B4
         for (auto i = m + D[d] * (itv.begin() - ion); i != m + D[d] * (itv.end() - ion); i += D[d])
-            if (   board[i] == EMPTY
+            if (   is_empty(i) 
                 && query<US, INC>(p, i, F4) == 1
                 && query<US, INC>(p, i, B4) == 0)
                 return true;
@@ -336,7 +331,7 @@ void Board::update_movelist(Move m)
     mListStack[pieceCnt].remove(m);
 
     for (auto &i : N2)
-        if (board[m + i] == EMPTY)
+        if (is_empty(m + i))
             mListStack[pieceCnt].insert(m + i);
 }
 
@@ -356,7 +351,7 @@ void Board::do_move(const std::string &s)
 void Board::do_move(Move m)
 {
     assert(is_ok(m));
-    assert(board[m] == EMPTY);
+    assert(is_empty(m));
     assert(0 <= pieceCnt && pieceCnt < MOVE_SIZE);
 
     // The order of these function calls are extremely critical
@@ -565,7 +560,7 @@ std::ostream &operator<<(std::ostream &os, Board &bd)
 #endif
 
 #ifndef NDEBUG
-#if 1
+#if 0
     // Display move list
     MoveGen mg;
     int offset;

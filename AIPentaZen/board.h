@@ -64,9 +64,6 @@ public:
     Board(const Board &) = delete;
     Board &operator=(const Board &) = delete;
 
-    // Initializer
-    void init();
-
     // Doing and undoing moves
     void do_move(Move m);
     void do_move(int r, int f);
@@ -74,10 +71,15 @@ public:
     void undo_move();
 
     // other functions
+    void reset();
+    void set_rule(Rule r);
+    bool empty() const;
+    bool is_empty(Move m) const;
     int query(Piece p, Material m) const;
     int query_inc(Piece p, Material m) const;
     template <SideType, Operation> int query(Piece p, Move m, Material mat) const;
     Score see_of(Move m, double atk = 1.0, double def = 1.0) const;
+    Score evaluate() const;
     Piece check_wld_already() const;
     Piece check_wld(int &offset) const;
 
@@ -87,8 +89,13 @@ private:
     static NArray<int,   MOVE_CAPACITY,    DIRECTION_NB>  indexOnTable;
     static NArray<Score, 1024>                            ScoreTable;
 
+    // Data members
+    Rule rule;
+    int pieceCnt;
+    Piece sideToMove;
+    Piece oppoToMove;
+
     // High level helpers
-    void reset();
     int index_of(Move m, Direction d) const;
     int index_on(Move m, Direction d) const;
     void update_vectorBoard(Move m);
@@ -107,11 +114,6 @@ private:
     bool is_valid_F3(Piece p, Move m, Direction d, const Interval &itv);
 
     // Data members
-    Rule rule;
-    int pieceCnt;
-    Piece sideToMove;
-    Piece oppoToMove;
-
     NArray <Move,     MOVE_SIZE>                                           pieceList;
     NArray <Piece,    MOVE_CAPACITY>                                       board;
     NArray <Int16,    PIECE_NB,    MATERIAL_NB>                            materialInc;
@@ -146,6 +148,21 @@ inline void Board::restore_vectorBoard(Move m)
 {
     for (auto d = Direction(0); d != DIRECTION_NB; ++d)
         reset_bit<UInt32>(vectorBoard[sideToMove][index_of(m, d)], index_on(m, d));
+}
+
+inline void Board::set_rule(Rule r)
+{
+    rule = r;
+}
+
+inline bool Board::empty() const
+{
+    return pieceCnt == 0;
+}
+
+inline bool Board::is_empty(Move m) const
+{
+    return board[m] == EMPTY;
 }
 
 inline int Board::query_vectorBoard(Piece p, int vind, const Interval &itv) const
@@ -222,4 +239,9 @@ template <> inline int Board::query<OPP, DEC>(Piece p, Move m, Material mat) con
         ret += query_see(~p, index_of(m, d), index_on(m, d), mask);
 
     return ret;
+}
+
+inline Score Board::evaluate() const
+{
+    return score[pieceCnt][sideToMove] - score[pieceCnt][oppoToMove];
 }
