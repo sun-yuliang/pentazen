@@ -35,7 +35,7 @@ A:
 
     // Fill with material null
     while (cnt < MATERIAL_CAPACITY)
-        ret |= MATERIAL_NULL << cnt++ * 4;
+        ret |= MATERIAL_NONE << cnt++ * 4;
     
     return ret;
 }

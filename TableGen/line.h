@@ -27,7 +27,7 @@ enum Material {
     F1,
     B1,
     MATERIAL_NB = 10,
-    MATERIAL_NULL = 15,
+    MATERIAL_NONE = 15,
     MATERIAL_CAPACITY = 8
 };
 

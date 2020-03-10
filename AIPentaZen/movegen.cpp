@@ -12,36 +12,93 @@
 
 #include "movegen.h"
 
-MoveGen::MoveGen()
+// Generate<WLD> generates one move to win/lose/draw when the game result is 
+// certain, or generates no move.
+template <> void MoveGen::generate<WLD>(Board &bd)
 {
-    ;
-}
+    int offset;
 
-// Generate at most one move to win
-template <> void MoveGen::generate<WIN>(const Board &bd)
-{
+    assert(bd.check_wld(offset) != PIECE_NONE);
 
-}
+    bd.check_wld(offset);
 
-// Generate at most one move to lose
-template <> void MoveGen::generate<LOSE>(const Board &bd)
-{
+    // side to move has F4 or B4, form C5
+    if (bd.query(bd.sideToMove, F4) > 0 || bd.query(bd.sideToMove, B4) > 0)
+    {
+        for (auto &m : bd.mListStack[bd.pieceCnt])
+            if (bd.query<US, INC>(bd.sideToMove, m, C5))
+            {
+                movelist.insert(m, SCORE_WIN - offset);
+                return;
+            }
+    }
 
+    // oppo to move has F4, defend and lose
+    if (bd.query(bd.oppoToMove, F4) > 0)
+    {
+        // cannot call bd.query in this case
+        for (auto &m : bd.mListStack[bd.pieceCnt])
+        {
+            bd.do_move(m);
+            if (bd.query_inc(bd.sideToMove, F4) < 0)
+            {
+                bd.undo_move();
+                movelist.insert(m, -SCORE_WIN + offset);
+                return;
+            }
+            bd.undo_move();
+        }
+    }
+
+    // oppo to move has several B4s, defend and lose
+    if (bd.query(bd.oppoToMove, B4) >= 2)
+    {
+        for (auto &m : bd.mListStack[bd.pieceCnt])
+            if (bd.query<OPP, DEC>(bd.sideToMove, m, B4))
+            {
+                movelist.insert(m, -SCORE_WIN + offset);
+                return;
+            }
+    }
+
+    // side to move has F3 and both do not have B4, form F4
+    if (bd.query(bd.sideToMove, F3) > 0 && bd.query(bd.oppoToMove, B4) == 0)
+    {
+        if (bd.rule == RENJU && bd.sideToMove == BLACK)
+        {
+            for (auto &m : bd.mListStack[bd.pieceCnt])
+                if (    bd.query<US, INC>(bd.sideToMove, m, F4) == 1
+                     && bd.query<US, INC>(bd.sideToMove, m, B4) == 0)
+                {
+                    movelist.insert(m, SCORE_WIN - offset);
+                    return;
+                }
+        }
+        else
+        {
+            for (auto &m : bd.mListStack[bd.pieceCnt])
+                if (bd.query<US, INC>(bd.sideToMove, m, F4))
+                {
+                    movelist.insert(m, SCORE_WIN - offset);
+                    return;
+                }
+        }
+    }
 }
 
 // Generate at most one move to defend opponent's B4
-template <> void MoveGen::generate<DEFEND_B4>(const Board &bd)
+template <> void MoveGen::generate<DEFEND_B4>(Board &bd)
 {
     for (auto &m : bd.mListStack[bd.pieceCnt])
         if (bd.query<OPP, DEC>(bd.sideToMove, m, B4))
         {
             movelist.insert(m);
-            break;
+            return;
         }
 }
 
 // Generate moves to defend opponent's F3 or form own B4 
-template <> void MoveGen::generate<DEFEND_F3>(const Board &bd)
+template <> void MoveGen::generate<DEFEND_F3>(Board &bd)
 {
     for (auto &m : bd.mListStack[bd.pieceCnt])
         if (   bd.query<OPP, DEC>(bd.sideToMove, m, F3)
@@ -49,25 +106,17 @@ template <> void MoveGen::generate<DEFEND_F3>(const Board &bd)
             movelist.insert(m, bd.see_of(m));
 }
 
-// Generate all moves if no forced move 
-template <> void MoveGen::generate<ALL>(const Board &bd)
+// Generate all possible moves
+template <> void MoveGen::generate<ALL>(Board &bd)
 {
     for (auto &m : bd.mListStack[bd.pieceCnt])
         movelist.insert(m, bd.see_of(m));
 }
 
-// Generate all legal moves for side to move
-template <> void MoveGen::generate<LEGAL>(const Board &bd)
+// Generate<DEFAULT> is the default move generator when wld is unknown
+template <> void MoveGen::generate<DEFAULT>(Board &bd)
 {
-    reset();
-
-    if (false)
-        generate<WIN>(bd);
-
-    else if (false)
-        generate<LOSE>(bd);
-
-    else if (bd.query(bd.oppoToMove, B4))
+    if (bd.query(bd.oppoToMove, B4))
         generate<DEFEND_B4>(bd);
     
     else if (bd.query(bd.oppoToMove, F3))

@@ -14,6 +14,10 @@
 
 #include "board.h"
 
+#ifndef NDEBUG
+#include "movegen.h"
+#endif
+
 // Change these files according to board size and game rule
 #include "maintable_15f.h"
 #include "maintable_15r.h"
@@ -195,7 +199,7 @@ void Board::line_update<INC>(Piece p, Move m, Direction d, const Interval &itv)
         see[p][iof][i] = *++ptr;
 
     // Update materialInc and score
-    while ((mat = (ele & 0xf)) != MATERIAL_NULL)
+    while ((mat = (ele & 0xf)) != MATERIAL_NONE)
     {
         ele >>= 4;
 
@@ -230,7 +234,7 @@ void Board::line_update<DEC>(Piece p, Move m, Direction d, const Interval &itv)
     UInt32 ele = *ptr, mat;
 
     // Update materialInc and score
-    while ((mat = (ele & 0xf)) != MATERIAL_NULL)
+    while ((mat = (ele & 0xf)) != MATERIAL_NONE)
     {
         ele >>= 4;
 
@@ -332,7 +336,7 @@ void Board::update_movelist(Move m)
     mListStack[pieceCnt].remove(m);
 
     for (auto &i : N2)
-        if (in_board(m + i))
+        if (board[m + i] == EMPTY)
             mListStack[pieceCnt].insert(m + i);
 }
 
@@ -378,6 +382,65 @@ void Board::undo_move()
     restore_interval(m);
 }
 
+// Return the winning/losing/drawing piece if the game is already over. Else
+// return PIECE_NONE.
+Piece Board::check_wld_already() const
+{
+    if (query(BLACK, C5) > 0)
+        return BLACK;
+
+    if (query(WHITE, C5) > 0)
+        return WHITE;
+
+    if (pieceCnt >= MOVE_SIZE)
+        return PIECE_DRAW;
+
+    if (   (rule == RENJU)
+        && (query(BLACK, C6) > 0
+        ||  query_inc(WHITE, C6) > 0
+        ||  query_inc(BLACK, F4) + query_inc(BLACK, B4) >= 2
+        ||  query_inc(BLACK, F3) >= 2))
+        return WHITE;
+
+    return PIECE_NONE;
+}
+
+// Return the winning/losing/drawing piece or PIECE_NONE by quiescence check.
+// Move is the wld move and offset is the remaining move number to wld.
+Piece Board::check_wld(int &offset) const
+{
+    Piece p = check_wld_already();
+    
+    if (p != PIECE_NONE)
+    {
+        offset = 0;
+        return p;
+    }
+
+    // side to move has F4 or B4
+    if (query(sideToMove, F4) > 0 || query(sideToMove, B4) > 0)
+    {
+        offset = 1;
+        return sideToMove;
+    }
+
+    // oppo to move has F4 or several B4
+    if (query(oppoToMove, F4) > 0 || query(oppoToMove, B4) >= 2)
+    {
+        offset = 2;
+        return oppoToMove;
+    }
+
+    // side to move has F3 and both do not have B4
+    if (query(sideToMove, F3) > 0 && query(oppoToMove, B4) == 0)
+    {
+        offset = 3;
+        return sideToMove;
+    }
+
+    return PIECE_NONE;
+}
+
 // Return see value of the move
 Score Board::see_of(Move m, double atk, double def) const
 {
@@ -418,7 +481,7 @@ void Board::reset()
 
     // Set board array according to the square type
     for (auto m = Move(0); m != MOVE_CAPACITY; ++m)
-        board[m] = is_ok(m) ? EMPTY : PIECE_INVALID;
+        board[m] = is_ok(m) ? EMPTY : PIECE_OUT;
 
     // Initialize interval array
     for (auto p = Piece(0); p != PIECE_NB; ++p)
@@ -440,7 +503,7 @@ void Board::reset()
 }
 
 // Print the board for test and debug.
-std::ostream &operator<<(std::ostream &os, const Board &bd)
+std::ostream &operator<<(std::ostream &os, Board &bd)
 {
 #if 1
     // Display Board
@@ -499,6 +562,23 @@ std::ostream &operator<<(std::ostream &os, const Board &bd)
         std::cout << " (" << bd.score[bd.pieceCnt][p] << ")";
 #endif
     }
+#endif
+
+#ifndef NDEBUG
+#if 1
+    // Display move list
+    MoveGen mg;
+    int offset;
+
+    if (bd.check_wld_already() != PIECE_NONE)
+        return os;
+    else if (bd.check_wld(offset) != PIECE_NONE)
+        mg.generate<WLD>(bd);
+    else
+        mg.generate<DEFAULT>(bd);
+
+    std::cout << std::endl << mg;
+#endif
 #endif
 
     return os;

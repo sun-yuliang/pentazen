@@ -56,7 +56,7 @@ private:
 // Board class is the most important class, storing all necessary information
 // for board operations in searching and game playing.
 class Board {
-    friend std::ostream &operator<<(std::ostream &os, const Board &bd);
+    friend std::ostream &operator<<(std::ostream &os, Board &bd);
     friend class MoveGen;
 
 public:
@@ -75,8 +75,11 @@ public:
 
     // other functions
     int query(Piece p, Material m) const;
+    int query_inc(Piece p, Material m) const;
     template <SideType, Operation> int query(Piece p, Move m, Material mat) const;
     Score see_of(Move m, double atk = 1.0, double def = 1.0) const;
+    Piece check_wld_already() const;
+    Piece check_wld(int &offset) const;
 
 private:
     // Helper tables
@@ -86,7 +89,6 @@ private:
 
     // High level helpers
     void reset();
-    bool in_board(Move m) const;
     int index_of(Move m, Direction d) const;
     int index_on(Move m, Direction d) const;
     void update_vectorBoard(Move m);
@@ -124,11 +126,6 @@ private:
 
 std::ostream &operator<<(std::ostream &os, const Board &bd);
 
-inline bool Board::in_board(Move m) const
-{
-    return board[m] != PIECE_INVALID;
-}
-
 inline int Board::index_of(Move m, Direction d) const
 {
     return indexOfTable[m][d];
@@ -164,6 +161,11 @@ inline bool Board::query_see(Piece p, int vind, int sind, UInt32 mask) const
 inline int Board::query(Piece p, Material m) const
 {
     return material[pieceCnt][p][m];
+}
+
+inline int Board::query_inc(Piece p, Material m) const
+{
+    return materialInc[p][m];
 }
 
 template <> inline int Board::query<US, INC>(Piece p, Move m, Material mat) const

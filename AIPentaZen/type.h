@@ -41,7 +41,6 @@ enum Rule {
     FREESTYLE,
     STANDARD,
     RENJU,
-    RULE_NB = 3
 };
 
 enum Move : UInt16 {
@@ -53,11 +52,13 @@ enum Move : UInt16 {
 // BLACK refers to the first move side, not necessary to be black.
 // Same as WHITE.
 enum Piece {
-    BLACK         = 0,
-    WHITE         = 1,
-    PIECE_NB      = 2,
-    EMPTY         = 2,
-    PIECE_INVALID = 3
+    BLACK      = 0,
+    WHITE      = 1,
+    PIECE_NB   = 2,
+    EMPTY      = 2,
+    PIECE_DRAW = 3,
+    PIECE_NONE = 4,
+    PIECE_OUT  = 5,
 };
 
 enum Direction {
@@ -80,18 +81,16 @@ enum Material {
     F1,
     B1,
     MATERIAL_NB = 10,
-    MATERIAL_NULL = 15,
+    MATERIAL_NONE = 15,
 };
 
 enum Score : Int32 {
-    SCORE_NULL       = 0,
-    SCORE_DRAW       = 0,
-    SCORE_VCX        = 100000,
-    SCORE_INFINITE   = 100001,
-    SCORE_INVALID    = 100002,
-
-    SCORE_VCX_THRE   =  SCORE_VCX - STACK_SIZE,
-    SCORE_VCXED_THRE = -SCORE_VCX + STACK_SIZE,
+    SCORE_NULL     = 0,
+    SCORE_DRAW     = 0,
+    SCORE_WIN      = 100000,
+    SCORE_INFINITE = 100001,
+    SCORE_INVALID  = 100002,
+    SCORE_WIN_THRE = SCORE_WIN - STACK_SIZE,
 
     B4Score = 3000,
     F3Score = 3000,
@@ -157,16 +156,6 @@ inline int distance_between(Move m1, Move m2)
 constexpr Piece operator~(Piece c)
 {
     return Piece(c ^ WHITE);
-}
-
-constexpr Score vcx_in(int ply)
-{
-    return SCORE_VCX - ply;
-}
-
-constexpr Score vcxed_in(int ply)
-{
-    return -SCORE_VCX + ply;
 }
 
 constexpr Direction operator~(Direction d)
