@@ -30,7 +30,7 @@ void loop(Board &bd)
     std::stringstream ss;
     int num, r, f;
     char comma;
-    ExtMove res;
+    Move res;
 
     while (true)
     {
@@ -54,15 +54,15 @@ void loop(Board &bd)
             std::cin >> r >> comma >> f;
             bd.do_move(r, f);
             res = main_search(bd);
-            bd.do_move(res.move);
-            std::cout << rank_of(res.move) << "," << file_of(res.move);
+            bd.do_move(res);
+            std::cout << rank_of(res) << "," << file_of(res);
         }
 
         else if (cmd == "BEGIN")
         {
             res = main_search(bd);
-            bd.do_move(res.move);
-            std::cout << rank_of(res.move) << "," << file_of(res.move);
+            bd.do_move(res);
+            std::cout << rank_of(res) << "," << file_of(res);
         }
 
         else if (cmd == "BOARD")
@@ -82,8 +82,8 @@ void loop(Board &bd)
             };
 
             res = main_search(bd);
-            bd.do_move(res.move);
-            std::cout << rank_of(res.move) << "," << file_of(res.move);
+            bd.do_move(res);
+            std::cout << rank_of(res) << "," << file_of(res);
         }
 
         else if (cmd == "END")

@@ -10,27 +10,7 @@
 
 #include "search.h"
 
-namespace {
-
-ExtMove iterative(Board &bd)
+Move main_search(Board &bd)
 {
-    // The program should not reach here
-    for (auto m = Move(0); m != MOVE_CAPACITY; ++m)
-        if (bd.is_empty(m))
-            return {m, SCORE_INVALID};
-
-    assert(false);
-
-    return {MOVE_NULL, SCORE_INVALID};
+    return MOVE_NONE;
 }
-
-} // namespace
-
-ExtMove main_search(Board &bd)
-{
-    if (bd.empty())
-        return {make_move(BOARD_SIDE / 2, BOARD_SIDE / 2), SCORE_NULL};
-    else
-        return iterative(bd);
-}
-

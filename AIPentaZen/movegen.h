@@ -14,33 +14,35 @@
 #include "movelist.h"
 
 enum GenType { WLD, DEFEND_B4, DEFEND_F3, ALL, DEFAULT };
+enum SortType { STABLE, PARTIAL };
 
-// MoveGen class is used to generate moves as the requested type and
-// pick one move at a time from the current position.
+// MoveGen class is used to generate moves as the requested type and pick
+// one move at a time from the current position.
 class MoveGen {
-
     friend std::ostream &operator<<(std::ostream &os, const MoveGen &mg);
 
 public:
-    MoveGen() { reset(); }
+    typedef MoveList<ExtMove>::iterator iterator;
+    typedef const MoveList<ExtMove>::const_iterator const_iterator;
+    typedef MoveList<ExtMove>::size_type size_type;
+
+    MoveGen() : picked(0) { movelist.reset(); }
     MoveGen(const MoveGen &) = delete;
     MoveGen &operator=(const MoveGen &) = delete;
 
-    void reset();
+    iterator begin() { return movelist.begin(); }
+    iterator end() { return movelist.end(); }
+    iterator current() { return movelist.begin() + picked; }
+    const_iterator begin() const { return movelist.begin(); }
+    const_iterator end() const { return movelist.end(); }
+    int size() const { return movelist.size(); }
+
     template <GenType T> void generate(Board &bd);
     Move next_move();
 
 private:
     MoveList<ExtMove> movelist;
+    int picked;
 };
 
-inline void MoveGen::reset()
-{
-    movelist.reset();
-}
-
-inline std::ostream &operator<<(std::ostream &os, const MoveGen &mg)
-{
-    std::cout << mg.movelist;
-    return os;
-}
+std::ostream &operator<<(std::ostream &os, const MoveGen &mg);

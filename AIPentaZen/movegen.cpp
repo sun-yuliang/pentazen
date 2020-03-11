@@ -122,6 +122,28 @@ template <> void MoveGen::generate<DEFAULT>(Board &bd)
 
     else
         generate<ALL>(bd);
-    
-    movelist.sort<PARTIAL>();
+}
+
+Move MoveGen::next_move()
+{
+    assert(size() > 0);
+
+    Move ret;
+
+    if (picked >= size())
+        return MOVE_NONE;
+
+    if (!picked)
+        std::partial_sort(begin(), begin() + std::min(size(), MAX_BRANCH), end(), std::greater<ExtMove>());
+
+    ret = current()->move;
+    ++picked;
+
+    return ret;
+}
+
+std::ostream &operator<<(std::ostream &os, const MoveGen &mg)
+{
+    std::cout << mg.movelist;
+    return os;
 }

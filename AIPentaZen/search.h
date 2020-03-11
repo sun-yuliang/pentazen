@@ -12,4 +12,4 @@
 
 #include "board.h"
 
-ExtMove main_search(Board &bd);
+Move main_search(Board &bd);

@@ -18,12 +18,22 @@
 
 constexpr int BITBOARD_SIZE = MOVE_CAPACITY / 64 + 1;
 
-enum SortType { STABLE, PARTIAL };
-
+// ExtMove struct is a move-value pair aggregate class
 struct ExtMove {
     Move move;
     Score value;
 };
+
+constexpr inline bool operator>(const ExtMove &lhs, const ExtMove &rhs)
+{
+    return lhs.value > rhs.value;
+}
+
+inline std::ostream &operator<<(std::ostream &os, const ExtMove &em)
+{
+    std::cout << "[" << em.move << " " << em.value << "]";
+    return os;
+}
 
 // Bitboard struct stores moves using several 64-bit unsigned integers. All
 // methods are of constant time complexity. Random access is not available.
@@ -64,9 +74,8 @@ public:
 
     void reset();
     bool contains(Move m) const;
-    void insert(Move m, Score s = SCORE_INVALID);
+    void insert(Move m, Score s = SCORE_NONE);
     void remove(Move m);
-    template <SortType St> void sort(int mid = MAX_BRANCH);
 
 private:
     T movelist[MOVE_SIZE + 1], *offTheEnd;
@@ -147,29 +156,6 @@ template <> inline void MoveList<ExtMove>::remove(Move m)
         *pos = *--offTheEnd;
         bitboard.remove(m);
     }
-}
-
-template <typename T>
-template <SortType St> inline void MoveList<T>::sort(int mid) {}
-
-template <>
-template <> inline void MoveList<ExtMove>::sort<STABLE>(int mid)
-{
-    std::stable_sort(begin(), end(), [](const ExtMove &a, const ExtMove &b)
-                                         { return a.value > b.value; });
-}
-
-template <>
-template <> inline void MoveList<ExtMove>::sort<PARTIAL>(int mid)
-{
-    std::partial_sort(begin(), begin() + mid, end(), [](const ExtMove &a, const ExtMove &b)
-                                                         { return a.value > b.value; });
-}
-
-inline std::ostream &operator<<(std::ostream &os, const ExtMove &em)
-{
-    std::cout << "[" << em.move << " " << em.value << "]";
-    return os;
 }
 
 template <typename T>

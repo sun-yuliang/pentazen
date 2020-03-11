@@ -47,7 +47,7 @@ enum Rule {
 };
 
 enum Move : UInt16 {
-    MOVE_NULL     = 0,
+    MOVE_NONE     = 0,
     MOVE_SIZE     = BOARD_SIDE * BOARD_SIDE,
     MOVE_CAPACITY = BOARD_SIDE_CAPACITY * BOARD_SIDE_CAPACITY
 };
@@ -91,8 +91,8 @@ enum Score : Int32 {
     SCORE_NULL     = 0,
     SCORE_DRAW     = 0,
     SCORE_WIN      = 100000,
-    SCORE_INFINITE = 100001,
-    SCORE_INVALID  = 100002,
+    SCORE_INF      = 100001,
+    SCORE_NONE     = 100002,
     SCORE_WIN_THRE = SCORE_WIN - STACK_SIZE,
 
     B4Score = 3000,
