@@ -10,13 +10,14 @@
 
 #include "movegen.h"
 
-// Generate<WLD> generates one move to win/lose/draw when the game result is 
-// certain, or generates no move.
-template <> void MoveGen::generate<WLD>(Board &bd)
+// Generate<WLD> generates one move to win or lose. It should be called when
+// bd.check_wld(offset) does not return PIECE_NONE and offset is greater than
+// 0. This function is not time critical.
+template <> Move MoveGen::generate<WLD>(Board &bd)
 {
     int offset;
 
-    assert(bd.check_wld(offset) != PIECE_NONE);
+    assert(bd.check_wld(offset) != PIECE_NONE && offset > 0);
 
     bd.check_wld(offset);
 
@@ -27,7 +28,7 @@ template <> void MoveGen::generate<WLD>(Board &bd)
             if (bd.query<US, INC>(bd.sideToMove, m, C5))
             {
                 movelist.insert(m, SCORE_WIN - offset);
-                return;
+                return m;
             }
     }
 
@@ -42,7 +43,7 @@ template <> void MoveGen::generate<WLD>(Board &bd)
             {
                 bd.undo_move();
                 movelist.insert(m, -SCORE_WIN + offset);
-                return;
+                return m;
             }
             bd.undo_move();
         }
@@ -55,7 +56,7 @@ template <> void MoveGen::generate<WLD>(Board &bd)
             if (bd.query<OPP, DEC>(bd.sideToMove, m, B4))
             {
                 movelist.insert(m, -SCORE_WIN + offset);
-                return;
+                return m;
             }
     }
 
@@ -69,7 +70,7 @@ template <> void MoveGen::generate<WLD>(Board &bd)
                      && bd.query<US, INC>(bd.sideToMove, m, B4) == 0)
                 {
                     movelist.insert(m, SCORE_WIN - offset);
-                    return;
+                    return m;
                 }
         }
         else
@@ -78,41 +79,58 @@ template <> void MoveGen::generate<WLD>(Board &bd)
                 if (bd.query<US, INC>(bd.sideToMove, m, F4))
                 {
                     movelist.insert(m, SCORE_WIN - offset);
-                    return;
+                    return m;
                 }
         }
     }
+
+    // Should not reach here for the winning or losing move must exist 
+    assert(false);
+
+    return MOVE_NONE;
 }
 
-// Generate at most one move to defend opponent's B4
-template <> void MoveGen::generate<DEFEND_B4>(Board &bd)
+// Generate one move to defend opponent's B4
+template <> Move MoveGen::generate<DEFEND_B4>(Board &bd)
 {
     for (auto &m : bd.mListStack[bd.pieceCnt])
         if (bd.query<OPP, DEC>(bd.sideToMove, m, B4))
         {
             movelist.insert(m);
-            return;
+            return m;
         }
+
+    assert(false);
+
+    return MOVE_NONE;
 }
 
 // Generate moves to defend opponent's F3 or form own B4 
-template <> void MoveGen::generate<DEFEND_F3>(Board &bd)
+template <> Move MoveGen::generate<DEFEND_F3>(Board &bd)
 {
     for (auto &m : bd.mListStack[bd.pieceCnt])
         if (   bd.query<OPP, DEC>(bd.sideToMove, m, F3)
             || bd.query<US, INC>(bd.sideToMove, m, B4))
             movelist.insert(m, bd.see_of(m));
+    
+    assert(size() > 0);
+
+    return begin()->move;
 }
 
 // Generate all possible moves
-template <> void MoveGen::generate<ALL>(Board &bd)
+template <> Move MoveGen::generate<ALL>(Board &bd)
 {
     for (auto &m : bd.mListStack[bd.pieceCnt])
         movelist.insert(m, bd.see_of(m));
+
+    assert(size() > 0);
+
+    return begin()->move;
 }
 
-// Generate<DEFAULT> is the default move generator when wld is unknown
-template <> void MoveGen::generate<DEFAULT>(Board &bd)
+// Generate<DEFAULT> is the default move generator when bd.check_wld() is PIECE_NONE
+template <> Move MoveGen::generate<DEFAULT>(Board &bd)
 {
     if (bd.query(bd.oppoToMove, B4))
         generate<DEFEND_B4>(bd);
@@ -122,8 +140,15 @@ template <> void MoveGen::generate<DEFAULT>(Board &bd)
 
     else
         generate<ALL>(bd);
+    
+    assert(size() > 0);
+
+    return begin()->move;
 }
 
+// MoveGen::next_move() is the most important method of the MoveGen class. It
+// returns a new move every time it is called until there are no more moves left,
+// picking the move with the highest score from a list of generated moves.
 Move MoveGen::next_move()
 {
     assert(size() > 0);

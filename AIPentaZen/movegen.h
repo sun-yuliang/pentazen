@@ -16,8 +16,8 @@
 enum GenType { WLD, DEFEND_B4, DEFEND_F3, ALL, DEFAULT };
 enum SortType { STABLE, PARTIAL };
 
-// MoveGen class is used to generate moves as the requested type and pick
-// one move at a time from the current position.
+// MoveGen class is used to generate moves as the requested type and pick one
+// move at a time from the current position.
 class MoveGen {
     friend std::ostream &operator<<(std::ostream &os, const MoveGen &mg);
 
@@ -35,9 +35,10 @@ public:
     iterator current() { return movelist.begin() + picked; }
     const_iterator begin() const { return movelist.begin(); }
     const_iterator end() const { return movelist.end(); }
+    const_iterator current() const { return movelist.begin() + picked; }
     int size() const { return movelist.size(); }
 
-    template <GenType T> void generate(Board &bd);
+    template <GenType T> Move generate(Board &bd);
     Move next_move();
 
 private:

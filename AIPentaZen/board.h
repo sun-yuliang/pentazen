@@ -56,8 +56,10 @@ private:
 // Board class is the most important class, storing all necessary information
 // for board operations in searching and game playing.
 class Board {
+
     friend std::ostream &operator<<(std::ostream &os, Board &bd);
     friend class MoveGen;
+    friend class Search;
 
 public:
     Board();

@@ -28,9 +28,10 @@ void loop(Board &bd)
 {
     std::string cmd, str;
     std::stringstream ss;
+    Search ai;
+    Move move;
     int num, r, f;
     char comma;
-    Move res;
 
     while (true)
     {
@@ -53,16 +54,16 @@ void loop(Board &bd)
             // Do not check coordinate validity. GUI should ensure that.
             std::cin >> r >> comma >> f;
             bd.do_move(r, f);
-            res = main_search(bd);
-            bd.do_move(res);
-            std::cout << rank_of(res) << "," << file_of(res);
+            move = ai.search(bd);
+            bd.do_move(move);
+            std::cout << rank_of(move) << "," << file_of(move);
         }
 
         else if (cmd == "BEGIN")
         {
-            res = main_search(bd);
-            bd.do_move(res);
-            std::cout << rank_of(res) << "," << file_of(res);
+            move = ai.search(bd);
+            bd.do_move(move);
+            std::cout << rank_of(move) << "," << file_of(move);
         }
 
         else if (cmd == "BOARD")
@@ -81,9 +82,9 @@ void loop(Board &bd)
                 to_upper(cmd);
             };
 
-            res = main_search(bd);
-            bd.do_move(res);
-            std::cout << rank_of(res) << "," << file_of(res);
+            move = ai.search(bd);
+            bd.do_move(move);
+            std::cout << rank_of(move) << "," << file_of(move);
         }
 
         else if (cmd == "END")

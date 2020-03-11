@@ -12,4 +12,19 @@
 
 #include "board.h"
 
-Move main_search(Board &bd);
+// Search class is a wrapper for all search related functions and data
+class Search {
+    
+public:
+    Search() : ply(0) { }
+    Search(const Search &) = delete;
+    Search &operator=(const Search &) = delete;
+
+    Move search(Board &bd);
+
+private:
+    int ply;
+
+    Move iterative(Board &bd);
+    ExtMove alphabeta(Board &bd, Score alpha, Score beta, int depth);
+};
