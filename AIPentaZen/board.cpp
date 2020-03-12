@@ -559,7 +559,6 @@ std::ostream &operator<<(std::ostream &os, Board &bd)
     }
 #endif
 
-#ifndef NDEBUG
 #if 0
     // Display move list
     MoveGen mg;
@@ -573,7 +572,6 @@ std::ostream &operator<<(std::ostream &os, Board &bd)
         mg.generate<DEFAULT>(bd);
 
     std::cout << std::endl << mg;
-#endif
 #endif
 
     return os;

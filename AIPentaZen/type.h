@@ -38,6 +38,8 @@ constexpr int STACK_SIZE          = BOARD_SIDE * BOARD_SIDE + 1;
 constexpr int VECTOR_SIZE         = BOARD_SIDE * 6 - 2;
 
 // Search constants
+constexpr int MIN_ITERATIVE_DEPTH = 10; 
+constexpr int MAX_ITERATIVE_DEPTH = 10; 
 constexpr int MAX_BRANCH          = 32;
 
 enum Rule {
@@ -186,7 +188,11 @@ template <typename T> inline T get_bits(T tar, int begin, int end)
 
 inline std::ostream &operator<<(std::ostream &os, Move m)
 {
+#ifndef NDEBUG
     std::cout << static_cast<char>('a' + file_of(m)) << 15 - rank_of(m);
+#else
+    std::cout << static_cast<char>('a' + rank_of(m)) << 15 - file_of(m);
+#endif
     return os;
 }
 

@@ -11,6 +11,7 @@
 #pragma once
 
 #include "board.h"
+#include "timeman.h"
 
 // Stack struct keeps track of the information we need to remember from
 // nodes shallower to deeper in the tree during the search
@@ -20,7 +21,7 @@ struct SearchStack {
 
 // Search class is a wrapper for all search related functions and data
 class Search {
-    
+
 public:
     Search();
     Search(const Search &) = delete;
@@ -34,9 +35,16 @@ private:
     SearchStack ss[STACK_SIZE];
     Move rootPv[STACK_SIZE];
 
+    // Stats
+    TimeManagement tm;
+    int plyMax;
+    UInt64 nodeCnt;
+
     // Helper functions
-    void reset();
+    void reset_all();
+    void reset_stack();
     void update_pv(Move *pv, Move move, Move *childPv);
+    void print_message(int depth, Score score);
 
     // Search functions
     Move iterative(Board &bd);

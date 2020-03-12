@@ -13,12 +13,29 @@
 
 Search::Search()
 {
-    reset();
+    reset_all();
 }
 
-// Reset all search info
-void Search::reset()
+// Reset search info and stats. Call this function before search.
+void Search::reset_all()
 {
+    // Time
+    tm.reset();
+
+    // Data members
+    ply = 0;
+    memset(ss, 0, sizeof(ss));
+    ss[0].pv = rootPv;
+
+    // Stats
+    plyMax = 0;
+    nodeCnt = 0;
+}
+
+// Reset search info. Call this function before each iteration.
+void Search::reset_stack()
+{
+    // Data members
     ply = 0;
     memset(ss, 0, sizeof(ss));
     ss[0].pv = rootPv;
@@ -37,34 +54,57 @@ void Search::update_pv(Move *pv, Move move, Move *childPv)
 Move Search::search(Board &bd)
 {
     MoveGen mg;
+    ExtMove em;
     Move move;
     int offset;
 
+    reset_all();
+
     // Make the first move
     if (bd.empty())
-        return make_move(BOARD_SIDE / 2, BOARD_SIDE / 2);
+    {
+        move = make_move(BOARD_SIDE / 2, BOARD_SIDE / 2);
+        print_message(1, SCORE_NULL);
+        goto search_end;
+    }
     
     // Check for win/lose/draw
     if (bd.check_wld(offset) != PIECE_NONE)
-        return mg.generate<WLD>(bd);
+    {
+        em = mg.generate<WLD>(bd);
+        move = em.move;
+        print_message(offset, em.value);
+        goto search_end;
+    }
 
     // If single move, return that
-    move = mg.generate<DEFAULT>(bd);
+    em = mg.generate<DEFAULT>(bd);
     if (mg.size() == 1)
-        return move;
+    {
+        move = em.move;
+        print_message(1, SCORE_NULL);
+        goto search_end;
+    }
 
     // Start searching!
-    return iterative(bd);
+    move = iterative(bd);
+
+search_end:
+    return move;
 }
 
 // Search::iterative is the main iterative deepening loop. It calls alphabeta()
 // repeatedly with increasing depth.
 Move Search::iterative(Board &bd)
 {
-    // Reset search info
-    reset();
-    
-    alphabeta(bd, -SCORE_INF, SCORE_INF, 8);
+    Score score;
+
+    for (int depth = MIN_ITERATIVE_DEPTH; depth <= MAX_ITERATIVE_DEPTH; ++depth)
+    {
+        reset_stack();
+        score = alphabeta(bd, -SCORE_INF, SCORE_INF, depth);
+        print_message(depth, score);
+    }
 
     return rootPv[0];
 }
@@ -74,6 +114,10 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, int depth)
 {
     Piece piece;
     int offset;
+
+    // Update search stats
+    plyMax = std::max(ply, plyMax);
+    ++nodeCnt;
 
     // Check for win/lose/draw
     if ((piece = bd.check_wld(offset)) != PIECE_NONE)
@@ -88,6 +132,7 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, int depth)
     MoveGen mg;
     Move move, childPv[STACK_SIZE];
     Score score;
+    int extension, newDepth;
 
     // Generate moves
     mg.generate<DEFAULT>(bd);
@@ -95,11 +140,19 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, int depth)
     // Loop through all moves until no moves remain or a beta cutoff occurs
     while ((move = mg.next_move()) != MOVE_NONE)
     {
+        // Calculate extension
+        extension = 0;
+
+        // Calculate new depth for this move
+        newDepth = depth - 1 + extension;
+
+        // Make the move and update ss
         bd.do_move(move);
         ss[++ply].pv = childPv;
 
-        score = -alphabeta(bd, -beta, -alpha, depth - 1);
+        score = -alphabeta(bd, -beta, -alpha, newDepth);
         
+        // Undo move
         bd.undo_move();
         --ply;
 
@@ -123,4 +176,35 @@ Score Search::qsearch(Board &bd)
     ss[ply].pv[0] = MOVE_NONE;
 
     return bd.evaluate();
+}
+
+void Search::print_message(int depth, Score score)
+{
+    assert(depth > 0);
+    assert(-SCORE_INF < score && score < SCORE_INF);
+
+    std::cout << "MESSAGE";
+    std::cout << " depth " << depth << "-" << std::max(plyMax, depth);
+
+      score >  SCORE_WIN_THRE ? std::cout << " ev " << "+V" << SCORE_WIN - score
+    : score < -SCORE_WIN_THRE ? std::cout << " ev " << "-V" << SCORE_WIN + score
+                              : std::cout << " ev " << score / 20;   // add readability
+
+      nodeCnt >= 1000000000000 ? std::cout << " n " << nodeCnt / 1000000000000 << "t"
+    : nodeCnt >= 1000000000    ? std::cout << " n " << nodeCnt / 1000000000 << "g"
+    : nodeCnt >= 1000000       ? std::cout << " n " << nodeCnt / 1000000 << "m"
+    : nodeCnt >= 1000          ? std::cout << " n " << nodeCnt / 1000 << "k"
+                               : std::cout << " n " << nodeCnt;
+
+    std::cout << " n/ms " << nodeCnt / (tm.elapsed() + 1);  // add one to avoid divided by 0
+    std::cout << " tm " << tm.elapsed() + 1;
+
+    if (rootPv[0] != MOVE_NONE)
+    {
+        std::cout << " pv ";
+        for (auto i = 0; rootPv[i] != MOVE_NONE; )
+            std::cout << rootPv[i++] << " ";
+    }
+
+    std::cout << std::endl;
 }
