@@ -11,12 +11,16 @@
 #pragma once
 
 #include <array>
+#include <vector>
 
 #include "movelist.h"
 #include "type.h"
 
 enum SideType { US, OPP };
 enum Operation { INC, DEC };
+
+class F3Pack;
+typedef std::vector<F3Pack> F3Packs;
 
 // NArray is a generic N-dimensional array. The first template parameter T is
 // the base type of the array, the other template parameters (Size and Sizes)
@@ -58,6 +62,7 @@ private:
 class Board {
 
     friend std::ostream &operator<<(std::ostream &os, Board &bd);
+    friend class F3Pack;
     friend class MoveGen;
     friend class Search;
 
@@ -89,7 +94,7 @@ private:
     // Helper tables
     static NArray<int,   MOVE_CAPACITY,    DIRECTION_NB>  indexOfTable;
     static NArray<int,   MOVE_CAPACITY,    DIRECTION_NB>  indexOnTable;
-    static NArray<Score, 1024>                            ScoreTable;
+    static NArray<Score, 16384>                           scoreTable;
 
     // Data members
     Rule rule;
@@ -115,16 +120,17 @@ private:
     void line_update(Piece p, Move m, Direction d, const Interval &itv);
 
     // Data members
-    NArray <Move,     MOVE_SIZE>                                           pieceList;
-    NArray <Piece,    MOVE_CAPACITY>                                       board;
-    NArray <Int16,    PIECE_NB,    MATERIAL_NB>                            materialInc;
-    NArray <Int16,    STACK_SIZE,  PIECE_NB,    MATERIAL_NB>               material;
-    NArray <Score,    STACK_SIZE,  PIECE_NB>                               score;
-    NArray <UInt32,   STACK_SIZE,  PIECE_NB,    DIRECTION_NB, BOARD_SIDE>  seeStack;
-    NArray <UInt32,   PIECE_NB,    VECTOR_SIZE, BOARD_SIDE>                see;
-    NArray <UInt32,   PIECE_NB,    VECTOR_SIZE>                            vectorBoard;
-    NArray <Interval, PIECE_NB,    VECTOR_SIZE, BOARD_SIDE>                interval;
-    NArray <MoveList<Move>,        STACK_SIZE>                             mListStack;
+    NArray <Move,           MOVE_SIZE>                                             pieceList;
+    NArray <Piece,          MOVE_CAPACITY>                                         board;
+    NArray <Int16,          PIECE_NB,     MATERIAL_NB>                             materialInc;
+    NArray <Int16,          STACK_SIZE,   PIECE_NB,     MATERIAL_NB>               material;
+    NArray <Score,          STACK_SIZE,   PIECE_NB>                                score;
+    NArray <UInt32,         STACK_SIZE,   PIECE_NB,     DIRECTION_NB, BOARD_SIDE>  seeStack;
+    NArray <UInt32,         PIECE_NB,     VECTOR_SIZE,  BOARD_SIDE>                see;
+    NArray <UInt32,         PIECE_NB,     VECTOR_SIZE>                             vectorBoard;
+    NArray <Interval,       PIECE_NB,     VECTOR_SIZE,  BOARD_SIDE>                interval;
+    NArray <MoveList<Move>, STACK_SIZE>                                            mListStack;
+    NArray <F3Packs,        STACK_SIZE>                                            F3Stack;
 };
 
 std::ostream &operator<<(std::ostream &os, const Board &bd);
@@ -245,4 +251,50 @@ template <> inline int Board::query<OPP, DEC>(Piece p, Move m, Material mat) con
 inline Score Board::evaluate() const
 {
     return score[pieceCnt][sideToMove] - score[pieceCnt][oppoToMove];
+}
+
+// F3Pack class wraps up the necessary information of one F3
+class F3Pack {
+
+public:
+    Piece piece;
+    Move move;
+    Direction direction;
+    Move F4a[2] = { MOVE_NONE, MOVE_NONE };
+    Move F3d[3] = { MOVE_NONE, MOVE_NONE, MOVE_NONE };
+
+    F3Pack() = default;
+    F3Pack(Piece p, Move m, Direction d) : piece(p), move(m), direction(d) { }
+    bool empty() const;
+    bool valid(const Board &bd) const;
+};
+
+inline bool F3Pack::empty() const
+{
+    return F4a[0] == MOVE_NONE;
+}
+
+inline bool F3Pack::valid(const Board &bd) const
+{
+    if (bd.rule == RENJU && piece == BLACK)
+    {
+        for (auto &i : F4a)
+            if (   bd.is_empty(i)
+                && bd.query<US, INC>(piece, i, F4) == 1
+                && bd.query<US, INC>(piece, i, B4) == 0)
+                return true;
+    }
+    else
+    {
+        for (auto &i : F4a)
+            if (   bd.is_empty(i)
+                && bd.query<US, INC>(piece, i, F4) > 0)
+                return true;
+    } 
+    return false;
+}
+
+inline bool operator==(const F3Pack &lhs, const F3Pack &rhs)
+{
+    return lhs.piece == rhs.piece && lhs.move == rhs.move && lhs.direction == rhs.direction;
 }

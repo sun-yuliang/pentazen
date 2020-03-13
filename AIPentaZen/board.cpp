@@ -24,7 +24,7 @@
 
 NArray<int,   MOVE_CAPACITY,    DIRECTION_NB>  Board::indexOfTable;
 NArray<int,   MOVE_CAPACITY,    DIRECTION_NB>  Board::indexOnTable;
-NArray<Score, 1024>                            Board::ScoreTable;
+NArray<Score, 16384>                           Board::scoreTable;
 
 namespace {
 
@@ -130,11 +130,17 @@ Board::Board()
             }
 
     // Calculate score table
-    ScoreTable.fill(SCORE_NULL);
-        for (UInt16 i = 0; i != 1024; ++i)
-            for (auto m = Material(0); m != MATERIAL_NB; ++m)
-                if (i & (1u << m))
-                    ScoreTable[i] += ScoreHelper[m];
+    scoreTable.fill(SCORE_NULL);
+    for (UInt16 i = 0; i != 16384; ++i)
+    {
+        for (auto m = B4; m <= B1; ++m)
+            if (i & (1u << (m - 3)))
+                scoreTable[i] += ScoreHelper[m];
+
+        for (auto m = B4; m <= B1; ++m)
+            if (i & (1u << (m + 4)))
+                scoreTable[i] -= ScoreHelper[m];
+    }
 
     // Initialize a rule. Renju rule is good for test.
     rule = RENJU;
@@ -147,6 +153,7 @@ template<>
 void Board::line_update<INC>(Piece p, Move m, Direction d, const Interval &itv)
 {
     int iof = index_of(m, d);
+    int ion = index_on(m, d);
 
     // Reset related see array elements if interval length is smaller than 5
     if (itv.length() < 5)
@@ -161,12 +168,11 @@ void Board::line_update<INC>(Piece p, Move m, Direction d, const Interval &itv)
                         ? MainTable_f[query_vectorBoard(p, iof, itv) + (1 << itv.length()) - 1]
                         : MainTable_r[query_vectorBoard(p, iof, itv) + (1 << itv.length()) - 1];
 
-    // The first element contains merged material info
-    UInt32 ele = *ptr, mat;
+    F3Pack pack(p, m, d);
+    bool existF3 = false;
 
-    // The rest elements contain see info. Copy them to the related see array elements.
-    for (auto i = itv.begin(); i != itv.end(); ++i)
-        see[p][iof][i] = *++ptr;
+    // The first element contains merged material info
+    UInt32 ele = *ptr++, mat;
 
     // Update materialInc and score
     while ((mat = (ele & 0xf)) != MATERIAL_NONE)
@@ -174,7 +180,28 @@ void Board::line_update<INC>(Piece p, Move m, Direction d, const Interval &itv)
         ele >>= 4;
         ++materialInc[p][mat];
         score[pieceCnt][p] += ScoreHelper[mat];
+
+        if (mat == F3)
+            existF3 = true;
     }
+
+    int ind1 = 0, ind2 = 0;
+
+    // The rest elements contain see info. Copy them to the related see array elements.
+    for (auto i = itv.begin(); i != itv.end(); ++i)
+    {
+        if (*ptr & (1u << 2) && ind1 < 2)
+            pack.F4a[ind1++] = m + D[d] * (i - ion);
+
+        if (*ptr & (1u << 25) && ind2 < 3)
+            pack.F3d[ind2++] = m + D[d] * (i - ion);
+
+        see[p][iof][i] = *ptr++;
+    }
+
+    // Update F3 stack
+    if (existF3 && !pack.empty())
+        F3Stack[pieceCnt].emplace_back(pack);
 }
 
 template<>
@@ -209,13 +236,11 @@ void Board::line_update<DEC>(Piece p, Move m, Direction d, const Interval &itv)
 
 void Board::update_material_see(Move m)
 {
-    int iof, ion;
-    Interval tmpitv;
-
-    // Clear materialInc, make material stack grow and initialize current score
+    // Clear materialInc, make material stack, score stack and F3 stack grow
     materialInc.fill(0);
     material[pieceCnt] = material[pieceCnt - 1];
     score[pieceCnt] = score[pieceCnt - 1];
+    F3Stack[pieceCnt] = F3Stack[pieceCnt - 1];
     
     // Save related see array elements in see stack for restoring
     for (auto p = Piece(0); p != PIECE_NB; ++p)
@@ -229,6 +254,9 @@ void Board::update_material_see(Move m)
 
     // Update vector board
     update_vectorBoard(m);
+
+    int iof, ion;
+    Interval tmpitv;
 
     // Add new info on four directions
     for (auto d = Direction(0); d != DIRECTION_NB; ++d)
@@ -245,10 +273,39 @@ void Board::update_material_see(Move m)
         line_update<INC>(oppoToMove, m, d, tmpitv);
     }
 
-    // Update material from materialInc
+    // Add materialInc to material
     for (auto p = Piece(0); p != PIECE_NB; ++p)
         for (auto i = Material(0); i != MATERIAL_NB; ++i)
             material[pieceCnt][p][i] += materialInc[p][i];
+    
+    Int16 F3cnt[PIECE_NB] = { 0, 0 };
+    int ind;
+
+    // Check F3 validity
+    auto it = F3Stack[pieceCnt].begin();
+    while (it != F3Stack[pieceCnt].end())
+    {
+        // Check fails
+        if (!it->valid(*this))
+        {
+            // Clear the defending bits
+            ind = 0;
+            while (it->F3d[ind] != MOVE_NONE)
+            {
+                see[it->piece][index_of(it->F3d[ind], it->direction)][index_on(it->F3d[ind], it->direction)] &= ~(1u << 25);
+                ++ind;
+            }
+            
+            // Erase this element
+            it = F3Stack[pieceCnt].erase(it);
+        }
+        else
+            ++F3cnt[it++->piece];
+    }
+
+    // Re-update F3
+    for (auto p = Piece(0); p != PIECE_NB; ++p)
+        material[pieceCnt][p][F3] = F3cnt[p];
 }
 
 void Board::restore_see(Move m)
@@ -319,12 +376,12 @@ void Board::do_move(Move m)
     assert(is_empty(m));
     assert(0 <= pieceCnt && pieceCnt < MOVE_SIZE);
 
-    // The order of these function calls are extremely critical
+    // The order of the following function calls are critical
+    board[m] = sideToMove;
     pieceList[pieceCnt++] = m;
     update_material_see(m);
     update_interval(m);
     update_movelist(m);
-    board[m] = sideToMove;
     sideToMove = ~sideToMove;
     oppoToMove = ~oppoToMove;
 }
@@ -333,6 +390,7 @@ void Board::undo_move()
 {
     assert(0 < pieceCnt && pieceCnt <= MOVE_SIZE);
 
+    // The order of the following function calls are critical
     sideToMove = ~sideToMove;
     oppoToMove = ~oppoToMove;
     Move m = pieceList[--pieceCnt];
@@ -412,17 +470,14 @@ Score Board::see_of(Move m, double atk, double def) const
         iof = index_of(m, d);
         ion = index_on(m, d);
 
-        // The mask is 10-bit long and should ensure the three right most bits to be 0
-        inc += ScoreTable[(see[sideToMove][iof][ion]) & 1016u];
-        inc -= ScoreTable[(see[sideToMove][iof][ion] >> 7) & 1016u];
-        dec -= ScoreTable[(see[~sideToMove][iof][ion] >> 14) & 1016u];
-        dec += ScoreTable[(see[~sideToMove][iof][ion] >> 21) & 1016u];
+        inc += scoreTable[(see[sideToMove][iof][ion] >> 3) & 16383u];
+        dec -= scoreTable[(see[~sideToMove][iof][ion] >> 17) & 16383u];
     }
 
     return static_cast<Score>(static_cast<int>(inc * atk + dec * def));
 }
 
-// Reset the board to empty status. The order of is critical.
+// Reset the board to empty status. The reset order is critical.
 void Board::reset()
 {
     // Reset member variables
@@ -479,7 +534,7 @@ std::ostream &operator<<(std::ostream &os, Board &bd)
                 std::cout << "O";
             // else if (bd.mListStack[bd.pieceCnt].contains(m))
             //     std::cout << "*";
-            // else if (bd.query<US, INC>(BLACK, m, F3))
+            // else if (bd.query<OPP, DEC>(WHITE, m, F3))
             //     std::cout << "*";
             else if (bd.board[m] == EMPTY)
                 std::cout << ".";
@@ -529,7 +584,7 @@ std::ostream &operator<<(std::ostream &os, Board &bd)
     MoveGen mg;
     int offset;
 
-    if (bd.check_wld_already() != PIECE_NONE)
+    if (bd.empty() || bd.check_wld_already() != PIECE_NONE)
         return os;
     else if (bd.check_wld(offset) != PIECE_NONE)
         mg.generate<WLD>(bd);
