@@ -136,6 +136,9 @@ void loop(Board &bd)
             std::cout << bd;
 #endif
 
+        else
+            continue;
+
         std::cout << std::endl;
     }
 }

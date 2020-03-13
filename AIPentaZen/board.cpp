@@ -143,31 +143,6 @@ Board::Board()
     reset();
 }
 
-// Return true if F3 is valid. This function is just a wrapper. More than one
-// F3 on the interval is not considered.
-inline bool Board::is_valid_F3(Piece p, Move m, Direction d, const Interval &itv)
-{
-    int iof = index_of(m, d);
-    int ion = index_on(m, d);
-
-    if (rule == RENJU && p == BLACK)
-    {
-        // Find a position to form one F4 without B4
-        for (auto i = m + D[d] * (itv.begin() - ion); i != m + D[d] * (itv.end() - ion); i += D[d])
-            if (   is_empty(i) 
-                && query<US, INC>(p, i, F4) == 1
-                && query<US, INC>(p, i, B4) == 0)
-                return true;
-
-        // If fails the check, clear all relevant see bits on the interval
-        for (auto i = itv.begin(); i != itv.end(); ++i)
-            see[p][iof][i] &= ~((1u << 2) | (1u << 25));
-
-        return false;
-    }
-    return true;
-}
-
 template<>
 void Board::line_update<INC>(Piece p, Move m, Direction d, const Interval &itv)
 {
@@ -197,11 +172,6 @@ void Board::line_update<INC>(Piece p, Move m, Direction d, const Interval &itv)
     while ((mat = (ele & 0xf)) != MATERIAL_NONE)
     {
         ele >>= 4;
-
-        // Further check for F3
-        if (mat == F3 && !is_valid_F3(p, m, d, itv))
-            continue;
-
         ++materialInc[p][mat];
         score[pieceCnt][p] += ScoreHelper[mat];
     }
@@ -232,11 +202,6 @@ void Board::line_update<DEC>(Piece p, Move m, Direction d, const Interval &itv)
     while ((mat = (ele & 0xf)) != MATERIAL_NONE)
     {
         ele >>= 4;
-
-        // Further check for F3
-        if (mat == F3 && !is_valid_F3(p, m, d, itv))
-            continue;
-
         --materialInc[p][mat];
         score[pieceCnt][p] -= ScoreHelper[mat];
     }
@@ -454,7 +419,7 @@ Score Board::see_of(Move m, double atk, double def) const
         dec += ScoreTable[(see[~sideToMove][iof][ion] >> 21) & 1016u];
     }
 
-    return static_cast<Score>(inc * atk + dec * def);
+    return static_cast<Score>(static_cast<int>(inc * atk + dec * def));
 }
 
 // Reset the board to empty status. The order of is critical.

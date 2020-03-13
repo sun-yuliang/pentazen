@@ -113,7 +113,6 @@ private:
     bool query_see(Piece p, int vind, int sind, UInt32 mask) const;
     template <Operation>
     void line_update(Piece p, Move m, Direction d, const Interval &itv);
-    bool is_valid_F3(Piece p, Move m, Direction d, const Interval &itv);
 
     // Data members
     NArray <Move,     MOVE_SIZE>                                           pieceList;

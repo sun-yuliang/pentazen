@@ -133,6 +133,7 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, int depth)
     Move move, childPv[STACK_SIZE];
     Score score;
     int extension, newDepth;
+    int moveCnt = 0;
 
     // Generate moves
     mg.generate<DEFAULT>(bd);
@@ -140,6 +141,10 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, int depth)
     // Loop through all moves until no moves remain or a beta cutoff occurs
     while ((move = mg.next_move()) != MOVE_NONE)
     {
+        // Branch number pruning
+        if (++moveCnt > MAX_BRANCH)
+            break;
+
         // Calculate extension
         extension = 0;
 
@@ -201,9 +206,9 @@ void Search::print_message(int depth, Score score)
 
     if (rootPv[0] != MOVE_NONE)
     {
-        std::cout << " pv ";
+        std::cout << " pv";
         for (auto i = 0; rootPv[i] != MOVE_NONE; )
-            std::cout << rootPv[i++] << " ";
+            std::cout << " " << rootPv[i++];
     }
 
     std::cout << std::endl;
