@@ -24,6 +24,11 @@ struct ExtMove {
     Score value;
 };
 
+constexpr inline bool operator<(const ExtMove &lhs, const ExtMove &rhs)
+{
+    return lhs.value < rhs.value;
+}
+
 constexpr inline bool operator>(const ExtMove &lhs, const ExtMove &rhs)
 {
     return lhs.value > rhs.value;
@@ -76,6 +81,7 @@ public:
     bool contains(Move m) const;
     void insert(Move m, Score s = SCORE_NONE);
     void remove(Move m);
+    void swap(iterator it1, iterator it2);
 
 private:
     T movelist[MOVE_SIZE + 1], *offTheEnd;
@@ -156,6 +162,17 @@ template <> inline void MoveList<ExtMove>::remove(Move m)
         *pos = *--offTheEnd;
         bitboard.remove(m);
     }
+}
+
+template <typename T>
+inline void MoveList<T>::swap(iterator it1, iterator it2)
+{
+    assert(0 <= it1 - begin() && it1 - begin() < static_cast<int>(size()));
+    assert(0 <= it2 - begin() && it2 - begin() < static_cast<int>(size()));
+
+    T tmp = *it1;
+    *it1 = *it2;
+    *it2 = tmp;
 }
 
 template <typename T>

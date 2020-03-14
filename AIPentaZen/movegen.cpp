@@ -155,18 +155,17 @@ Move MoveGen::next_move()
 {
     assert(size() > 0);
 
-    Move ret;
-
-    if (picked >= size())
+    if (current() == end())
         return MOVE_NONE;
 
-    if (!picked)
-        std::partial_sort(begin(), begin() + std::min(size(), MAX_BRANCH), end(), std::greater<ExtMove>());
+    iterator bestIt = std::max_element(current(), end());
 
-    ret = current()->move;
+    Move bestMove = bestIt->move;
+
+    movelist.swap(current(), bestIt);
     ++picked;
 
-    return ret;
+    return bestMove;
 }
 
 std::ostream &operator<<(std::ostream &os, const MoveGen &mg)

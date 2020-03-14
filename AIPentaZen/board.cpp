@@ -303,9 +303,13 @@ void Board::update_material_see(Move m)
             ++F3cnt[it++->piece];
     }
 
-    // Re-update F3
+    // Re-update F3 in material
     for (auto p = Piece(0); p != PIECE_NB; ++p)
         material[pieceCnt][p][F3] = F3cnt[p];
+
+    // Re-update F3 in materialInc
+    for (auto p = Piece(0); p != PIECE_NB; ++p)
+        materialInc[p][F3] = material[pieceCnt][p][F3] - material[pieceCnt - 1][p][F3];
 }
 
 void Board::restore_see(Move m)
@@ -579,6 +583,7 @@ std::ostream &operator<<(std::ostream &os, Board &bd)
     }
 #endif
 
+#ifndef NDEBUG
 #if 0
     // Display move list
     MoveGen mg;
@@ -592,6 +597,7 @@ std::ostream &operator<<(std::ostream &os, Board &bd)
         mg.generate<DEFAULT>(bd);
 
     std::cout << std::endl << mg;
+#endif
 #endif
 
     return os;
