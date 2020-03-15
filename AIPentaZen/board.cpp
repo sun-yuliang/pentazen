@@ -241,6 +241,10 @@ void Board::line_update<INC>(Piece p, Move m, Direction d, const Interval &itv)
 
             if ((*ptr & (1u << 25)) && ind2 < F3Pack::F3d_SIZE)
                 pack.F3d[ind2++] = m + D[d] * (i - ion);
+            
+            // Save B4d move
+            if (*ptr & (1u << 24))
+                B4dStack[pieceCnt] = m + D[d] * (i - ion);
 
             see[p][iof][i] = *ptr++;
         }
@@ -252,7 +256,13 @@ void Board::line_update<INC>(Piece p, Move m, Direction d, const Interval &itv)
     // No F3 forms, copy only
     else
         for (auto i = itv.begin(); i != itv.end(); ++i)
+        {
+            // Save B4d move
+            if (*ptr & (1u << 24))
+                B4dStack[pieceCnt] = m + D[d] * (i - ion);
+
             see[p][iof][i] = *ptr++;
+        }
 }
 
 template<>
@@ -313,11 +323,12 @@ void Board::F3Packs_update()
 
 void Board::update_material_see(Move m)
 {
-    // Clear materialInc, make material stack, score stack and F3 stack grow
+    // Clear materialInc, make material, score, F3 and B4d stack grow
     materialInc.fill(0);
     material[pieceCnt] = material[pieceCnt - 1];
     score[pieceCnt] = score[pieceCnt - 1];
     F3Stack[pieceCnt] = F3Stack[pieceCnt - 1];
+    B4dStack[pieceCnt] = B4dStack[pieceCnt - 1];
     
     // Save related see array elements in see stack for restoring
     for (auto p = Piece(0); p != PIECE_NB; ++p)

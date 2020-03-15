@@ -95,16 +95,10 @@ template <> ExtMove MoveGen::generate<WLD>(Board &bd)
 // Generate one move to defend opponent's B4
 template <> ExtMove MoveGen::generate<DEFEND_B4>(Board &bd)
 {
-    for (auto &m : bd.mListStack[bd.pieceCnt])
-        if (bd.query<OPP, DEC>(bd.sideToMove, m, B4))
-        {
-            movelist.insert(m);
-            return *begin();
-        }
+    assert(is_ok(bd.B4dStack[bd.pieceCnt]));
 
-    assert(false);
-
-    return {MOVE_NONE, SCORE_NONE};
+    movelist.insert(bd.B4dStack[bd.pieceCnt]);
+    return *begin();
 }
 
 // Generate moves to defend opponent's F3 or form own B4 

@@ -204,10 +204,13 @@ template <typename T> inline T get_bits(T tar, int begin, int end)
 
 inline std::ostream &operator<<(std::ostream &os, Move m)
 {
+    if (m == MOVE_NONE)
+        std::cout << "NONE";
+    else
 #ifndef NDEBUG
-    std::cout << static_cast<char>('a' + file_of(m)) << 15 - rank_of(m);
+        std::cout << static_cast<char>('a' + file_of(m)) << 15 - rank_of(m);
 #else
-    std::cout << static_cast<char>('a' + rank_of(m)) << 15 - file_of(m);
+        std::cout << static_cast<char>('a' + rank_of(m)) << 15 - file_of(m);
 #endif
     return os;
 }

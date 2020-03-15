@@ -173,6 +173,7 @@ private:
     NArray <Interval,       PIECE_NB,     VECTOR_SIZE,  BOARD_SIDE>                interval;
     NArray <MoveList<Move>, STACK_SIZE>                                            mListStack;
     NArray <F3Packs,        STACK_SIZE>                                            F3Stack;
+    NArray <Move,           STACK_SIZE>                                            B4dStack;
 };
 
 std::ostream &operator<<(std::ostream &os, const Board &bd);
