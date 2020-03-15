@@ -124,12 +124,17 @@ Move Search::iterative(Board &bd)
 
         // Save the best move and score of this iteration
         bestList.emplace_back(em);
-        print_message(depth, em.value);
+        if (VERBOSE_MESSAGE)
+            print_message(depth, em.value);
 
         if (!stop)
             ++depth;
         else
+        {
+            if (!VERBOSE_MESSAGE)
+                print_message(depth, em.value);
             break;
+        }
     }
 
     assert(bestList.size() > 0);

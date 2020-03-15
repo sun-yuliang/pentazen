@@ -42,11 +42,13 @@ void loop(Board &bd)
         if (cmd == "START")
         {
             std::cin >> num;
+
             if (num != BOARD_SIDE)
                 std::cout << "ERROR unsupported size";
-            else
-                bd.reset();
-            std::cout << "OK";
+
+            bd.reset();
+            std::cout << std::string("MESSAGE ") + VERSION << std::endl;
+            std::cout << "OK" << std::endl;
         }
 
         else if (cmd == "TURN")
@@ -68,12 +70,13 @@ void loop(Board &bd)
 
         else if (cmd == "BOARD")
         {
-            // Do not check input validity and do not support pass.
-            // GUI should ensure those to be correct.
+            // Do not check input validity. GUI should ensure that. Continuously
+            // placing two pieces of the same color is not supported.
             std::cin >> cmd;
             to_upper(cmd);
 
-            while (cmd != "DONE") {
+            while (cmd != "DONE")
+            {
                 ss.clear();
                 ss << cmd;
                 ss >> r >> comma >> f >> comma >> num;
@@ -89,6 +92,7 @@ void loop(Board &bd)
 
         else if (cmd == "INFO")
         {
+            // Do not check input validity. GUI should ensure that.
             std::cin >> cmd;
             to_upper(cmd);
 
@@ -118,7 +122,7 @@ void loop(Board &bd)
             break;
         
         else if (cmd == "ABOUT")
-            std::cout << "name=\"PentaZen\", version=\"0.3.x\", author=\"Yuliang Sun\", country=\"China\"";
+            std::cout << "name=\"PentaZen\", version=\"0.3.0\", author=\"Yuliang Sun\", country=\"China\"";
         
         else if (cmd == "RECTSTART")
             std::cout << "ERROR rectangular board is not supported";

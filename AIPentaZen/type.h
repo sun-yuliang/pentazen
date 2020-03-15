@@ -11,6 +11,7 @@
 #pragma once
 
 #define NDEBUG
+#define VERSION "PentaZen v0.3.0.0 by Sun Yuliang"
 
 #include <algorithm>
 #include <cassert>
@@ -40,6 +41,7 @@ constexpr int STACK_SIZE                = BOARD_SIDE * BOARD_SIDE + 1;
 constexpr int VECTOR_SIZE               = BOARD_SIDE * 6 - 2;
 
 // Search constants
+constexpr int VERBOSE_MESSAGE           = 0;
 constexpr int MIN_ITERATIVE_DEPTH       = 1;
 constexpr int MAX_ITERATIVE_DEPTH       = 256;
 constexpr int MAX_BRANCH                = 32;

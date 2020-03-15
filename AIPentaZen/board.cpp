@@ -630,11 +630,11 @@ std::ostream &operator<<(std::ostream &os, Board &bd)
     }
 #endif
 
-#if 0
+#if 1
     // Display F3 packs
     for (auto &i : bd.F3Stack[bd.pieceCnt]) 
     {
-        std::cout << std::endl << "[" << i.piece << " " << i.vind;
+        std::cout << std::endl << "[" << i.piece;
 
         std::cout << " F4a";
         for (auto &m : i.F4a)
