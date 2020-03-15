@@ -117,6 +117,44 @@ int index_on_helper(Move m, Direction d)
 
 } // namespace
 
+// F3 pack update function
+template <Rule r> void F3Pack::update(const Board &bd)
+{
+    int ind1 = 0, ind2 = 0;
+
+    memset(F4a, 0, sizeof(F4a));
+    memset(F3d, 0, sizeof(F3d));
+
+    for (auto m = move - D[direction] * 4; m <= move + D[direction] * 4; m += D[direction])
+        if (bd.is_empty(m))
+        {
+            if (bd.query<US, INC>(piece, m, F4) > 0 && ind1 < F3Pack::F4a_SIZE)
+                F4a[ind1++] = m;
+            
+            if (bd.query<OPP, DEC>(~piece, m, F3) > 0 && ind2 < F3Pack::F3d_SIZE)
+                F3d[ind2++] = m;
+        }
+}
+
+// F3 pack update function for black in renju rule
+template <> void F3Pack::update<RENJU>(const Board &bd)
+{
+    int ind1 = 0, ind2 = 0;
+
+    memset(F4a, 0, sizeof(F4a));
+    memset(F3d, 0, sizeof(F3d));
+
+    for (auto m = move - D[direction] * 4; m <= move + D[direction] * 4; m += D[direction])
+        if (bd.is_empty(m))
+        {
+            if (bd.query<US, INC>(piece, m, F4) == 1 && bd.query<US, INC>(piece, m, B4) == 0 && ind1 < F3Pack::F4a_SIZE)
+                F4a[ind1++] = m;
+            
+            if (bd.query<OPP, DEC>(~piece, m, F3) && ind2 < F3Pack::F3d_SIZE)
+                F3d[ind2++] = m;
+        }
+}
+
 Board::Board()
 {
     // Calculate index of and index on table. They must be generated at first
@@ -138,8 +176,13 @@ Board::Board()
                 scoreTable[i] += ScoreHelper[m];
 
         for (auto m = B4; m <= B1; ++m)
+        {
+            // Do not add F3d score because we should get F3d from F3 packs
+            if (m == F3)
+                continue;
             if (i & (1u << (m + 4)))
                 scoreTable[i] -= ScoreHelper[m];
+        }
     }
 
     // Initialize a rule. Renju rule is good for test.
@@ -168,8 +211,9 @@ void Board::line_update<INC>(Piece p, Move m, Direction d, const Interval &itv)
                         ? MainTable_f[query_vectorBoard(p, iof, itv) + (1 << itv.length()) - 1]
                         : MainTable_r[query_vectorBoard(p, iof, itv) + (1 << itv.length()) - 1];
 
-    F3Pack pack(p, m, d);
-    bool existF3 = false;
+    F3Pack pack(p, m, d, iof);
+    bool formF3 = false;
+    int ind1 = 0, ind2 = 0;
 
     // The first element contains merged material info
     UInt32 ele = *ptr++, mat;
@@ -182,26 +226,33 @@ void Board::line_update<INC>(Piece p, Move m, Direction d, const Interval &itv)
         score[pieceCnt][p] += ScoreHelper[mat];
 
         if (mat == F3)
-            existF3 = true;
+            formF3 = true;
     }
 
-    int ind1 = 0, ind2 = 0;
-
-    // The rest elements contain see info. Copy them to the related see array elements.
-    for (auto i = itv.begin(); i != itv.end(); ++i)
+    // The rest elements contain see info. Copy them to the relevant see array
+    // elements. If new F3 is formed and does not exist in F3 stack yet, insert
+    // relevant moves into pack.
+    if (formF3 && std::find(F3Stack[pieceCnt].begin(), F3Stack[pieceCnt].end(), pack) == F3Stack[pieceCnt].end())
     {
-        if (*ptr & (1u << 2) && ind1 < 2)
-            pack.F4a[ind1++] = m + D[d] * (i - ion);
+        for (auto i = itv.begin(); i != itv.end(); ++i)
+        {
+            if ((*ptr & (1u << 2)) && ind1 < F3Pack::F4a_SIZE)
+                pack.F4a[ind1++] = m + D[d] * (i - ion);
 
-        if (*ptr & (1u << 25) && ind2 < 3)
-            pack.F3d[ind2++] = m + D[d] * (i - ion);
+            if ((*ptr & (1u << 25)) && ind2 < F3Pack::F3d_SIZE)
+                pack.F3d[ind2++] = m + D[d] * (i - ion);
 
-        see[p][iof][i] = *ptr++;
+            see[p][iof][i] = *ptr++;
+        }
+
+        // Insert pack
+        F3Stack[pieceCnt].emplace_back(pack);
     }
 
-    // Update F3 stack
-    if (existF3 && !pack.empty())
-        F3Stack[pieceCnt].emplace_back(pack);
+    // No F3 forms, copy only
+    else
+        for (auto i = itv.begin(); i != itv.end(); ++i)
+            see[p][iof][i] = *ptr++;
 }
 
 template<>
@@ -232,6 +283,32 @@ void Board::line_update<DEC>(Piece p, Move m, Direction d, const Interval &itv)
         --materialInc[p][mat];
         score[pieceCnt][p] -= ScoreHelper[mat];
     }
+}
+
+void Board::F3Packs_update()
+{
+    Int16 F3cnt[PIECE_NB] = { 0, 0 };
+    auto it = F3Stack[pieceCnt].begin();
+
+    while (it != F3Stack[pieceCnt].end())
+    {
+        // Update each F3 pack
+        rule == RENJU && it->piece == BLACK ? it->update<RENJU>(*this)
+                                            : it->update<FREESTYLE>(*this);
+        // Erase if not valid after update
+        if (!it->valid(*this))
+            it = F3Stack[pieceCnt].erase(it);
+        else
+            ++F3cnt[it++->piece];
+    }
+
+    // Re-update F3 in material
+    for (auto p = Piece(0); p != PIECE_NB; ++p)
+        material[pieceCnt][p][F3] = F3cnt[p];
+
+    // Re-update F3 in materialInc
+    for (auto p = Piece(0); p != PIECE_NB; ++p)
+        materialInc[p][F3] = material[pieceCnt][p][F3] - material[pieceCnt - 1][p][F3];
 }
 
 void Board::update_material_see(Move m)
@@ -277,39 +354,9 @@ void Board::update_material_see(Move m)
     for (auto p = Piece(0); p != PIECE_NB; ++p)
         for (auto i = Material(0); i != MATERIAL_NB; ++i)
             material[pieceCnt][p][i] += materialInc[p][i];
-    
-    Int16 F3cnt[PIECE_NB] = { 0, 0 };
-    int ind;
 
-    // Check F3 validity
-    auto it = F3Stack[pieceCnt].begin();
-    while (it != F3Stack[pieceCnt].end())
-    {
-        // Check fails
-        if (!it->valid(*this))
-        {
-            // Clear the defending bits
-            ind = 0;
-            while (it->F3d[ind] != MOVE_NONE)
-            {
-                see[it->piece][index_of(it->F3d[ind], it->direction)][index_on(it->F3d[ind], it->direction)] &= ~(1u << 25);
-                ++ind;
-            }
-            
-            // Erase this element
-            it = F3Stack[pieceCnt].erase(it);
-        }
-        else
-            ++F3cnt[it++->piece];
-    }
-
-    // Re-update F3 in material
-    for (auto p = Piece(0); p != PIECE_NB; ++p)
-        material[pieceCnt][p][F3] = F3cnt[p];
-
-    // Re-update F3 in materialInc
-    for (auto p = Piece(0); p != PIECE_NB; ++p)
-        materialInc[p][F3] = material[pieceCnt][p][F3] - material[pieceCnt - 1][p][F3];
+    // Update F3 packs
+    F3Packs_update();
 }
 
 void Board::restore_see(Move m)
@@ -402,6 +449,7 @@ void Board::undo_move()
     restore_see(m);
     restore_vectorBoard(m);
     restore_interval(m);
+    materialInc.fill(0);
 }
 
 // Return the winning/losing/drawing piece if the game is already over. Else
@@ -419,7 +467,6 @@ Piece Board::check_wld_already() const
 
     if (   (rule == RENJU)
         && (query(BLACK, C6) > 0
-        ||  query_inc(WHITE, C6) > 0
         ||  query_inc(BLACK, F4) + query_inc(BLACK, B4) >= 2
         ||  query_inc(BLACK, F3) >= 2))
         return WHITE;
@@ -464,7 +511,7 @@ Piece Board::check_wld(int &offset) const
 }
 
 // Return see value of the move
-Score Board::see_of(Move m, double atk, double def) const
+Score Board::see_of(Move m, double atk) const
 {
     int iof, ion;
     double inc = 0, dec = 0;
@@ -478,7 +525,7 @@ Score Board::see_of(Move m, double atk, double def) const
         dec -= scoreTable[(see[~sideToMove][iof][ion] >> 17) & 16383u];
     }
 
-    return static_cast<Score>(static_cast<int>(inc * atk + dec * def));
+    return static_cast<Score>(static_cast<int>(inc * (1 + atk) + dec * (1 - atk)));
 }
 
 // Reset the board to empty status. The reset order is critical.
@@ -580,6 +627,26 @@ std::ostream &operator<<(std::ostream &os, Board &bd)
         // Display scores
         std::cout << " (" << bd.score[bd.pieceCnt][p] << ")";
 #endif
+    }
+#endif
+
+#if 0
+    // Display F3 packs
+    for (auto &i : bd.F3Stack[bd.pieceCnt]) 
+    {
+        std::cout << std::endl << "[" << i.piece << " " << i.vind;
+
+        std::cout << " F4a";
+        for (auto &m : i.F4a)
+            if (m != MOVE_NONE)
+                std::cout << " " << m;
+    
+        std::cout << " F3d";
+        for (auto &m : i.F3d)
+            if (m != MOVE_NONE)
+                std::cout << " " << m;
+
+        std::cout << "]";
     }
 #endif
 

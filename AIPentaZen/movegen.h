@@ -12,6 +12,7 @@
 
 #include "board.h"
 #include "movelist.h"
+#include "search.h"
 
 enum GenType { WLD, DEFEND_B4, DEFEND_F3, ALL, DEFAULT };
 enum SortType { STABLE, PARTIAL };
@@ -27,7 +28,7 @@ public:
     typedef const MoveList<ExtMove>::const_iterator const_iterator;
     typedef MoveList<ExtMove>::size_type size_type;
 
-    MoveGen() : picked(0) { movelist.reset(); }
+    MoveGen(bool rootNode) : picked(0), rootNode(rootNode) { movelist.reset(); }
     MoveGen(const MoveGen &) = delete;
     MoveGen &operator=(const MoveGen &) = delete;
 
@@ -40,11 +41,12 @@ public:
     int size() const { return movelist.size(); }
 
     template <GenType T> ExtMove generate(Board &bd);
-    Move next_move();
+    Move next_move(const Search &srh);
 
 private:
     MoveList<ExtMove> movelist;
     int picked;
+    bool rootNode;
 };
 
 std::ostream &operator<<(std::ostream &os, const MoveGen &mg);

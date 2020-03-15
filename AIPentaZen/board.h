@@ -19,8 +19,7 @@
 enum SideType { US, OPP };
 enum Operation { INC, DEC };
 
-class F3Pack;
-typedef std::vector<F3Pack> F3Packs;
+class Board;
 
 // NArray is a generic N-dimensional array. The first template parameter T is
 // the base type of the array, the other template parameters (Size and Sizes)
@@ -57,6 +56,48 @@ private:
     int end_p;
 };
 
+// F3Pack class wraps up the necessary information of one F3
+class F3Pack {
+
+public:
+    // Set so because more than one F3 in a line is not considered
+    static constexpr int F4a_SIZE = 2;
+    static constexpr int F3d_SIZE = 3;
+
+    Piece piece;
+    Move move;
+    Direction direction;
+    int vind;
+    Move F4a[F4a_SIZE];
+    Move F3d[F3d_SIZE];
+
+    F3Pack(Piece p, Move m, Direction d, int ind);
+    bool valid(const Board &bd) const;
+    template <Rule> void update(const Board &bd);
+};
+
+typedef std::vector<F3Pack> F3Packs;
+
+inline F3Pack::F3Pack(Piece p, Move m, Direction d, int ind)
+{
+    piece = p;
+    move = m;
+    direction = d;
+    vind = ind;
+    memset(F4a, 0, sizeof(F4a));
+    memset(F3d, 0, sizeof(F3d));
+}
+
+inline bool F3Pack::valid(const Board &bd) const
+{
+    return F4a[0] == MOVE_NONE || F3d[0] == MOVE_NONE ? false : true;
+}
+
+inline bool operator==(const F3Pack &lhs, const F3Pack &rhs)
+{
+    return lhs.piece == rhs.piece && lhs.vind == rhs.vind;
+}
+
 // Board class is the most important class, storing all necessary information
 // for board operations in searching and game playing.
 class Board {
@@ -85,9 +126,8 @@ public:
     int query(Piece p, Material m) const;
     int query_inc(Piece p, Material m) const;
     template <SideType, Operation> int query(Piece p, Move m, Material mat) const;
-    Score see_of(Move m, double atk = 1.0, double def = 1.0) const;
+    Score see_of(Move m, double atk = 0) const;
     Score evaluate() const;
-    Piece check_wld_already() const;
     Piece check_wld(int &offset) const;
 
 private:
@@ -112,12 +152,14 @@ private:
     void update_interval(Move m);
     void restore_interval(Move m);
     void update_movelist(Move m);
+    Piece check_wld_already() const;
 
     // Low level helpers
     int query_vectorBoard(Piece p, int vind, const Interval &itv) const;
     bool query_see(Piece p, int vind, int sind, UInt32 mask) const;
     template <Operation>
     void line_update(Piece p, Move m, Direction d, const Interval &itv);
+    void F3Packs_update();
 
     // Data members
     NArray <Move,           MOVE_SIZE>                                             pieceList;
@@ -251,50 +293,4 @@ template <> inline int Board::query<OPP, DEC>(Piece p, Move m, Material mat) con
 inline Score Board::evaluate() const
 {
     return score[pieceCnt][sideToMove] - score[pieceCnt][oppoToMove];
-}
-
-// F3Pack class wraps up the necessary information of one F3
-class F3Pack {
-
-public:
-    Piece piece;
-    Move move;
-    Direction direction;
-    Move F4a[2] = { MOVE_NONE, MOVE_NONE };
-    Move F3d[3] = { MOVE_NONE, MOVE_NONE, MOVE_NONE };
-
-    F3Pack() = default;
-    F3Pack(Piece p, Move m, Direction d) : piece(p), move(m), direction(d) { }
-    bool empty() const;
-    bool valid(const Board &bd) const;
-};
-
-inline bool F3Pack::empty() const
-{
-    return F4a[0] == MOVE_NONE;
-}
-
-inline bool F3Pack::valid(const Board &bd) const
-{
-    if (bd.rule == RENJU && piece == BLACK)
-    {
-        for (auto &i : F4a)
-            if (   bd.is_empty(i)
-                && bd.query<US, INC>(piece, i, F4) == 1
-                && bd.query<US, INC>(piece, i, B4) == 0)
-                return true;
-    }
-    else
-    {
-        for (auto &i : F4a)
-            if (   bd.is_empty(i)
-                && bd.query<US, INC>(piece, i, F4) > 0)
-                return true;
-    } 
-    return false;
-}
-
-inline bool operator==(const F3Pack &lhs, const F3Pack &rhs)
-{
-    return lhs.piece == rhs.piece && lhs.move == rhs.move && lhs.direction == rhs.direction;
 }

@@ -10,13 +10,15 @@
 
 #pragma once
 
-// #define NDEBUG
+#define NDEBUG
 
 #include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <iostream>
 #include <stdint.h>
+
+#include "timeman.h"
 
 typedef int8_t   Int8;
 typedef int16_t  Int16;
@@ -30,22 +32,27 @@ typedef uint64_t UInt64;
 static_assert(sizeof(int) == sizeof(Int32), "int should be 32 bits");
 
 // Board size constants
-constexpr int BOARD_SIDE          = 15;
-constexpr int BOARD_SIDE_BIT      = 5;
-constexpr int BOARD_SIDE_CAPACITY = 1 << BOARD_SIDE_BIT;
-constexpr int BOARD_BOUNDARY      = 4;
-constexpr int STACK_SIZE          = BOARD_SIDE * BOARD_SIDE + 1;
-constexpr int VECTOR_SIZE         = BOARD_SIDE * 6 - 2;
+constexpr int BOARD_SIDE                = 15;
+constexpr int BOARD_SIDE_BIT            = 5;
+constexpr int BOARD_SIDE_CAPACITY       = 1 << BOARD_SIDE_BIT;
+constexpr int BOARD_BOUNDARY            = 4;
+constexpr int STACK_SIZE                = BOARD_SIDE * BOARD_SIDE + 1;
+constexpr int VECTOR_SIZE               = BOARD_SIDE * 6 - 2;
 
 // Search constants
-constexpr int MIN_ITERATIVE_DEPTH = 10; 
-constexpr int MAX_ITERATIVE_DEPTH = 10; 
-constexpr int MAX_BRANCH          = 32;
+constexpr int MIN_ITERATIVE_DEPTH       = 1;
+constexpr int MAX_ITERATIVE_DEPTH       = 256;
+constexpr int MAX_BRANCH                = 32;
+
+// Time constants
+constexpr TimePoint TIME_RESERVE        = 50;
+constexpr TimePoint TIME_DIVIDER        = 60;
+constexpr double    ITERATIVE_BREAK_PCT = 0.5;
 
 enum Rule {
-    FREESTYLE,
-    STANDARD,
-    RENJU,
+    FREESTYLE = 0,
+    STANDARD  = 1,
+    RENJU     = 4
 };
 
 enum Move : UInt16 {
@@ -63,7 +70,7 @@ enum Piece {
     EMPTY      = 2,
     PIECE_DRAW = 3,
     PIECE_NONE = 4,
-    PIECE_OUT  = 5,
+    PIECE_OUT  = 5
 };
 
 enum Direction {
@@ -86,16 +93,18 @@ enum Material {
     F1,
     B1,
     MATERIAL_NB = 10,
-    MATERIAL_NONE = 15,
+    MATERIAL_NONE = 15
 };
 
 enum Score : Int32 {
-    SCORE_NULL     = 0,
-    SCORE_DRAW     = 0,
-    SCORE_WIN      = 100000,
-    SCORE_INF      = 100001,
-    SCORE_NONE     = 100002,
-    SCORE_WIN_THRE = SCORE_WIN - STACK_SIZE,
+    SCORE_NULL      = 0,
+    SCORE_DRAW      = 0,
+    SCORE_WIN       = 100000,
+    SCORE_INF       = 100001,
+    SCORE_NONE      = 100002,
+    SCORE_WIN_THRE  = SCORE_WIN - STACK_SIZE,
+
+    SCORE_F3D_BONUS = 10000,
 
     B4Score = 3000,
     F3Score = 3000,
@@ -103,7 +112,7 @@ enum Score : Int32 {
     F2Score = 1000,
     B2Score = 200,
     F1Score = 200,
-    B1Score = 10,
+    B1Score = 10
 };
 
 #define ENABLE_ADDITION_OPERATORS_ON(T)                                                      \
@@ -142,12 +151,6 @@ constexpr int file_of(Move m)
     return (m & ((1 << BOARD_SIDE_BIT) - 1)) - BOARD_BOUNDARY;
 }
 
-constexpr bool is_ok(Move m)
-{
-    return 0 <= rank_of(m) && rank_of(m) < BOARD_SIDE
-        && 0 <= file_of(m) && file_of(m) < BOARD_SIDE;
-}
-
 constexpr Move make_move(int r, int f)
 {
     return Move(((r + BOARD_BOUNDARY) << BOARD_SIDE_BIT) + f + BOARD_BOUNDARY);
@@ -169,6 +172,17 @@ constexpr Direction operator~(Direction d)
          : d == D_FILE ? D_RANK
          : d == D_MDIAG ? D_ADIAG
          : d == D_ADIAG ? D_MDIAG : DIRECTION_NB;
+}
+
+constexpr bool is_ok(Move m)
+{
+    return 0 <= rank_of(m) && rank_of(m) < BOARD_SIDE
+        && 0 <= file_of(m) && file_of(m) < BOARD_SIDE;
+}
+
+constexpr bool is_ok(Score s)
+{
+    return -SCORE_INF < s && s < SCORE_INF;
 }
 
 template <typename T> inline void set_bit(T &tar, int ind)
@@ -196,9 +210,18 @@ inline std::ostream &operator<<(std::ostream &os, Move m)
     return os;
 }
 
-inline std::ostream &operator<<(std::ostream &os, Piece p)
+inline std::ostream &operator<<(std::ostream &os, const Piece p)
 {
-    std::cout << ((p == BLACK) ? "BLACK"
-                : (p == WHITE) ? "WHITE" : "ERROR");
+    std::cout << (p == BLACK ? "BLACK"
+                : p == WHITE ? "WHITE" : "ERROR");
+    return os;
+}
+
+inline std::ostream &operator<<(std::ostream &os, const Direction d)
+{
+    std::cout << (d == D_RANK  ? "RANK"
+                : d == D_FILE  ? "FILE"  
+                : d == D_MDIAG ? "MDIAG"
+                : d == D_ADIAG ? "ADIAG" : "ERROR");
     return os;
 }

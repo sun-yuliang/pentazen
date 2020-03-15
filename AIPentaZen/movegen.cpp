@@ -86,7 +86,7 @@ template <> ExtMove MoveGen::generate<WLD>(Board &bd)
         }
     }
 
-    // Should not reach here for the winning or losing move must exist 
+    // Should not reach here since the winning or losing move must exist 
     assert(false);
 
     return {MOVE_NONE, SCORE_NONE};
@@ -110,11 +110,20 @@ template <> ExtMove MoveGen::generate<DEFEND_B4>(Board &bd)
 // Generate moves to defend opponent's F3 or form own B4 
 template <> ExtMove MoveGen::generate<DEFEND_F3>(Board &bd)
 {
+    // Pick F3d moves from F3 pack. Calling the query function may give wrong
+    // result. Add bonus score so that these moves can be picked first.
+    for (auto &i : bd.F3Stack[bd.pieceCnt])
+        for (auto &m : i.F3d)
+            if (m != MOVE_NONE)
+                movelist.insert(m, bd.see_of(m) + SCORE_F3D_BONUS);
+
     for (auto &m : bd.mListStack[bd.pieceCnt])
-        if (   bd.query<OPP, DEC>(bd.sideToMove, m, F3)
-            || bd.query<US, INC>(bd.sideToMove, m, B4))
+        if (bd.query<US, INC>(bd.sideToMove, m, B4))
             movelist.insert(m, bd.see_of(m));
     
+    if (size() <= 0)
+        std::cout << bd << std::endl;
+
     assert(size() > 0);
 
     return *begin();
@@ -131,7 +140,8 @@ template <> ExtMove MoveGen::generate<ALL>(Board &bd)
     return *begin();
 }
 
-// Generate<DEFAULT> is the default move generator when bd.check_wld() is PIECE_NONE
+// Generate<DEFAULT> is the default move generator. Use this function when
+// win or lose is uncertain.
 template <> ExtMove MoveGen::generate<DEFAULT>(Board &bd)
 {
     if (bd.query(bd.oppoToMove, B4))
@@ -151,16 +161,27 @@ template <> ExtMove MoveGen::generate<DEFAULT>(Board &bd)
 // MoveGen::next_move() is the most important method of the MoveGen class. It
 // returns a new move every time it is called until there are no more moves left,
 // picking the move with the highest score from a list of generated moves.
-Move MoveGen::next_move()
+Move MoveGen::next_move(const Search &srh)
 {
     assert(size() > 0);
 
+    iterator bestIt;
+    Move bestMove;
+
+    // No move remains
     if (current() == end())
         return MOVE_NONE;
 
-    iterator bestIt = std::max_element(current(), end());
+    // For root nodes, we must pick the best move of last iteration first if it exists
+    if (rootNode && !picked && !srh.bestList.empty())
+        bestIt = std::find_if(current(), end(), [&](const ExtMove &em)
+                                 { return em.move == srh.bestList.crbegin()->move; });
 
-    Move bestMove = bestIt->move;
+    // Choose the move with the largest see score
+    else
+        bestIt = std::max_element(current(), end());
+
+    bestMove = bestIt->move;
 
     movelist.swap(current(), bestIt);
     ++picked;

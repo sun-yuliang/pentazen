@@ -26,7 +26,7 @@ void to_upper(std::string &str)
 
 void loop(Board &bd)
 {
-    std::string cmd, str;
+    std::string cmd;
     std::stringstream ss;
     Search ai;
     Move move;
@@ -87,6 +87,33 @@ void loop(Board &bd)
             std::cout << rank_of(move) << "," << file_of(move);
         }
 
+        else if (cmd == "INFO")
+        {
+            std::cin >> cmd;
+            to_upper(cmd);
+
+            if (cmd == "TIMEOUT_TURN")
+                std::cin >> ai.turnTime;
+            
+            else if (cmd == "TIMEOUT_MATCH")
+                std::cin >> ai.matchTime;
+            
+            else if (cmd == "MAX_MEMORY")
+                std::cin >> ai.maxMemory;
+
+            else if (cmd == "TIME_LEFT")
+                std::cin >> ai.leftTime;
+            
+            else if (cmd == "RULE")
+            {
+                std::cin >> num;
+                bd.set_rule(Rule(num));
+            }
+            
+            else
+                continue;
+        }
+
         else if (cmd == "END")
             break;
         
@@ -121,8 +148,8 @@ void loop(Board &bd)
 
         else if (cmd == "D")
         {
-            std::cin >> str;
-            bd.do_move(str);
+            std::cin >> cmd;
+            bd.do_move(cmd);
             std::cout << bd;
         }
 
