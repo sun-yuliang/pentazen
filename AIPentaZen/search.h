@@ -24,7 +24,7 @@ class Search {
     friend class MoveGen;
 
 public:
-    Search() = default;
+    Search();
     Search(const Search &) = delete;
     Search &operator=(const Search &) = delete;
 

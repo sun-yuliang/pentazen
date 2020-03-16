@@ -47,7 +47,8 @@ void loop(Board &bd)
                 std::cout << "ERROR unsupported size";
 
             bd.reset();
-            std::cout << std::string("MESSAGE ") + VERSION << std::endl;
+            if (OUTPUT_MESSAGE)
+                std::cout << std::string("MESSAGE ") + VERSION << std::endl;
             std::cout << "OK" << std::endl;
         }
 

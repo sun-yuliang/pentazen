@@ -126,7 +126,7 @@ public:
     int query(Piece p, Material m) const;
     int query_inc(Piece p, Material m) const;
     template <SideType, Operation> int query(Piece p, Move m, Material mat) const;
-    Score see_of(Move m, double atk = 0) const;
+    Score see_of(Move m) const;
     Score evaluate() const;
     Score evaluate(Move m) const;
     bool is_quiet() const;
@@ -294,23 +294,22 @@ template <> inline int Board::query<OPP, DEC>(Piece p, Move m, Material mat) con
     return ret;
 }
 
-// Return see value of the move. Set atk greater than zero if want to be
-// aggresive and smaller than zero to be cautious.
-inline Score Board::see_of(Move m, double atk) const
+// Return see value of the move.
+inline Score Board::see_of(Move m) const
 {
     int iof, ion;
-    double inc = 0, dec = 0;
+    Score ret = SCORE_NULL;
 
     for (auto d = Direction(0); d != DIRECTION_NB; ++d)
     {
         iof = index_of(m, d);
         ion = index_on(m, d);
 
-        inc += scoreTable[(see[sideToMove][iof][ion] >> 3) & 16383u];
-        dec -= scoreTable[(see[~sideToMove][iof][ion] >> 17) & 16383u];
+        ret += scoreTable[(see[sideToMove][iof][ion] >> 3) & 16383u];
+        ret -= scoreTable[(see[~sideToMove][iof][ion] >> 17) & 16383u];
     }
 
-    return static_cast<Score>(static_cast<int>(inc * (1 + atk) + dec * (1 - atk)));
+    return ret;
 }
 
 // Return static evaluation for side to move

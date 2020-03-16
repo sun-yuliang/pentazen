@@ -11,6 +11,19 @@
 #include "movegen.h"
 #include "search.h"
 
+namespace {
+
+int FutilityMoveCounts[MOVE_SIZE];
+
+} // namespace
+
+// Initialize various lookup tables
+Search::Search()
+{
+    for(auto i = 0; i != MOVE_SIZE; ++i)
+        FutilityMoveCounts[i] = std::min(int(round(5.4 * i + 1.6)), MAX_BRANCH);
+}
+
 // Calculate the following search time limit
 void Search::update_time_limit()
 {
@@ -64,7 +77,7 @@ Move Search::search(Board &bd)
     {
         move = make_move(BOARD_SIDE / 2, BOARD_SIDE / 2);
         print_message(1, SCORE_NULL);
-        goto search_end;
+        return move;
     }
     
     // Check for win/lose/draw
@@ -73,7 +86,7 @@ Move Search::search(Board &bd)
         em = mg.generate<WLD>(bd);
         move = em.move;
         print_message(offset, em.value);
-        goto search_end;
+        return move;
     }
 
     // If single move, return the move
@@ -82,13 +95,23 @@ Move Search::search(Board &bd)
     {
         move = em.move;
         print_message(1, SCORE_NULL);
-        goto search_end;
+        return move;
     }
 
     // Start searching!
     move = iterative(bd);
 
-search_end:
+#if 0
+    // Branch number
+    int cnt = 1;
+    mg.generate<DEFAULT>(bd);
+
+    while (mg.next_move(*this) != move)
+        ++cnt;
+
+    std::cout << "MESSAGE " << cnt << std::endl;
+#endif
+
     return move;
 }
 
@@ -194,7 +217,7 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, int depth)
     while ((move = mg.next_move(*this)) != MOVE_NONE)
     {
         // Branch number pruning
-        if (++moveCnt > MAX_BRANCH)
+        if (++moveCnt > FutilityMoveCounts[depth])
             break;
 
         // Calculate extension
@@ -249,6 +272,9 @@ void Search::print_message(int depth, Score score)
 {
     assert(depth > 0);
     assert(is_ok(score));
+
+    if (!OUTPUT_MESSAGE)
+        return;
 
     std::cout << "MESSAGE";
     std::cout << " depth " << depth << "-" << std::max(plyMax, depth);
