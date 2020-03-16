@@ -293,5 +293,6 @@ template <> inline int Board::query<OPP, DEC>(Piece p, Move m, Material mat) con
 
 inline Score Board::evaluate() const
 {
-    return score[pieceCnt][sideToMove] - score[pieceCnt][oppoToMove];
+    return pieceCnt > 0 ? (score[pieceCnt - 1][sideToMove] + score[pieceCnt][sideToMove]
+                         - score[pieceCnt - 1][oppoToMove] - score[pieceCnt][oppoToMove]) / 2 : SCORE_NULL;
 }

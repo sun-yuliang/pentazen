@@ -11,7 +11,7 @@
 #pragma once
 
 #define NDEBUG
-#define VERSION "PentaZen v0.3.0.0 by Sun Yuliang"
+#define VERSION "PentaZen v0.3.0.1 by Sun Yuliang"
 
 #include <algorithm>
 #include <cassert>
@@ -20,25 +20,6 @@
 #include <stdint.h>
 
 #include "timeman.h"
-
-typedef int8_t   Int8;
-typedef int16_t  Int16;
-typedef int32_t  Int32;
-typedef int64_t  Int64;
-typedef uint8_t  UInt8;
-typedef uint16_t UInt16;
-typedef uint32_t UInt32;
-typedef uint64_t UInt64;
-
-static_assert(sizeof(int) == sizeof(Int32), "int should be 32 bits");
-
-// Board size constants
-constexpr int BOARD_SIDE                = 15;
-constexpr int BOARD_SIDE_BIT            = 5;
-constexpr int BOARD_SIDE_CAPACITY       = 1 << BOARD_SIDE_BIT;
-constexpr int BOARD_BOUNDARY            = 4;
-constexpr int STACK_SIZE                = BOARD_SIDE * BOARD_SIDE + 1;
-constexpr int VECTOR_SIZE               = BOARD_SIDE * 6 - 2;
 
 // Search constants
 constexpr int VERBOSE_MESSAGE           = 0;
@@ -50,6 +31,25 @@ constexpr int MAX_BRANCH                = 32;
 constexpr TimePoint TIME_RESERVE        = 50;
 constexpr TimePoint TIME_DIVIDER        = 60;
 constexpr double    ITERATIVE_BREAK_PCT = 0.5;
+
+// Board size constants
+constexpr int BOARD_SIDE                = 15;
+constexpr int BOARD_SIDE_BIT            = 5;
+constexpr int BOARD_SIDE_CAPACITY       = 1 << BOARD_SIDE_BIT;
+constexpr int BOARD_BOUNDARY            = 4;
+constexpr int STACK_SIZE                = BOARD_SIDE * BOARD_SIDE + 1;
+constexpr int VECTOR_SIZE               = BOARD_SIDE * 6 - 2;
+
+typedef int8_t   Int8;
+typedef int16_t  Int16;
+typedef int32_t  Int32;
+typedef int64_t  Int64;
+typedef uint8_t  UInt8;
+typedef uint16_t UInt16;
+typedef uint32_t UInt32;
+typedef uint64_t UInt64;
+
+static_assert(sizeof(int) == sizeof(Int32), "int should be 32 bits");
 
 enum Rule {
     FREESTYLE = 0,
@@ -108,13 +108,13 @@ enum Score : Int32 {
 
     SCORE_F3D_BONUS = 10000,
 
-    B4Score = 3000,
-    F3Score = 3000,
+    B4Score = 2944,
+    F3Score = 2963,
     B3Score = 1000,
     F2Score = 1000,
-    B2Score = 200,
-    F1Score = 200,
-    B1Score = 10
+    B2Score = 194,
+    F1Score = 269,
+    B1Score = 11
 };
 
 #define ENABLE_ADDITION_OPERATORS_ON(T)                                                      \

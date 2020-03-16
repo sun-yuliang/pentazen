@@ -115,9 +115,6 @@ template <> ExtMove MoveGen::generate<DEFEND_F3>(Board &bd)
         if (bd.query<US, INC>(bd.sideToMove, m, B4))
             movelist.insert(m, bd.see_of(m));
     
-    if (size() <= 0)
-        std::cout << bd << std::endl;
-
     assert(size() > 0);
 
     return *begin();
@@ -134,8 +131,8 @@ template <> ExtMove MoveGen::generate<ALL>(Board &bd)
     return *begin();
 }
 
-// Generate<DEFAULT> is the default move generator. Use this function when
-// win or lose is uncertain.
+// Generate<DEFAULT> is the default move generator. Call this function when wld
+// is uncertain.
 template <> ExtMove MoveGen::generate<DEFAULT>(Board &bd)
 {
     if (bd.query(bd.oppoToMove, B4))

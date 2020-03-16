@@ -521,7 +521,8 @@ Piece Board::check_wld(int &offset) const
     return PIECE_NONE;
 }
 
-// Return see value of the move
+// Return see value of the move. Set atk greater than zero if want to be
+// aggresive and smaller than zero to be cautious.
 Score Board::see_of(Move m, double atk) const
 {
     int iof, ion;

@@ -11,14 +11,14 @@
 #include "movegen.h"
 #include "search.h"
 
-// Update next search time limit
+// Calculate the following search time limit
 void Search::update_time_limit()
 {
     timeLimit = std::min(leftTime / TIME_DIVIDER, turnTime) - TIME_RESERVE;
 }
 
 // Reset alphabeta search data and stacks. Call this function before each 
-// iteration in Search::iterative.
+// iteration in Search::iterative().
 void Search::reset_alphabeta()
 {
     ply = 0;
@@ -48,8 +48,8 @@ void Search::update_pv(Move *pv, Move move, Move *childPv)
     *pv = MOVE_NONE;
 }
 
-// Search::search() is the highest level search function. It is called by
-// the protocol functions to return a best move for the current board.
+// Search::search() is the highest level search function. It is called by the
+// protocol functions to return a best move for the current board.
 Move Search::search(Board &bd)
 {
     MoveGen mg(false);
@@ -92,7 +92,7 @@ search_end:
     return move;
 }
 
-// Search::iterative() contains iterative deepening loop. It calls alphabeta
+// Search::iterative() contains iterative deepening loop. It calls the alphabeta
 // search repeatedly with increasing depth.
 Move Search::iterative(Board &bd)
 {
@@ -156,11 +156,7 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, int depth)
     // Check timeout
     if (time.elapsed() > timeLimit)
         terminate = true;
-    
-    // Dive into quiescence search when depth reaches zero
-    if (depth <= 0)
-        return qsearch(bd);
- 
+
     // Update search stats
     plyMax = std::max(ply, plyMax);
     ++nodeCnt;
@@ -170,7 +166,11 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, int depth)
         return piece == bd.sideToMove ?  SCORE_WIN - ply - offset
              : piece == bd.oppoToMove ? -SCORE_WIN + ply + offset
              : piece == PIECE_DRAW    ?  SCORE_DRAW : SCORE_NONE;
-            
+   
+    // Return evaluation when depth reaches zero
+    if (depth <= 0)
+        return bd.evaluate();
+           
     if (!rootNode)
     {
         // Victory distance pruning
@@ -199,16 +199,17 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, int depth)
         // Calculate extension
         extension = 0;
 
+        // Extend one ply when opponent has B4
+        if (bd.query(bd.oppoToMove, B4))
+            extension = 1;
+
         // Calculate new depth for this move
         newDepth = depth - 1 + extension;
 
-        // Make the move and update next ss
-        bd.do_move(move);
+        // Recursion
         ss[++ply].pv = childPv;
-
+        bd.do_move(move);
         score = -alphabeta(bd, -beta, -alpha, newDepth);
-        
-        // Undo move
         bd.undo_move();
         --ply;
 
@@ -229,34 +230,6 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, int depth)
     return alpha;
 }
 
-// Search::qsearch is the quienscence search function, which is called by the
-// alphabeta search function when depth reaches zero
-Score Search::qsearch(Board &bd)
-{   
-    Piece piece;
-    int offset;
-
-    // Check terminate
-    if (terminate)
-        return ply & 1 ? SCORE_WIN : -SCORE_WIN;
-
-    // Check timeout
-    if (time.elapsed() > timeLimit)
-        terminate = true;
-
-    // Update search stats
-    plyMax = std::max(ply, plyMax);
-    ++nodeCnt;
-
-    // Check for win/lose/draw
-    if ((piece = bd.check_wld(offset)) != PIECE_NONE)
-        return piece == bd.sideToMove ?  SCORE_WIN - ply - offset
-             : piece == bd.oppoToMove ? -SCORE_WIN + ply + offset
-             : piece == PIECE_DRAW    ?  SCORE_DRAW : SCORE_NONE;
- 
-    return bd.evaluate();
-}
-
 void Search::print_message(int depth, Score score)
 {
     assert(depth > 0);
@@ -267,7 +240,7 @@ void Search::print_message(int depth, Score score)
 
       score >  SCORE_WIN_THRE ? std::cout << " ev " << "+V" << SCORE_WIN - score
     : score < -SCORE_WIN_THRE ? std::cout << " ev " << "-V" << SCORE_WIN + score
-                              : std::cout << " ev " << score / 20;   // divided by 20 to add readability
+                              : std::cout << " ev " << score / 10;   // divided by 10 to add readability
 
       nodeCnt >= 1000000000000 ? std::cout << " n " << nodeCnt / 1000000000000 << "t"
     : nodeCnt >= 1000000000    ? std::cout << " n " << nodeCnt / 1000000000 << "g"
