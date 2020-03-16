@@ -185,6 +185,7 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, int depth)
     Score score;
     int extension, newDepth;
     int moveCnt = 0;
+    bool isQuiet = bd.is_quiet();
 
     // Generate moves
     mg.generate<DEFAULT>(bd);
@@ -208,9 +209,23 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, int depth)
 
         // Recursion
         ss[++ply].pv = childPv;
-        bd.do_move(move);
-        score = -alphabeta(bd, -beta, -alpha, newDepth);
-        bd.undo_move();
+
+        // Use see value to get evaluation if the child node is leaf and
+        // board and move are both quiet
+        if (newDepth == 0 && isQuiet && bd.is_quiet(move))
+        {
+            // Update search stats
+            plyMax = std::max(ply, plyMax);
+            ++nodeCnt;
+            score = -bd.evaluate(move);
+        }
+        else
+        {
+            bd.do_move(move);
+            score = -alphabeta(bd, -beta, -alpha, newDepth);
+            bd.undo_move();
+        }
+
         --ply;
 
         // If need to terminate, alpha and pv should not be updated anymore
@@ -240,7 +255,7 @@ void Search::print_message(int depth, Score score)
 
       score >  SCORE_WIN_THRE ? std::cout << " ev " << "+V" << SCORE_WIN - score
     : score < -SCORE_WIN_THRE ? std::cout << " ev " << "-V" << SCORE_WIN + score
-                              : std::cout << " ev " << score / 10;   // divided by 10 to add readability
+                              : std::cout << " ev " << score / 20;   // divided by 20 to add readability
 
       nodeCnt >= 1000000000000 ? std::cout << " n " << nodeCnt / 1000000000000 << "t"
     : nodeCnt >= 1000000000    ? std::cout << " n " << nodeCnt / 1000000000 << "g"

@@ -11,7 +11,7 @@
 #pragma once
 
 #define NDEBUG
-#define VERSION "PentaZen v0.3.0.1 by Sun Yuliang"
+#define VERSION "PentaZen v0.3.0.2 by Sun Yuliang"
 
 #include <algorithm>
 #include <cassert>
