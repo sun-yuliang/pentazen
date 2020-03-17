@@ -10,8 +10,6 @@
 
 #pragma once
 
-#include "board.h"
-#include "movelist.h"
 #include "search.h"
 
 enum GenType { WLD, DEFEND_B4, DEFEND_F3, ALL, DEFAULT };

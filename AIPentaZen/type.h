@@ -11,7 +11,7 @@
 #pragma once
 
 #define NDEBUG
-#define VERSION "PentaZen v0.3.0.4 by Sun Yuliang"
+#define VERSION "PentaZen v0.3.0.5 by Sun Yuliang"
 
 #include <algorithm>
 #include <cassert>
@@ -19,7 +19,7 @@
 #include <iostream>
 #include <stdint.h>
 
-#include "timeman.h"
+#include "misc.h"
 
 // Search constants
 constexpr bool   OUTPUT_MESSAGE         = 1;

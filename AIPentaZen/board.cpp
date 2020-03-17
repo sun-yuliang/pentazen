@@ -8,7 +8,6 @@
  * PentaZen, a Gomoku/Renju playing engine developed by Sun Yuliang.
  */
 
-#include <algorithm>
 #include <iomanip>
 #include <string>
 

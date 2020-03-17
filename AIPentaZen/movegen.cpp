@@ -9,7 +9,6 @@
  */
 
 #include "movegen.h"
-#include "search.h"
 
 // Generate<WLD> generates one move to win or lose. It should be called when
 // bd.check_wld(offset) does not return PIECE_NONE and offset is greater than
