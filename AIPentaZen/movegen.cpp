@@ -162,10 +162,10 @@ Move MoveGen::next_move(const Search &srh)
     if (current() == end())
         return MOVE_NONE;
 
-    // For root nodes, we must pick the best move of last iteration first if it exists
-    if (rootNode && !picked && !srh.bestList.empty())
+    // Pick ttMove first if exists
+    if (!picked && ttMove != MOVE_NONE) 
         bestIt = std::find_if(current(), end(), [&](const ExtMove &em)
-                                 { return em.move == srh.bestList.crbegin()->move; });
+                                                    { return em.move == ttMove; });
 
     // Choose the move with the largest see score
     else
@@ -173,6 +173,7 @@ Move MoveGen::next_move(const Search &srh)
 
     bestMove = bestIt->move;
 
+    // Swap the picked move ahead
     movelist.swap(current(), bestIt);
     ++picked;
 

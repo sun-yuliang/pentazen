@@ -22,28 +22,46 @@ inline TimePoint now()
           (std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 
-class TimeManagement {
+// Time meter class for measuring time
+class TimeMeter {
 
 public:
-    TimeManagement();
-    void reset();
-    TimePoint elapsed();
+    TimeMeter() { reset(); }
+    void reset() { startTime = now(); }
+    TimePoint elapsed() { return now() - startTime; }
 
 private:
     TimePoint startTime;
 };
 
-inline TimeManagement::TimeManagement()
-{
-    reset();
-}
+// Use Stockfish's pseudo-random number generator.
+//
+// xorshift64star Pseudo-Random Number Generator
+// This class is based on original code written and dedicated
+// to the public domain by Sebastiano Vigna (2014).
+// It has the following characteristics:
+//
+//  -  Outputs 64-bit numbers
+//  -  Passes Dieharder and SmallCrush test batteries
+//  -  Does not require warm-up, no zeroland to escape
+//  -  Internal state is a single 64-bit integer
+//  -  Period is 2^64 - 1
+//  -  Speed: 1.60 ns/call (Core i7 @3.40GHz)
+//
+class PRNG {
 
-inline void TimeManagement::reset()
-{
-    startTime = now();
-}
+    uint64_t s;
+    uint64_t rand64()
+    {
+        s ^= s >> 12, s ^= s << 25, s ^= s >> 27;
+        return s * 2685821657736338717LL;
+    }
 
-inline TimePoint TimeManagement::elapsed()
-{
-    return now() - startTime;
-}
+public:
+    PRNG(uint64_t seed) : s(seed) { assert(seed); }
+    template <typename T> T rand() { return T(rand64()); }
+
+    // Special generator used to fast init magic numbers.
+    // Output values only have 1/8th of their bits set on average.
+    template <typename T> T sparse_rand() { return T(rand64() & rand64() & rand64()); }
+};

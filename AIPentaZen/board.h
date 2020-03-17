@@ -136,13 +136,14 @@ private:
     // Helper tables
     static NArray<int,   MOVE_CAPACITY,    DIRECTION_NB>  indexOfTable;
     static NArray<int,   MOVE_CAPACITY,    DIRECTION_NB>  indexOnTable;
-    static NArray<Score, 16384>                           scoreTable;
+    static NArray<Score, 16384>                           seeScoreTable;
 
     // Data members
     Rule rule;
     int pieceCnt;
     Piece sideToMove;
     Piece oppoToMove;
+    UInt64 key;
 
     // High level helpers
     int index_of(Move m, Direction d) const;
@@ -303,8 +304,8 @@ inline Score Board::see_of(Move m) const
         iof = index_of(m, d);
         ion = index_on(m, d);
 
-        ret += scoreTable[(see[sideToMove][iof][ion] >> 3) & 16383u];
-        ret -= scoreTable[(see[~sideToMove][iof][ion] >> 17) & 16383u];
+        ret += seeScoreTable[(see[sideToMove][iof][ion] >> 3) & 16383u];
+        ret -= seeScoreTable[(see[~sideToMove][iof][ion] >> 17) & 16383u];
     }
 
     return ret;

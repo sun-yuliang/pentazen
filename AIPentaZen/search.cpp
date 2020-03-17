@@ -68,7 +68,7 @@ void Search::update_pv(Move *pv, Move move, Move *childPv)
 // protocol functions to return a best move for the current board.
 Move Search::search(Board &bd)
 {
-    MoveGen mg(false);
+    MoveGen mg(MOVE_NONE);
     ExtMove em;
     Move move;
     int offset;
@@ -193,7 +193,7 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth)
              : piece == bd.oppoToMove ? -SCORE_WIN + ply + offset
              : piece == PIECE_DRAW    ?  SCORE_DRAW : SCORE_NONE;
    
-    // Return evaluation when depth reaches zero
+    // Return static evaluation when depth reaches zero
     if (depth <= DEPTH_ZERO)
         return bd.evaluate();
            
@@ -206,19 +206,31 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth)
             return alpha;
     }
 
-    MoveGen mg(rootNode);
-    Move move, bestMove, childPv[STACK_SIZE] = { MOVE_NONE };
-    Score score, bestScore;
+    Move move, bestMove, ttMove, childPv[STACK_SIZE];
+    Score score, bestScore, ttScore;
     Depth extension, newDepth;
+    TTEntry *tte;
+    Bound bound;
     int moveCnt;
-    bool isQuiet = bd.is_quiet();
+    bool ttHit, isQuiet; 
 
-    // Initialize node
+    // Initialization
     bestMove = MOVE_NONE;
+    childPv[0] = MOVE_NONE;
     bestScore = -SCORE_INF;
+    tte = nullptr;
     moveCnt = 0;
+    isQuiet = bd.is_quiet();
 
+    // Transposition table lookup
+    ttHit = TT.probe(tte, bd.key);
+    ttMove = rootNode && !bestList.empty() ? bestList.crbegin()->move
+           : ttHit                         ? tte->move() : MOVE_NONE;
+    ttScore = rootNode && !bestList.empty() ? bestList.crbegin()->score
+            : ttHit                         ? tte->score() : SCORE_NONE;
+        
     // Generate moves
+    MoveGen mg(ttMove);
     mg.generate<DEFAULT>(bd);
 
     // Loop through all moves until no moves remain or a beta cutoff occurs
@@ -274,13 +286,21 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth)
                 bestMove = move;
                 update_pv(ss[ply].pv, move, ss[ply + 1].pv);
 
-                if (score < beta)   // Update alpha. Always alpha < beta
+                // Update alpha. Always alpha < beta.
+                if (score < beta)
                     alpha = score;
-                else    // Fail high
+                
+                // Fail high
+                else
                     break;
             }
         }
     }
+
+    // Store result in transposition table
+    bound = bestScore >= beta     ? BOUND_LOWER
+          : bestMove != MOVE_NONE ? BOUND_EXACT : BOUND_UPPER;
+    tte->save(bd.key, bestMove, bestScore, bound, depth);
 
     assert(-SCORE_INF < bestScore && bestScore < SCORE_INF);
 
@@ -300,7 +320,7 @@ void Search::print_message(int depth, Score score)
 
       score >  SCORE_WIN_THRE ? std::cout << " ev " << "+V" << SCORE_WIN - score
     : score < -SCORE_WIN_THRE ? std::cout << " ev " << "-V" << SCORE_WIN + score
-                              : std::cout << " ev " << score / 2;
+                              : std::cout << " ev " << score;
 
       nodeCnt >= 1000000000000 ? std::cout << " n " << nodeCnt / 1000000000000 << "t"
     : nodeCnt >= 1000000000    ? std::cout << " n " << nodeCnt / 1000000000 << "g"

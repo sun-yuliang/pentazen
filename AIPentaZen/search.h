@@ -47,7 +47,7 @@ private:
     int plyMax;
     UInt64 nodeCnt;
     TimePoint timeLimit;
-    TimeManagement time;
+    TimeMeter time;
     std::vector<ExtMove> bestList;
 
     // Helpers

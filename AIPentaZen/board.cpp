@@ -23,9 +23,11 @@
 
 NArray<int,   MOVE_CAPACITY,    DIRECTION_NB>  Board::indexOfTable;
 NArray<int,   MOVE_CAPACITY,    DIRECTION_NB>  Board::indexOnTable;
-NArray<Score, 16384>                           Board::scoreTable;
+NArray<Score, 16384>                           Board::seeScoreTable;
 
 namespace {
+
+UInt64 Zobrist[PIECE_NB][MOVE_CAPACITY];
 
 constexpr int D[4] = {
     1,                            // right
@@ -166,13 +168,13 @@ Board::Board()
                 indexOnTable[m][d] = index_on_helper(m, d);
             }
 
-    // Calculate score table
-    scoreTable.fill(SCORE_NULL);
+    // Calculate see score table
+    seeScoreTable.fill(SCORE_NULL);
     for (UInt16 i = 0; i != 16384; ++i)
     {
         for (auto m = B4; m <= B1; ++m)
             if (i & (1u << (m - 3)))
-                scoreTable[i] += ScoreHelper[m];
+                seeScoreTable[i] += ScoreHelper[m];
 
         for (auto m = B4; m <= B1; ++m)
         {
@@ -180,9 +182,15 @@ Board::Board()
             if (m == F3)
                 continue;
             if (i & (1u << (m + 4)))
-                scoreTable[i] -= ScoreHelper[m];
+                seeScoreTable[i] -= ScoreHelper[m];
         }
     }
+
+    // Generate Zobrist table
+    PRNG rng(1070372);
+    for (auto i = 0; i != PIECE_NB; ++i)
+        for (auto j = 0; j != MOVE_CAPACITY; ++j)
+            Zobrist[i][j] = rng.rand<UInt64>();
 
     // Initialize a rule. Renju rule is good for test.
     rule = RENJU;
@@ -443,6 +451,7 @@ void Board::do_move(Move m)
     update_material_see(m);
     update_interval(m);
     update_movelist(m);
+    key ^= Zobrist[sideToMove][m];
     sideToMove = ~sideToMove;
     oppoToMove = ~oppoToMove;
 }
@@ -460,6 +469,7 @@ void Board::undo_move()
     restore_vectorBoard(m);
     restore_interval(m);
     materialInc.fill(0);
+    key ^= Zobrist[sideToMove][m];
 }
 
 // Return the winning/losing/drawing piece if the game is already over. Else
@@ -527,6 +537,7 @@ void Board::reset()
     pieceCnt = 0;
     sideToMove = BLACK;
     oppoToMove = ~sideToMove;
+    key = 0u;
 
     // Fill these arrays with zeros
     material.fill(0);
@@ -658,6 +669,8 @@ std::ostream &operator<<(std::ostream &os, Board &bd)
     std::cout << std::endl << mg;
 #endif
 #endif
+
+    std::cout << std::endl << bd.key;
 
     return os;
 }

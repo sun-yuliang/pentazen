@@ -28,6 +28,7 @@ constexpr bool   ITERATIVE_MESSAGE      = 0;
 constexpr int    MIN_ITERATIVE_DEPTH    = 1;
 constexpr int    MAX_ITERATIVE_DEPTH    = 255;
 constexpr int    MAX_BRANCH             = 30;
+constexpr int    TT_SIZE                = 1u << 25;
 
 // Time constants
 constexpr TimePoint TIME_RESERVE        = 50;
@@ -50,6 +51,7 @@ typedef uint8_t  UInt8;
 typedef uint16_t UInt16;
 typedef uint32_t UInt32;
 typedef uint64_t UInt64;
+typedef UInt64   Key;
 
 static_assert(sizeof(int) == sizeof(Int32), "int should be 32 bits");
 

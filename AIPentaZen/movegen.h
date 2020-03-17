@@ -26,7 +26,7 @@ public:
     typedef const MoveList<ExtMove>::const_iterator const_iterator;
     typedef MoveList<ExtMove>::size_type size_type;
 
-    MoveGen(bool rootNode) : picked(0), rootNode(rootNode) { movelist.reset(); }
+    MoveGen(Move ttm) : picked(0), ttMove(ttm) { movelist.reset(); }
     MoveGen(const MoveGen &) = delete;
     MoveGen &operator=(const MoveGen &) = delete;
 
@@ -44,7 +44,8 @@ public:
 private:
     MoveList<ExtMove> movelist;
     int picked;
-    bool rootNode;
+
+    Move ttMove;
 };
 
 std::ostream &operator<<(std::ostream &os, const MoveGen &mg);
