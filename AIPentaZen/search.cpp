@@ -10,8 +10,11 @@
 
 #include "movegen.h"
 #include "search.h"
+#include "tt.h"
 
 namespace {
+
+TranspositionTable TT;
 
 int FutilityMoveCounts[DEPTH_NB];
 
@@ -124,7 +127,7 @@ Move Search::iterative(Board &bd)
     Depth depth = DEPTH_ITERATIVE_MIN;
     bool stop = false;
 
-    while (depth != DEPTH_ITERATIVE_MAX)
+    while (depth <= DEPTH_ITERATIVE_MAX)
     {
         reset_alphabeta();
         score = alphabeta(bd, -SCORE_INF, SCORE_INF, depth);
@@ -147,14 +150,14 @@ Move Search::iterative(Board &bd)
 
         // Save the best move and score of this iteration
         bestList.emplace_back(em);
-        if (VERBOSE_MESSAGE)
+        if (ITERATIVE_MESSAGE)
             print_message(depth, em.score);
 
         if (!stop)
             ++depth;
         else
         {
-            if (!VERBOSE_MESSAGE)
+            if (!ITERATIVE_MESSAGE)
                 print_message(depth, em.score);
             break;
         }
@@ -168,10 +171,6 @@ Move Search::iterative(Board &bd)
 // Search::alphabeta() is the search function for both PV and non-PV nodes
 Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth)
 {
-    Piece piece;
-    int offset;
-    const bool rootNode = ply == 0;
-
     // Check terminate
     if (terminate)
         return ply & 1 ? SCORE_WIN : -SCORE_WIN;
@@ -179,6 +178,10 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth)
     // Check timeout
     if (time.elapsed() > timeLimit)
         terminate = true;
+
+    const bool rootNode = ply == 0;
+    Piece piece;
+    int offset;
 
     // Update search stats
     plyMax = std::max(ply, plyMax);
@@ -194,9 +197,9 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth)
     if (depth <= DEPTH_ZERO)
         return bd.evaluate();
            
+    // Victory distance pruning
     if (!rootNode)
     {
-        // Victory distance pruning
         alpha = std::max(-SCORE_WIN + ply, alpha);
         beta = std::min(SCORE_WIN - ply - 1, beta);
         if (alpha >= beta)
@@ -204,11 +207,16 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth)
     }
 
     MoveGen mg(rootNode);
-    Move move, childPv[STACK_SIZE] = { MOVE_NONE };
-    Score score;
+    Move move, bestMove, childPv[STACK_SIZE] = { MOVE_NONE };
+    Score score, bestScore;
     Depth extension, newDepth;
-    int moveCnt = 0;
+    int moveCnt;
     bool isQuiet = bd.is_quiet();
+
+    // Initialize node
+    bestMove = MOVE_NONE;
+    bestScore = -SCORE_INF;
+    moveCnt = 0;
 
     // Generate moves
     mg.generate<DEFAULT>(bd);
@@ -253,21 +261,30 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth)
 
         --ply;
 
-        // If need to terminate, alpha and pv should not be updated anymore
+        // If should terminate, nothing will be updated
         if (terminate)
             break;
 
-        if (score >= beta)
-            return beta;
-
-        if (score > alpha)
+        if (score > bestScore)
         {
-            alpha = score;
-            update_pv(ss[ply].pv, move, ss[ply + 1].pv);
+            bestScore = score;
+
+            if (score > alpha)
+            {
+                bestMove = move;
+                update_pv(ss[ply].pv, move, ss[ply + 1].pv);
+
+                if (score < beta)   // Update alpha. Always alpha < beta
+                    alpha = score;
+                else    // Fail high
+                    break;
+            }
         }
     }
 
-    return alpha;
+    assert(-SCORE_INF < bestScore && bestScore < SCORE_INF);
+
+    return bestScore;
 }
 
 void Search::print_message(int depth, Score score)
@@ -291,8 +308,11 @@ void Search::print_message(int depth, Score score)
     : nodeCnt >= 1000          ? std::cout << " n " << nodeCnt / 1000 << "k"
                                : std::cout << " n " << nodeCnt;
 
-    std::cout << " n/ms " << nodeCnt / (time.elapsed() + 1);  // add one to avoid divided by 0
-    std::cout << " tm " << time.elapsed() + 1;
+    if (TIME_VARIANT_MESSAGE)
+    {
+        std::cout << " n/ms " << nodeCnt / (time.elapsed() + 1);  // add one to avoid divided by 0
+        std::cout << " tm " << time.elapsed() + 1;
+    }
 
     if (rootPv[0] != MOVE_NONE)
     {

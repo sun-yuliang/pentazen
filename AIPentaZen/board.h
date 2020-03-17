@@ -42,7 +42,6 @@ struct NArray<T, Size> : public std::array<T, Size> {};
 // working like iterators
 struct Interval {
 
-public:
     Interval() = default;
     void init(int bg, int ed) { begin_p = bg; end_p = ed; }
     int begin() const { return begin_p; }
@@ -57,9 +56,8 @@ private:
 };
 
 // F3Pack class wraps up the necessary information of one F3
-class F3Pack {
+struct F3Pack {
 
-public:
     // Set so because more than one F3 in a line is not considered
     static constexpr int F4a_SIZE = 2;
     static constexpr int F3d_SIZE = 3;
@@ -131,6 +129,7 @@ public:
     Score evaluate(Move m) const;
     bool is_quiet() const;
     bool is_quiet(Move m) const;
+    Piece check_wld_already() const;
     Piece check_wld(int &offset) const;
 
 private:
@@ -155,7 +154,6 @@ private:
     void update_interval(Move m);
     void restore_interval(Move m);
     void update_movelist(Move m);
-    Piece check_wld_already() const;
 
     // Low level helpers
     int query_vectorBoard(Piece p, int vind, const Interval &itv) const;
@@ -164,7 +162,7 @@ private:
     void line_update(Piece p, Move m, Direction d, const Interval &itv);
     void F3Packs_update();
 
-    // Data members
+    // Array data members
     NArray <Move,           MOVE_SIZE>                                             pieceList;
     NArray <Piece,          MOVE_CAPACITY>                                         board;
     NArray <Int16,          PIECE_NB,     MATERIAL_NB>                             materialInc;

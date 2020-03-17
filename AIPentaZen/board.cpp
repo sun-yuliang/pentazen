@@ -616,7 +616,7 @@ std::ostream &operator<<(std::ostream &os, Board &bd)
         for (auto i = Material(0); i != MATERIAL_NB; ++i)
             std::cout << std::setw(3) << bd.query(p, i);
 
-#if 1
+#if 0
         // Display scores
         std::cout << " (" << bd.score[bd.pieceCnt][p] << ")";
 #endif

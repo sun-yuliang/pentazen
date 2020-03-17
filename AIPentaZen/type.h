@@ -10,7 +10,7 @@
 
 #pragma once
 
-// #define NDEBUG
+#define NDEBUG
 #define VERSION "PentaZen v0.3.0.4 by Sun Yuliang"
 
 #include <algorithm>
@@ -22,8 +22,9 @@
 #include "timeman.h"
 
 // Search constants
-constexpr int    OUTPUT_MESSAGE         = 1;
-constexpr int    VERBOSE_MESSAGE        = 0;
+constexpr bool   OUTPUT_MESSAGE         = 1;
+constexpr bool   TIME_VARIANT_MESSAGE   = 1;
+constexpr bool   ITERATIVE_MESSAGE      = 0;
 constexpr int    MIN_ITERATIVE_DEPTH    = 1;
 constexpr int    MAX_ITERATIVE_DEPTH    = 255;
 constexpr int    MAX_BRANCH             = 30;
@@ -99,11 +100,11 @@ enum Material {
     MATERIAL_NONE = 15
 };
 
-enum Bound {
+enum Bound : UInt8{
     BOUND_NONE,
     BOUND_UPPER,
     BOUND_LOWER,
-    BOUND_EXACT = BOUND_UPPER | BOUND_LOWER
+    BOUND_EXACT
 };
 
 enum Score : Int16 {
@@ -116,12 +117,12 @@ enum Score : Int16 {
 
     SCORE_F3D_BONUS = 1000,
 
-    B4Score = 341,
-    F3Score = 341,
+    B4Score = 406,
+    F3Score = 406,
     B3Score = 100,
     F2Score = 100,
-    B2Score = 19,
-    F1Score = 19,
+    B2Score = 17,
+    F1Score = 17,
     B1Score = 2
 };
 
