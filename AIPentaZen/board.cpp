@@ -18,7 +18,7 @@
 #include "movegen.h"
 #endif
 
-// Change these files according to board size and game rule
+// #include "maintable_20f.h"
 #include "maintable_15f.h"
 #include "maintable_15r.h"
 
@@ -223,7 +223,7 @@ void Board::line_update<INC>(Piece p, Move m, Direction d, const Interval &itv)
     {
         ele >>= 4;
         ++materialInc[p][mat];
-        score[pieceCnt][p] += ScoreHelper[mat];
+        score[pieceCnt][p] += ScoreHelper[mat] * LengthFactor[itv.length()];
 
         if (mat == F3)
             formF3 = true;
@@ -291,7 +291,7 @@ void Board::line_update<DEC>(Piece p, Move m, Direction d, const Interval &itv)
     {
         ele >>= 4;
         --materialInc[p][mat];
-        score[pieceCnt][p] -= ScoreHelper[mat];
+        score[pieceCnt][p] -= ScoreHelper[mat] * LengthFactor[itv.length()];
     }
 }
 
@@ -616,7 +616,7 @@ std::ostream &operator<<(std::ostream &os, Board &bd)
         for (auto i = Material(0); i != MATERIAL_NB; ++i)
             std::cout << std::setw(3) << bd.query(p, i);
 
-#if 0
+#if 1
         // Display scores
         std::cout << " (" << bd.score[bd.pieceCnt][p] << ")";
 #endif

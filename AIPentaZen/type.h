@@ -10,8 +10,8 @@
 
 #pragma once
 
-#define NDEBUG
-#define VERSION "PentaZen v0.3.0.3 by Sun Yuliang"
+// #define NDEBUG
+#define VERSION "PentaZen v0.3.0.4 by Sun Yuliang"
 
 #include <algorithm>
 #include <cassert>
@@ -25,7 +25,7 @@
 constexpr int    OUTPUT_MESSAGE         = 1;
 constexpr int    VERBOSE_MESSAGE        = 0;
 constexpr int    MIN_ITERATIVE_DEPTH    = 1;
-constexpr int    MAX_ITERATIVE_DEPTH    = 256;
+constexpr int    MAX_ITERATIVE_DEPTH    = 255;
 constexpr int    MAX_BRANCH             = 30;
 
 // Time constants
@@ -71,9 +71,9 @@ enum Piece {
     WHITE      = 1,
     PIECE_NB   = 2,
     EMPTY      = 2,
-    PIECE_DRAW = 3,
-    PIECE_NONE = 4,
-    PIECE_OUT  = 5
+    PIECE_OUT  = 3,
+    PIECE_DRAW = 4,
+    PIECE_NONE = 5
 };
 
 enum Direction {
@@ -99,50 +99,79 @@ enum Material {
     MATERIAL_NONE = 15
 };
 
-enum Score : Int32 {
-    SCORE_NULL        = 0,
-    SCORE_DRAW        = 0,
-    SCORE_WIN         = 100000,
-    SCORE_INF         = 100001,
-    SCORE_NONE        = 100002,
-    SCORE_WIN_THRE    = SCORE_WIN - STACK_SIZE,
-
-    SCORE_F3D_BONUS   = 10000,
-
-    B4Score = 2944,
-    F3Score = 2963,
-    B3Score = 1000,
-    F2Score = 1000,
-    B2Score = 194,
-    F1Score = 269,
-    B1Score = 11
+enum Bound {
+    BOUND_NONE,
+    BOUND_UPPER,
+    BOUND_LOWER,
+    BOUND_EXACT = BOUND_UPPER | BOUND_LOWER
 };
 
-#define ENABLE_ADDITION_OPERATORS_ON(T)                                                      \
-constexpr T operator+(T d1, T d2) { return T(static_cast<int>(d1) + static_cast<int>(d2)); } \
-constexpr T operator-(T d1, T d2) { return T(static_cast<int>(d1) - static_cast<int>(d2)); } \
-constexpr T operator+(T d, int i) { return T(static_cast<int>(d) + i); }                     \
-constexpr T operator-(T d, int i) { return T(static_cast<int>(d) - i); }                     \
-constexpr T operator-(T d)        { return T(-static_cast<int>(d)); }                        \
-inline T &operator+=(T &d1, T d2) { return d1 = d1 + d2; }                                   \
-inline T &operator-=(T &d1, T d2) { return d1 = d1 - d2; }                                   \
-inline T &operator+=(T &d, int i) { return d = d + i; }                                      \
-inline T &operator-=(T &d, int i) { return d = d - i; }                                      \
-inline T &operator++(T &d)        { return d = d + 1; }                                      \
+enum Score : Int16 {
+    SCORE_NULL      = 0,
+    SCORE_DRAW      = 0,
+    SCORE_WIN       = 32000,
+    SCORE_INF       = 32001,
+    SCORE_NONE      = 32002,
+    SCORE_WIN_THRE  = SCORE_WIN - STACK_SIZE,
+
+    SCORE_F3D_BONUS = 1000,
+
+    B4Score = 341,
+    F3Score = 341,
+    B3Score = 100,
+    F2Score = 100,
+    B2Score = 19,
+    F1Score = 19,
+    B1Score = 2
+};
+
+enum Depth : UInt8 {
+    ONE_PLY             = 1,
+    DEPTH_ZERO          = 0,
+    DEPTH_ITERATIVE_MIN = MIN_ITERATIVE_DEPTH,
+    DEPTH_ITERATIVE_MAX = MAX_ITERATIVE_DEPTH,
+    DEPTH_NB            = MOVE_SIZE
+};
+
+constexpr double LengthFactor[21] = {
+    0.00, 0.00, 0.00, 0.00, 0.00, 1.00, 1.00, 1.00, 1.00, 1.00,
+    1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00
+};
+
+#define ENABLE_ADDITION_OPERATORS_ON(T)                                                                         \
+constexpr T operator+(T d1, T d2) { return static_cast<T>(static_cast<int>(d1) + static_cast<int>(d2)); }       \
+constexpr T operator-(T d1, T d2) { return static_cast<T>(static_cast<int>(d1) - static_cast<int>(d2)); }       \
+constexpr T operator+(T d, int i) { return static_cast<T>(static_cast<int>(d) + i); }                           \
+constexpr T operator-(T d, int i) { return static_cast<T>(static_cast<int>(d) - i); }                           \
+constexpr T operator-(T d)        { return static_cast<T>(-static_cast<int>(d)); }                              \
+inline T &operator+=(T &d1, T d2) { return d1 = d1 + d2; }                                                      \
+inline T &operator-=(T &d1, T d2) { return d1 = d1 - d2; }                                                      \
+inline T &operator+=(T &d, int i) { return d = d + i; }                                                         \
+inline T &operator-=(T &d, int i) { return d = d - i; }                                                         \
+inline T &operator++(T &d)        { return d = d + 1; }                                                         \
 inline T &operator--(T &d)        { return d = d - 1; }
 
-#define ENABLE_SCALAR_OPERATORS_ON(T)                                                        \
-constexpr T operator*(T d, int i) { return T(static_cast<int>(d) * i); }                     \
-constexpr T operator/(T d, int i) { return T(static_cast<int>(d) / i); }                     \
-inline T &operator*=(T &d, int i) { return d = d * i; }                                      \
+#define ENABLE_SCALAR_OPERATORS_ON(T)                                                                           \
+constexpr T operator*(T d, int i) { return static_cast<T>(static_cast<int>(d) * i); }                           \
+constexpr T operator/(T d, int i) { return static_cast<T>(static_cast<int>(d) / i); }                           \
+inline T &operator*=(T &d, int i) { return d = d * i; }                                                         \
 inline T &operator/=(T &d, int i) { return d = d / i; }
+
+#define ENABLE_FLOAT_OPERATORS_ON(T)                                                                            \
+constexpr T operator*(T d, double i) { return static_cast<T>(static_cast<int>(static_cast<double>(d) * i)); }   \
+constexpr T operator/(T d, double i) { return static_cast<T>(static_cast<int>(static_cast<double>(d) / i)); }   \
+inline T &operator*=(T &d, double i) { return d = d * i; }                                                      \
+inline T &operator/=(T &d, double i) { return d = d / i; }
 
 ENABLE_ADDITION_OPERATORS_ON(Move)
 ENABLE_ADDITION_OPERATORS_ON(Piece)
-ENABLE_ADDITION_OPERATORS_ON(Score)
-ENABLE_ADDITION_OPERATORS_ON(Direction)
 ENABLE_ADDITION_OPERATORS_ON(Material)
+ENABLE_ADDITION_OPERATORS_ON(Direction)
+ENABLE_ADDITION_OPERATORS_ON(Score)
+ENABLE_ADDITION_OPERATORS_ON(Depth)
 ENABLE_SCALAR_OPERATORS_ON(Score)
+ENABLE_SCALAR_OPERATORS_ON(Depth)
+ENABLE_FLOAT_OPERATORS_ON(Score)
 
 constexpr int rank_of(Move m)
 {

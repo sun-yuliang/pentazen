@@ -13,14 +13,14 @@
 
 namespace {
 
-int FutilityMoveCounts[MOVE_SIZE];
+int FutilityMoveCounts[DEPTH_NB];
 
 } // namespace
 
 // Initialize various lookup tables
 Search::Search()
 {
-    for(auto i = 0; i != MOVE_SIZE; ++i)
+    for(auto i = 0; i != DEPTH_NB; ++i)
         FutilityMoveCounts[i] = std::min(int(round(5.4 * i + 1.6)), MAX_BRANCH);
 }
 
@@ -85,7 +85,7 @@ Move Search::search(Board &bd)
     {
         em = mg.generate<WLD>(bd);
         move = em.move;
-        print_message(offset, em.value);
+        print_message(offset, em.score);
         return move;
     }
 
@@ -121,10 +121,10 @@ Move Search::iterative(Board &bd)
 {
     ExtMove em;
     Score score;
-    int depth = MIN_ITERATIVE_DEPTH;
+    Depth depth = DEPTH_ITERATIVE_MIN;
     bool stop = false;
 
-    while (depth <= MAX_ITERATIVE_DEPTH)
+    while (depth != DEPTH_ITERATIVE_MAX)
     {
         reset_alphabeta();
         score = alphabeta(bd, -SCORE_INF, SCORE_INF, depth);
@@ -139,23 +139,23 @@ Move Search::iterative(Board &bd)
         // found the winning or losing move. Stop the iteration.
         if (   terminate
             || time.elapsed() > timeLimit * ITERATIVE_BREAK_PCT
-            || abs(em.value) > SCORE_WIN_THRE)
+            || abs(em.score) > SCORE_WIN_THRE)
             stop = true;
 
         assert(is_ok(em.move));
-        assert(is_ok(em.value));
+        assert(is_ok(em.score));
 
         // Save the best move and score of this iteration
         bestList.emplace_back(em);
         if (VERBOSE_MESSAGE)
-            print_message(depth, em.value);
+            print_message(depth, em.score);
 
         if (!stop)
             ++depth;
         else
         {
             if (!VERBOSE_MESSAGE)
-                print_message(depth, em.value);
+                print_message(depth, em.score);
             break;
         }
     }
@@ -166,7 +166,7 @@ Move Search::iterative(Board &bd)
 }
 
 // Search::alphabeta() is the search function for both PV and non-PV nodes
-Score Search::alphabeta(Board &bd, Score alpha, Score beta, int depth)
+Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth)
 {
     Piece piece;
     int offset;
@@ -191,7 +191,7 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, int depth)
              : piece == PIECE_DRAW    ?  SCORE_DRAW : SCORE_NONE;
    
     // Return evaluation when depth reaches zero
-    if (depth <= 0)
+    if (depth <= DEPTH_ZERO)
         return bd.evaluate();
            
     if (!rootNode)
@@ -206,7 +206,7 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, int depth)
     MoveGen mg(rootNode);
     Move move, childPv[STACK_SIZE] = { MOVE_NONE };
     Score score;
-    int extension, newDepth;
+    Depth extension, newDepth;
     int moveCnt = 0;
     bool isQuiet = bd.is_quiet();
 
@@ -221,21 +221,23 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, int depth)
             break;
 
         // Calculate extension
-        extension = 0;
+        extension = DEPTH_ZERO;
 
         // Extend one ply when opponent has B4
         if (bd.query(bd.oppoToMove, B4))
-            extension = 1;
+            extension = ONE_PLY;
 
         // Calculate new depth for this move
-        newDepth = depth - 1 + extension;
+        newDepth = depth - ONE_PLY + extension;
+
+        assert(newDepth >= DEPTH_ZERO);
 
         // Recursion
         ss[++ply].pv = childPv;
 
         // Use see value to get evaluation if the child node is leaf and
         // board and move are both quiet
-        if (newDepth == 0 && isQuiet && bd.is_quiet(move))
+        if (newDepth == DEPTH_ZERO && isQuiet && bd.is_quiet(move))
         {
             // Update search stats
             plyMax = std::max(ply, plyMax);
@@ -281,7 +283,7 @@ void Search::print_message(int depth, Score score)
 
       score >  SCORE_WIN_THRE ? std::cout << " ev " << "+V" << SCORE_WIN - score
     : score < -SCORE_WIN_THRE ? std::cout << " ev " << "-V" << SCORE_WIN + score
-                              : std::cout << " ev " << score / 20;   // divided by 20 to add readability
+                              : std::cout << " ev " << score / 2;
 
       nodeCnt >= 1000000000000 ? std::cout << " n " << nodeCnt / 1000000000000 << "t"
     : nodeCnt >= 1000000000    ? std::cout << " n " << nodeCnt / 1000000000 << "g"

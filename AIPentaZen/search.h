@@ -59,6 +59,6 @@ private:
 
     // Search functions
     Move iterative(Board &bd);
-    Score alphabeta(Board &bd, Score alpha, Score beta, int depth);
+    Score alphabeta(Board &bd, Score alpha, Score beta, Depth depth);
     Score qsearch(Board &bd);
 };

@@ -21,22 +21,22 @@ constexpr int BITBOARD_SIZE = MOVE_CAPACITY / 64 + 1;
 // ExtMove struct is a move-value pair aggregate class
 struct ExtMove {
     Move move;
-    Score value;
+    Score score;
 };
 
 constexpr inline bool operator<(const ExtMove &lhs, const ExtMove &rhs)
 {
-    return lhs.value < rhs.value;
+    return lhs.score < rhs.score;
 }
 
 constexpr inline bool operator>(const ExtMove &lhs, const ExtMove &rhs)
 {
-    return lhs.value > rhs.value;
+    return lhs.score > rhs.score;
 }
 
 inline std::ostream &operator<<(std::ostream &os, const ExtMove &em)
 {
-    std::cout << "[" << em.move << " " << em.value << "]";
+    std::cout << "[" << em.move << " " << em.score << "]";
     return os;
 }
 

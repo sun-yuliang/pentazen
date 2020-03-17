@@ -2,8 +2,8 @@
 
 CC = g++
 MAINSRCS = main.cpp
-OTHSRCS = board.cpp movegen.cpp protocol.cpp search.cpp
-HEADERS = board.h movegen.h movelist.h protocol.h search.h timeman.h types.h
+OTHSRCS = board.cpp movegen.cpp protocol.cpp search.cpp tt.cpp
+HEADERS = board.h movegen.h movelist.h protocol.h search.h timeman.h tt.h types.h
 SRCS = $(MAINSRCS) $(OTHSRCS)
 OBJS = $(SRCS:.cpp=.o)
 TARGETS = pbrain-PentaZen.exe
