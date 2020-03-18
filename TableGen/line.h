@@ -3,8 +3,7 @@
 #include <iostream>
 #include <string>
 
-// Line length constants. Change MAX_LEN to generate tables
-// for board of different sizes.
+// Change MAX_LEN for different board side
 constexpr int MIN_LEN = 5;
 constexpr int MAX_LEN = 15;
 constexpr int MAX_SIZE = 1 << (MAX_LEN + 1);
@@ -65,7 +64,7 @@ inline bool prior_to(Material m1, Material m2)
 {
     return m2 - m1 >= 2 ? true
          : m2 - m1 <= 0 ? false
-         : m1 & 1 ? false : true;
+         : m1 & 1       ? false : true;
 }
 
 class Line {
@@ -85,7 +84,7 @@ public:
     void fill(int pos);
     void take(int pos);
     int index() const;
-    template<Rule r> int judge(Material m) const;
+    template <Rule r> int judge(Material m) const;
     bool judge_promotion(Material m, int pos) const;
 
 private:
@@ -94,9 +93,9 @@ private:
     int lookup(Material m) const;
     int piece_avail() const;
     bool judge_C6() const;
-    template<Rule r> bool judge_C5() const;
-    template<Rule r> int judge_F4() const;
-    template<Rule r> int judge_F3() const;
+    template <Rule r> bool judge_C5() const;
+    template <Rule r> int judge_F4() const;
+    template <Rule r> int judge_F3() const;
 };
 
 std::ostream &operator<<(std::ostream &os, const Line &l);

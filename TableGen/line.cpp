@@ -41,6 +41,7 @@ int pop_cnt(const std::string &str)
 void Line::init(uint32_t ind, int len)
 {
     lstr.clear();
+
     for (auto i = len - 1; i >= 0; --i)
         ind & (1u << i) ? lstr.append("1") : lstr.append("0");
 }
