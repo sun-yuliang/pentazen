@@ -38,14 +38,12 @@ void loop(Board &bd)
         std::cin >> cmd;
         to_upper(cmd);
 
-        // Piskvork commands
+        // Piskvork commands. We do not check input validity in most cases.
         if (cmd == "START")
         {
             std::cin >> num;
-
             if (num != BOARD_SIDE)
                 std::cout << "ERROR unsupported size";
-
             bd.reset();
             if (OUTPUT_MESSAGE)
                 std::cout << std::string("MESSAGE ") + VERSION << std::endl;
@@ -93,7 +91,7 @@ void loop(Board &bd)
 
         else if (cmd == "INFO")
         {
-            // Do not check input validity. GUI should ensure that.
+            // Do not check input range. GUI should ensure that.
             std::cin >> cmd;
             to_upper(cmd);
 

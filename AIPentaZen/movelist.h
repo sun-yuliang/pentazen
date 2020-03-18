@@ -166,8 +166,8 @@ template <> inline void MoveList<ExtMove>::remove(Move m)
 template <typename T>
 inline void MoveList<T>::swap(iterator it1, iterator it2)
 {
-    assert(0 <= it1 - begin() && it1 - begin() < static_cast<int>(size()));
-    assert(0 <= it2 - begin() && it2 - begin() < static_cast<int>(size()));
+    assert(begin() <= it1 && it1 < end());
+    assert(begin() <= it2 && it2 < end());
 
     T tmp = *it1;
     *it1 = *it2;

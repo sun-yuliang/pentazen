@@ -12,16 +12,32 @@
 
 #include "board.h"
 
-// Stack struct keeps track of the information we need to remember from
-// nodes shallower to deeper in the tree during the search
+typedef NArray<Move, STACK_SIZE> Pv;
+
+// Stack struct keeps track of the information we need to remember from nodes
+// shallower to deeper in the tree during the search
 struct SearchStack {
-    Move *pv;
+    Pv *pv;
+};
+
+// RootExtMove struct is a score-depth-pv triple for root nodes.
+struct RootExtMove {
+
+    RootExtMove() : score(SCORE_NONE), depth(DEPTH_ZERO) { pv[0] = MOVE_NONE; }
+    void init(Score s, Depth d, const Pv &p)
+    {
+        score = s;
+        depth = d;
+        pv = p;
+    }
+
+    Score score;
+    Depth depth;
+    Pv pv;
 };
 
 // Search class is a wrapper for all search related functions and data
 class Search {
-
-    friend class MoveGen;
 
 public:
     Search();
@@ -38,27 +54,27 @@ public:
 
 private:
     // Alphabeta search data and stacks
-    int ply;
     bool terminate;
-    SearchStack ss[STACK_SIZE];
-    Move rootPv[STACK_SIZE];
+    Depth ply;
+    Pv rootPv;
+    NArray<SearchStack, STACK_SIZE> ss;
 
     // High level search data and stats
-    int plyMax;
+    Depth plyMax;
     UInt64 nodeCnt;
     TimePoint timeLimit;
     TimeMeter time;
-    std::vector<ExtMove> bestList;
+    std::vector<RootExtMove> rootBests;
 
     // Helpers
     void update_time_limit();
-    void reset_alphabeta();
-    void reset_search();
-    void update_pv(Move *pv, Move move, Move *childPv);
-    void print_message(int depth, Score score);
+    void alphabeta_reset();
+    void search_reset();
+    void update_pv(Pv *pv, Move move);
+    void update_pv(Pv *pv, Move move, const Pv *childPv);
+    void print_message();
 
     // Search functions
     Move iterative(Board &bd);
     Score alphabeta(Board &bd, Score alpha, Score beta, Depth depth);
-    Score qsearch(Board &bd);
 };

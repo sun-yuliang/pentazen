@@ -45,7 +45,7 @@ constexpr int N2[16] = {
 };
 
 constexpr Score ScoreHelper[MATERIAL_NB] = {
-    SCORE_NULL, SCORE_NULL, SCORE_NULL, B4Score, F3Score, 
+    SCORE_ZERO, SCORE_ZERO, SCORE_ZERO, B4Score, F3Score, 
     B3Score, F2Score, B2Score, F1Score, B1Score,
 };
 
@@ -169,7 +169,7 @@ Board::Board()
             }
 
     // Calculate see score table
-    seeScoreTable.fill(SCORE_NULL);
+    seeScoreTable.fill(SCORE_ZERO);
     for (UInt16 i = 0; i != 16384; ++i)
     {
         for (auto m = B4; m <= B1; ++m)
@@ -541,7 +541,7 @@ void Board::reset()
 
     // Fill these arrays with zeros
     material.fill(0);
-    score.fill(SCORE_NULL);
+    score.fill(SCORE_ZERO);
     see.fill(0);
     vectorBoard.fill(0);
 
@@ -657,6 +657,7 @@ std::ostream &operator<<(std::ostream &os, Board &bd)
 #if 0
     // Display move list
     MoveGen mg;
+    Move move;
     int offset;
 
     if (bd.empty() || bd.check_wld_already() != PIECE_NONE)
@@ -666,11 +667,11 @@ std::ostream &operator<<(std::ostream &os, Board &bd)
     else
         mg.generate<DEFAULT>(bd);
 
-    std::cout << std::endl << mg;
+    std::cout << std::endl << mg << std::endl;
+    while ((move = mg.next_move(bd)) != MOVE_NONE)
+        std::cout << move << " ";
 #endif
 #endif
-
-    std::cout << std::endl << bd.key;
 
     return os;
 }

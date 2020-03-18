@@ -11,7 +11,7 @@
 #pragma once
 
 #define NDEBUG
-#define VERSION "PentaZen v0.3.0.5 by Sun Yuliang"
+#define VERSION "PentaZen v0.3.0.6 by Sun Yuliang"
 
 #include <algorithm>
 #include <cassert>
@@ -22,13 +22,13 @@
 #include "misc.h"
 
 // Search constants
-constexpr bool   OUTPUT_MESSAGE         = 1;
-constexpr bool   TIME_VARIANT_MESSAGE   = 1;
-constexpr bool   ITERATIVE_MESSAGE      = 0;
-constexpr int    MIN_ITERATIVE_DEPTH    = 1;
-constexpr int    MAX_ITERATIVE_DEPTH    = 255;
-constexpr int    MAX_BRANCH             = 30;
-constexpr int    TT_SIZE                = 1u << 25;
+constexpr bool OUTPUT_MESSAGE           = 1;
+constexpr bool TIME_VARIANT_MESSAGE     = 1;
+constexpr bool ITERATIVE_MESSAGE        = 0;
+constexpr int  MIN_ITERATIVE_DEPTH      = 1;
+constexpr int  MAX_ITERATIVE_DEPTH      = 255;
+constexpr int  MAX_BRANCH               = 30;
+constexpr int  TT_SIZE                  = 1u << 25;
 
 // Time constants
 constexpr TimePoint TIME_RESERVE        = 50;
@@ -110,7 +110,7 @@ enum Bound : UInt8{
 };
 
 enum Score : Int16 {
-    SCORE_NULL      = 0,
+    SCORE_ZERO      = 0,
     SCORE_DRAW      = 0,
     SCORE_WIN       = 32000,
     SCORE_INF       = 32001,
@@ -130,11 +130,14 @@ enum Score : Int16 {
 
 enum Depth : UInt8 {
     ONE_PLY             = 1,
+
     DEPTH_ZERO          = 0,
     DEPTH_ITERATIVE_MIN = MIN_ITERATIVE_DEPTH,
     DEPTH_ITERATIVE_MAX = MAX_ITERATIVE_DEPTH,
-    DEPTH_NB            = MOVE_SIZE
+    DEPTH_NB            = STACK_SIZE
 };
+
+static_assert(DEPTH_ITERATIVE_MIN <= DEPTH_ITERATIVE_MAX, "min iterative depth should not be greater than max iterative depth");
 
 constexpr double LengthFactor[21] = {
     0.00, 0.00, 0.00, 0.00, 0.00, 1.00, 1.00, 1.00, 1.00, 1.00,

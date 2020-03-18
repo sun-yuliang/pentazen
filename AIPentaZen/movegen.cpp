@@ -26,7 +26,7 @@ template <> ExtMove MoveGen::generate<WLD>(Board &bd)
     if (bd.query(bd.sideToMove, F4) > 0 || bd.query(bd.sideToMove, B4) > 0)
     {
         for (auto &m : bd.mListStack[bd.pieceCnt])
-            if (bd.query<US, INC>(bd.sideToMove, m, C5))
+            if (bd.query<US, INC>(bd.sideToMove, m, C5) > 0)
             {
                 movelist.insert(m, SCORE_WIN - offset);
                 return *begin();
@@ -54,7 +54,7 @@ template <> ExtMove MoveGen::generate<WLD>(Board &bd)
     if (bd.query(bd.oppoToMove, B4) >= 2)
     {
         for (auto &m : bd.mListStack[bd.pieceCnt])
-            if (bd.query<OPP, DEC>(bd.sideToMove, m, B4))
+            if (bd.query<OPP, DEC>(bd.sideToMove, m, B4) > 0)
             {
                 movelist.insert(m, -SCORE_WIN + offset);
                 return *begin();
@@ -77,7 +77,7 @@ template <> ExtMove MoveGen::generate<WLD>(Board &bd)
         else
         {
             for (auto &m : bd.mListStack[bd.pieceCnt])
-                if (bd.query<US, INC>(bd.sideToMove, m, F4))
+                if (bd.query<US, INC>(bd.sideToMove, m, F4) > 0)
                 {
                     movelist.insert(m, SCORE_WIN - offset);
                     return *begin();
@@ -111,7 +111,7 @@ template <> ExtMove MoveGen::generate<DEFEND_F3>(Board &bd)
                 movelist.insert(m, bd.see_of(m) + SCORE_F3D_BONUS);
 
     for (auto &m : bd.mListStack[bd.pieceCnt])
-        if (bd.query<US, INC>(bd.sideToMove, m, B4))
+        if (bd.query<US, INC>(bd.sideToMove, m, B4) > 0)
             movelist.insert(m, bd.see_of(m));
     
     assert(size() > 0);
@@ -134,10 +134,10 @@ template <> ExtMove MoveGen::generate<ALL>(Board &bd)
 // is uncertain.
 template <> ExtMove MoveGen::generate<DEFAULT>(Board &bd)
 {
-    if (bd.query(bd.oppoToMove, B4))
+    if (bd.query(bd.oppoToMove, B4) > 0)
         generate<DEFEND_B4>(bd);
     
-    else if (bd.query(bd.oppoToMove, F3))
+    else if (bd.query(bd.oppoToMove, F3) > 0)
         generate<DEFEND_F3>(bd);
 
     else
@@ -151,12 +151,13 @@ template <> ExtMove MoveGen::generate<DEFAULT>(Board &bd)
 // MoveGen::next_move() is the most important method of the MoveGen class. It
 // returns a new move every time it is called until there are no more moves left,
 // picking the move with the highest score from a list of generated moves.
-Move MoveGen::next_move(const Search &srh)
+Move MoveGen::next_move()
 {
     assert(size() > 0);
 
     iterator bestIt;
     Move bestMove;
+    bool bestFound = false;
 
     // No move remains
     if (current() == end())
@@ -164,12 +165,21 @@ Move MoveGen::next_move(const Search &srh)
 
     // Pick ttMove first if exists
     if (!picked && ttMove != MOVE_NONE) 
+    {
         bestIt = std::find_if(current(), end(), [&](const ExtMove &em)
                                                     { return em.move == ttMove; });
 
+        // For some unknown reason, the ttMove may not exist in the move list.
+        // So we need to check if it can be found.
+        if (bestIt != end())
+            bestFound = true;
+    }
+
     // Choose the move with the largest see score
-    else
+    if (!bestFound)
         bestIt = std::max_element(current(), end());
+
+    assert(current() <= bestIt && bestIt < end());
 
     bestMove = bestIt->move;
 

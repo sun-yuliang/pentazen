@@ -18,6 +18,16 @@ TranspositionTable TT;
 
 int FutilityMoveCounts[DEPTH_NB];
 
+constexpr bool is_empty(const Pv &pv)
+{
+    return pv[0] == MOVE_NONE;
+}
+
+inline void reset_pv(Pv &pv)
+{
+    pv[0] = MOVE_NONE;
+}
+
 } // namespace
 
 // Initialize various lookup tables
@@ -30,79 +40,104 @@ Search::Search()
 // Calculate the following search time limit
 void Search::update_time_limit()
 {
-    timeLimit = std::min(leftTime / TIME_DIVIDER, turnTime) - TIME_RESERVE;
+    timeLimit = std::min(matchTime / TIME_DIVIDER, turnTime) - TIME_RESERVE;
 }
 
 // Reset alphabeta search data and stacks. Call this function before each 
 // iteration in Search::iterative().
-void Search::reset_alphabeta()
+void Search::alphabeta_reset()
 {
-    ply = 0;
     terminate = false;
-    memset(ss, 0, sizeof(ss));
-    ss[0].pv = rootPv;
-    rootPv[0] = MOVE_NONE;
+    ply = DEPTH_ZERO;
+    reset_pv(rootPv);
+    ss.fill({nullptr});
+    ss[0].pv = &rootPv;
 }
 
 // Reset high level search data and stats. Call this function at the beginning
 // of Search::search().
-void Search::reset_search()
+void Search::search_reset()
 {
-    reset_alphabeta();
-    plyMax = 0;
+    alphabeta_reset();
+    plyMax = DEPTH_ZERO;
     nodeCnt = 0;
     update_time_limit();
     time.reset();
-    bestList.clear();
+    rootBests.clear();
+}
+
+// Update pv by adding current move only
+void Search::update_pv(Pv *pv, Move move)
+{
+    (*pv)[0] = move;
+    (*pv)[1] = MOVE_NONE;
 }
 
 // Update pv by adding current move and appending child pv
-void Search::update_pv(Move *pv, Move move, Move *childPv)
+void Search::update_pv(Pv *pv, Move move, const Pv *childPv)
 {
-    for (*pv++ = move; childPv && *childPv != MOVE_NONE; )
-        *pv++ = *childPv++;
-    *pv = MOVE_NONE;
+    (*pv)[0] = move;
+
+    auto i = 0;
+    while ((*childPv)[i++] != MOVE_NONE)
+        (*pv)[i] = (*childPv)[i - 1];
+
+    (*pv)[i] = MOVE_NONE;
 }
 
 // Search::search() is the highest level search function. It is called by the
 // protocol functions to return a best move for the current board.
 Move Search::search(Board &bd)
 {
-    MoveGen mg(MOVE_NONE);
+    MoveGen mg;
+    RootExtMove rem;
     ExtMove em;
-    Move move;
     int offset;
+    bool skipSearch = false;
 
-    reset_search();
+    search_reset();
 
     // Make the first move
-    if (bd.empty())
+    if (!skipSearch && bd.empty())
     {
-        move = make_move(BOARD_SIDE / 2, BOARD_SIDE / 2);
-        print_message(1, SCORE_NULL);
-        return move;
-    }
-    
-    // Check for win/lose/draw
-    if (bd.check_wld(offset) != PIECE_NONE)
-    {
-        em = mg.generate<WLD>(bd);
-        move = em.move;
-        print_message(offset, em.score);
-        return move;
+        rem.score = SCORE_ZERO;
+        rem.depth = ONE_PLY;
+        update_pv(&rem.pv, make_move(BOARD_SIDE / 2, BOARD_SIDE / 2));
+        skipSearch = true;
     }
 
-    // If single move, return the move
-    em = mg.generate<DEFAULT>(bd);
-    if (mg.size() == 1)
+    // Check for win/lose/draw
+    if (!skipSearch && bd.check_wld(offset) != PIECE_NONE)
     {
-        move = em.move;
-        print_message(1, SCORE_NULL);
-        return move;
+        em = mg.generate<WLD>(bd);
+        rem.score = em.score;
+        rem.depth = Depth(offset);
+        update_pv(&rem.pv, em.move);
+        skipSearch = true;
+    }
+
+    // Check for unique move 
+    if (!skipSearch)
+    {
+        em = mg.generate<DEFAULT>(bd);
+        if (mg.size() == 1)
+        {
+            rem.score = SCORE_ZERO;
+            rem.depth = ONE_PLY;
+            update_pv(&rem.pv, em.move);
+            skipSearch = true;
+        }
+    }
+
+    if (skipSearch)
+    {
+        rootBests.emplace_back(rem);
+        print_message();
+        return rootBests.crbegin()->pv[0];
     }
 
     // Start searching!
-    move = iterative(bd);
+    Move move = iterative(bd);
 
 #if 0
     // Branch number
@@ -119,53 +154,59 @@ Move Search::search(Board &bd)
 }
 
 // Search::iterative() contains iterative deepening loop. It calls the alphabeta
-// search repeatedly with increasing depth.
+// search repeatedly with increasing depth. The starting and ending depth is set
+// by DEPTH_ITERATIVE_MIN and DEPTH_ITERATIVE_MAX. If the starting depth is too
+// large and the time limit is not enough, we will not get any valid move.
 Move Search::iterative(Board &bd)
 {
-    ExtMove em;
+    RootExtMove rem;
     Score score;
     Depth depth = DEPTH_ITERATIVE_MIN;
-    bool stop = false;
+    bool stopSearch = false;
+    bool validResult = true;
 
     while (depth <= DEPTH_ITERATIVE_MAX)
     {
-        reset_alphabeta();
+        alphabeta_reset();
         score = alphabeta(bd, -SCORE_INF, SCORE_INF, depth);
-        em = {rootPv[0], score};
+        rem.init(score, depth, rootPv);
 
-        // Have not fully searched any node at root. Use the best move and score
-        // from the last search.
-        if (terminate && em.move == MOVE_NONE)
-            em = *bestList.crbegin();
+        // Have not fully searched any child at the root node. Abort and stop.
+        if (terminate && is_empty(rootPv))
+            validResult = false;
 
-        // Have not finished the last search, not enough time remaining, or have
-        // found the winning or losing move. Stop the iteration.
+        // Have exceeded the time limit, not enough time remaining for the next
+        // search, or have found the winning or losing move. Stop the iteration.
         if (   terminate
             || time.elapsed() > timeLimit * ITERATIVE_BREAK_PCT
-            || abs(em.score) > SCORE_WIN_THRE)
-            stop = true;
+            || abs(rem.score) > SCORE_WIN_THRE)
+            stopSearch = true;
 
-        assert(is_ok(em.move));
-        assert(is_ok(em.score));
+        // Entries in rootBests should be valid and meaningful
+        if (validResult)
+        {
+            assert(is_ok(rem.pv[0]));
+            assert(is_ok(rem.score));
 
-        // Save the best move and score of this iteration
-        bestList.emplace_back(em);
+            rootBests.emplace_back(rem);
+        }
+
         if (ITERATIVE_MESSAGE)
-            print_message(depth, em.score);
+            print_message();
 
-        if (!stop)
+        if (!stopSearch)
             ++depth;
         else
         {
             if (!ITERATIVE_MESSAGE)
-                print_message(depth, em.score);
+                print_message();
             break;
         }
     }
 
-    assert(bestList.size() > 0);
+    assert(rootBests.size() > 0);
 
-    return bestList.crbegin()->move;
+    return rootBests.crbegin()->pv[0];
 }
 
 // Search::alphabeta() is the search function for both PV and non-PV nodes
@@ -206,35 +247,35 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth)
             return alpha;
     }
 
-    Move move, bestMove, ttMove, childPv[STACK_SIZE];
+    Move move, bestMove, ttMove;
     Score score, bestScore, ttScore;
     Depth extension, newDepth;
+    Pv childPv;
     TTEntry *tte;
     Bound bound;
     int moveCnt;
-    bool ttHit, isQuiet; 
+    bool ttHit;
 
     // Initialization
     bestMove = MOVE_NONE;
-    childPv[0] = MOVE_NONE;
     bestScore = -SCORE_INF;
+    reset_pv(childPv);
     tte = nullptr;
     moveCnt = 0;
-    isQuiet = bd.is_quiet();
 
     // Transposition table lookup
     ttHit = TT.probe(tte, bd.key);
-    ttMove = rootNode && !bestList.empty() ? bestList.crbegin()->move
-           : ttHit                         ? tte->move() : MOVE_NONE;
-    ttScore = rootNode && !bestList.empty() ? bestList.crbegin()->score
-            : ttHit                         ? tte->score() : SCORE_NONE;
-        
+    ttMove = rootNode && !rootBests.empty() ? rootBests.crbegin()->pv[0]
+           : ttHit                          ? tte->move() : MOVE_NONE;
+    ttScore = rootNode && !rootBests.empty() ? rootBests.crbegin()->score
+            : ttHit                          ? tte->score() : SCORE_NONE;
+
     // Generate moves
     MoveGen mg(ttMove);
     mg.generate<DEFAULT>(bd);
 
     // Loop through all moves until no moves remain or a beta cutoff occurs
-    while ((move = mg.next_move(*this)) != MOVE_NONE)
+    while ((move = mg.next_move()) != MOVE_NONE)
     {
         // Branch number pruning
         if (++moveCnt > FutilityMoveCounts[depth])
@@ -253,11 +294,11 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth)
         assert(newDepth >= DEPTH_ZERO);
 
         // Recursion
-        ss[++ply].pv = childPv;
+        ss[++ply].pv = &childPv;
 
-        // Use see value to get evaluation if the child node is leaf and
-        // board and move are both quiet
-        if (newDepth == DEPTH_ZERO && isQuiet && bd.is_quiet(move))
+        // Use see value to get evaluation if the child node is leaf and board
+        // and move are both quiet
+        if (newDepth == DEPTH_ZERO && bd.is_quiet() && bd.is_quiet(move))
         {
             // Update search stats
             plyMax = std::max(ply, plyMax);
@@ -273,9 +314,9 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth)
 
         --ply;
 
-        // If should terminate, nothing will be updated
+        // If terminate is set, return directly
         if (terminate)
-            break;
+            return bestScore;
 
         if (score > bestScore)
         {
@@ -302,25 +343,31 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth)
           : bestMove != MOVE_NONE ? BOUND_EXACT : BOUND_UPPER;
     tte->save(bd.key, bestMove, bestScore, bound, depth);
 
-    assert(-SCORE_INF < bestScore && bestScore < SCORE_INF);
+    assert(is_ok(bestScore));
 
     return bestScore;
 }
 
-void Search::print_message(int depth, Score score)
+void Search::print_message()
 {
-    assert(depth > 0);
-    assert(is_ok(score));
-
     if (!OUTPUT_MESSAGE)
         return;
 
-    std::cout << "MESSAGE";
-    std::cout << " depth " << depth << "-" << std::max(plyMax, depth);
+    assert(!rootBests.empty());
 
-      score >  SCORE_WIN_THRE ? std::cout << " ev " << "+V" << SCORE_WIN - score
-    : score < -SCORE_WIN_THRE ? std::cout << " ev " << "-V" << SCORE_WIN + score
-                              : std::cout << " ev " << score;
+    RootExtMove rem = *rootBests.crbegin();
+
+    assert(is_ok(rem.pv[0]));
+    assert(is_ok(rem.score));
+    assert(rem.depth > DEPTH_ZERO);
+
+    std::cout << "MESSAGE";
+
+    std::cout << " depth " << rem.depth << "-" << std::max(plyMax, rem.depth);
+
+      rem.score >  SCORE_WIN_THRE ? std::cout << " ev " << "+V" << SCORE_WIN - rem.score
+    : rem.score < -SCORE_WIN_THRE ? std::cout << " ev " << "-V" << SCORE_WIN + rem.score
+                                  : std::cout << " ev " << rem.score;
 
       nodeCnt >= 1000000000000 ? std::cout << " n " << nodeCnt / 1000000000000 << "t"
     : nodeCnt >= 1000000000    ? std::cout << " n " << nodeCnt / 1000000000 << "g"
@@ -334,11 +381,14 @@ void Search::print_message(int depth, Score score)
         std::cout << " tm " << time.elapsed() + 1;
     }
 
-    if (rootPv[0] != MOVE_NONE)
+    if (!is_empty(rem.pv))
     {
         std::cout << " pv";
-        for (auto i = 0; rootPv[i] != MOVE_NONE; )
-            std::cout << " " << rootPv[i++];
+        for (auto i = 0; rem.pv[i] != MOVE_NONE; ++i)
+        {
+            assert(is_ok(rem.pv[i]));
+            std::cout << " " << rem.pv[i];
+        }
     }
 
     std::cout << std::endl;

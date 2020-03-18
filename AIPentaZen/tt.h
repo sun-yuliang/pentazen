@@ -16,8 +16,7 @@
 // key          16 bit
 // move         16 bit
 // score        16 bit
-// generation   6 bit
-// bound type   2 bit
+// bound type   8 bit
 // depth        8 bit
 struct TTEntry {
     
@@ -67,7 +66,7 @@ public:
     TranspositionTable(const TranspositionTable&) = delete;
     TranspositionTable &operator=(const TranspositionTable&) = delete;
 
-    void clear() { memset(mem, 0, sizeof(mem)); }
+    void clear() { memset(mem, 0, TT_SIZE * sizeof(TTEntry)); }
     bool probe(TTEntry *&tte, const UInt64 key) const
     {
         tte = const_cast<TTEntry*>(&mem[key & (TT_SIZE - 1)]);

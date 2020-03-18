@@ -297,7 +297,7 @@ template <> inline int Board::query<OPP, DEC>(Piece p, Move m, Material mat) con
 inline Score Board::see_of(Move m) const
 {
     int iof, ion;
-    Score ret = SCORE_NULL;
+    Score ret = SCORE_ZERO;
 
     for (auto d = Direction(0); d != DIRECTION_NB; ++d)
     {
@@ -315,7 +315,7 @@ inline Score Board::see_of(Move m) const
 inline Score Board::evaluate() const
 {
     return pieceCnt > 0 ? (score[pieceCnt - 1][sideToMove] + score[pieceCnt][sideToMove]
-                         - score[pieceCnt - 1][oppoToMove] - score[pieceCnt][oppoToMove]) / 2 : SCORE_NULL;
+                         - score[pieceCnt - 1][oppoToMove] - score[pieceCnt][oppoToMove]) / 2 : SCORE_ZERO;
 }
 
 // Return static evaluation after doing move m. Side to move is swapped.
