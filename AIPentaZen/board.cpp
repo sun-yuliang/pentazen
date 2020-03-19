@@ -23,7 +23,8 @@
 
 NArray<int,   MOVE_CAPACITY,    DIRECTION_NB>  Board::indexOfTable;
 NArray<int,   MOVE_CAPACITY,    DIRECTION_NB>  Board::indexOnTable;
-NArray<Score, 16384>                           Board::seeScoreTable;
+NArray<Score, 16384>                           Board::scoreTable;
+NArray<Score, 16384>                           Board::seeTable;
 
 namespace {
 
@@ -47,6 +48,11 @@ constexpr int N2[16] = {
 constexpr Score ScoreHelper[MATERIAL_NB] = {
     SCORE_ZERO, SCORE_ZERO, SCORE_ZERO, B4Score, F3Score, 
     B3Score, F2Score, B2Score, F1Score, B1Score,
+};
+
+constexpr Score SeeHelper[MATERIAL_NB] = {
+    SCORE_ZERO, SCORE_ZERO, SCORE_ZERO, B4SeeScore, F3SeeScore, 
+    B3SeeScore, F2SeeScore, B2SeeScore, F1SeeScore, B1SeeScore,
 };
 
 // Helper functions
@@ -168,21 +174,36 @@ Board::Board()
                 indexOnTable[m][d] = index_on_helper(m, d);
             }
 
-    // Calculate see score table
-    seeScoreTable.fill(SCORE_ZERO);
+    // Calculate score table
+    scoreTable.fill(SCORE_ZERO);
     for (UInt16 i = 0; i != 16384; ++i)
     {
         for (auto m = B4; m <= B1; ++m)
             if (i & (1u << (m - 3)))
-                seeScoreTable[i] += ScoreHelper[m];
+                scoreTable[i] += ScoreHelper[m];
+
+        for (auto m = B4; m <= B1; ++m)
+            if (i & (1u << (m + 4)))
+                scoreTable[i] -= ScoreHelper[m];
+    }
+
+    // Calculate see table
+    seeTable.fill(SCORE_ZERO);
+    for (UInt16 i = 0; i != 16384; ++i)
+    {
+        for (auto m = B4; m <= B1; ++m)
+            if (i & (1u << (m - 3)))
+                seeTable[i] += SeeHelper[m];
 
         for (auto m = B4; m <= B1; ++m)
         {
-            // Do not add F3d score because we should get F3d from F3 packs
-            if (m == F3)
+            // Neglect B4d and F3d score because we do not use see value to
+            // generate or pick those moves
+            if (m == B4 || m == F3)
                 continue;
+
             if (i & (1u << (m + 4)))
-                seeScoreTable[i] -= ScoreHelper[m];
+                seeTable[i] -= SeeHelper[m];
         }
     }
 
@@ -230,7 +251,7 @@ void Board::line_update<INC>(Piece p, Move m, Direction d, const Interval &itv)
     {
         ele >>= 4;
         ++materialInc[p][mat];
-        score[pieceCnt][p] += ScoreHelper[mat] * LengthFactor[itv.length()];
+        score[pieceCnt][p] += ScoreHelper[mat];
 
         if (mat == F3)
             formF3 = true;
@@ -298,7 +319,7 @@ void Board::line_update<DEC>(Piece p, Move m, Direction d, const Interval &itv)
     {
         ele >>= 4;
         --materialInc[p][mat];
-        score[pieceCnt][p] -= ScoreHelper[mat] * LengthFactor[itv.length()];
+        score[pieceCnt][p] -= ScoreHelper[mat];
     }
 }
 
@@ -657,7 +678,7 @@ std::ostream &operator<<(std::ostream &os, Board &bd)
 #if 0
     // Display move list
     MoveGen mg;
-    Move move;
+    ExtMove em;
     int offset;
 
     if (bd.empty() || bd.check_wld_already() != PIECE_NONE)
@@ -667,9 +688,9 @@ std::ostream &operator<<(std::ostream &os, Board &bd)
     else
         mg.generate<DEFAULT>(bd);
 
-    std::cout << std::endl << mg << std::endl;
-    while ((move = mg.next_move(bd)) != MOVE_NONE)
-        std::cout << move << " ";
+    std::cout << std::endl;
+    while ((em = mg.next_move()).move != MOVE_NONE)
+        std::cout << em << " ";
 #endif
 #endif
 

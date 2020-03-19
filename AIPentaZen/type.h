@@ -11,7 +11,7 @@
 #pragma once
 
 #define NDEBUG
-#define VERSION "PentaZen v0.3.0.6 by Sun Yuliang"
+#define VERSION "PentaZen v0.3.0.7 by Sun Yuliang"
 
 #include <algorithm>
 #include <cassert>
@@ -117,15 +117,19 @@ enum Score : Int16 {
     SCORE_NONE      = 32002,
     SCORE_WIN_THRE  = SCORE_WIN - STACK_SIZE,
 
-    SCORE_F3D_BONUS = 1000,
+    DEFEND_F3_BONUS      = 1024,
+    DEFEND_43_BONUS      = 1024,
+    DEFEND_33_BONUS      = 512,
 
-    B4Score = 406,
-    F3Score = 406,
-    B3Score = 100,
-    F2Score = 100,
-    B2Score = 17,
-    F1Score = 17,
-    B1Score = 2
+    MoveCountPruningThre = 700,
+
+    B4Score = 334,      B4SeeScore = 1024,
+    F3Score = 334,      F3SeeScore = 1024,
+    B3Score = 100,      B3SeeScore = 256,
+    F2Score = 100,      F2SeeScore = 256,
+    B2Score = 11,       B2SeeScore = 16,
+    F1Score = 11,       F1SeeScore = 16,
+    B1Score = 3,        B1SeeScore = 1
 };
 
 enum Depth : UInt8 {
@@ -138,11 +142,6 @@ enum Depth : UInt8 {
 };
 
 static_assert(DEPTH_ITERATIVE_MIN <= DEPTH_ITERATIVE_MAX, "min iterative depth should not be greater than max iterative depth");
-
-constexpr double LengthFactor[21] = {
-    0.00, 0.00, 0.00, 0.00, 0.00, 1.00, 1.00, 1.00, 1.00, 1.00,
-    1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00
-};
 
 #define ENABLE_ADDITION_OPERATORS_ON(T)                                                                         \
 constexpr T operator+(T d1, T d2) { return static_cast<T>(static_cast<int>(d1) + static_cast<int>(d2)); }       \

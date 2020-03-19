@@ -124,6 +124,7 @@ public:
     int query(Piece p, Material m) const;
     int query_inc(Piece p, Material m) const;
     template <SideType, Operation> int query(Piece p, Move m, Material mat) const;
+    Score score_of(Move m) const;
     Score see_of(Move m) const;
     Score evaluate() const;
     Score evaluate(Move m) const;
@@ -136,7 +137,8 @@ private:
     // Helper tables
     static NArray<int,   MOVE_CAPACITY,    DIRECTION_NB>  indexOfTable;
     static NArray<int,   MOVE_CAPACITY,    DIRECTION_NB>  indexOnTable;
-    static NArray<Score, 16384>                           seeScoreTable;
+    static NArray<Score, 16384>                           scoreTable;
+    static NArray<Score, 16384>                           seeTable;
 
     // Data members
     Rule rule;
@@ -293,6 +295,24 @@ template <> inline int Board::query<OPP, DEC>(Piece p, Move m, Material mat) con
     return ret;
 }
 
+// Return score increment after doing the move.
+inline Score Board::score_of(Move m) const
+{
+    int iof, ion;
+    Score ret = SCORE_ZERO;
+
+    for (auto d = Direction(0); d != DIRECTION_NB; ++d)
+    {
+        iof = index_of(m, d);
+        ion = index_on(m, d);
+
+        ret += scoreTable[(see[sideToMove][iof][ion] >> 3) & 16383u];
+        ret -= scoreTable[(see[~sideToMove][iof][ion] >> 17) & 16383u];
+    }
+
+    return ret;
+}
+
 // Return see value of the move.
 inline Score Board::see_of(Move m) const
 {
@@ -304,8 +324,8 @@ inline Score Board::see_of(Move m) const
         iof = index_of(m, d);
         ion = index_on(m, d);
 
-        ret += seeScoreTable[(see[sideToMove][iof][ion] >> 3) & 16383u];
-        ret -= seeScoreTable[(see[~sideToMove][iof][ion] >> 17) & 16383u];
+        ret += seeTable[(see[sideToMove][iof][ion] >> 3) & 16383u];
+        ret -= seeTable[(see[~sideToMove][iof][ion] >> 17) & 16383u];
     }
 
     return ret;
@@ -318,10 +338,11 @@ inline Score Board::evaluate() const
                          - score[pieceCnt - 1][oppoToMove] - score[pieceCnt][oppoToMove]) / 2 : SCORE_ZERO;
 }
 
-// Return static evaluation after doing move m. Side to move is swapped.
+// Return static evaluation after doing move m. The evaluation is for the
+// swapped piece.
 inline Score Board::evaluate(Move m) const
 {
-    return score[pieceCnt][oppoToMove] - score[pieceCnt][sideToMove] - see_of(m) / 2;
+    return score[pieceCnt][oppoToMove] - score[pieceCnt][sideToMove] - score_of(m) / 2;
 }
 
 inline bool Board::is_quiet() const

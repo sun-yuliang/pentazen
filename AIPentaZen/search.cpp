@@ -34,7 +34,7 @@ inline void reset_pv(Pv &pv)
 Search::Search()
 {
     for(auto i = 0; i != DEPTH_NB; ++i)
-        FutilityMoveCounts[i] = std::min(int(round(5.4 * i + 1.6)), MAX_BRANCH);
+        FutilityMoveCounts[i] = std::min(int(4.07 * i + 1.86), MAX_BRANCH);
 }
 
 // Calculate the following search time limit
@@ -144,7 +144,7 @@ Move Search::search(Board &bd)
     int cnt = 1;
     mg.generate<DEFAULT>(bd);
 
-    while (mg.next_move(*this) != move)
+    while (mg.next_move().move != move)
         ++cnt;
 
     std::cout << "MESSAGE " << cnt << std::endl;
@@ -247,7 +247,8 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth)
             return alpha;
     }
 
-    Move move, bestMove, ttMove;
+    ExtMove em;
+    Move bestMove, ttMove;
     Score score, bestScore, ttScore;
     Depth extension, newDepth;
     Pv childPv;
@@ -275,10 +276,11 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth)
     mg.generate<DEFAULT>(bd);
 
     // Loop through all moves until no moves remain or a beta cutoff occurs
-    while ((move = mg.next_move()) != MOVE_NONE)
+    while ((em = mg.next_move()).move != MOVE_NONE)
     {
-        // Branch number pruning
-        if (++moveCnt > FutilityMoveCounts[depth])
+        // Move count based pruning
+        if (   ++moveCnt > FutilityMoveCounts[depth]
+            && em.score < MoveCountPruningThre)
             break;
 
         // Calculate extension
@@ -296,18 +298,17 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth)
         // Recursion
         ss[++ply].pv = &childPv;
 
-        // Use see value to get evaluation if the child node is leaf and board
-        // and move are both quiet
-        if (newDepth == DEPTH_ZERO && bd.is_quiet() && bd.is_quiet(move))
+        // Fast evaluate if the child node is leaf and board and move are both quiet
+        if (newDepth == DEPTH_ZERO && bd.is_quiet() && bd.is_quiet(em.move))
         {
             // Update search stats
             plyMax = std::max(ply, plyMax);
             ++nodeCnt;
-            score = -bd.evaluate(move);
+            score = -bd.evaluate(em.move);
         }
         else
         {
-            bd.do_move(move);
+            bd.do_move(em.move);
             score = -alphabeta(bd, -beta, -alpha, newDepth);
             bd.undo_move();
         }
@@ -324,8 +325,8 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth)
 
             if (score > alpha)
             {
-                bestMove = move;
-                update_pv(ss[ply].pv, move, ss[ply + 1].pv);
+                bestMove = em.move;
+                update_pv(ss[ply].pv, em.move, ss[ply + 1].pv);
 
                 // Update alpha. Always alpha < beta.
                 if (score < beta)

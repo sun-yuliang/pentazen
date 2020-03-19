@@ -103,12 +103,12 @@ template <> ExtMove MoveGen::generate<DEFEND_B4>(Board &bd)
 // Generate moves to defend opponent's F3 or form own B4 
 template <> ExtMove MoveGen::generate<DEFEND_F3>(Board &bd)
 {
-    // Pick F3d moves from F3 pack. Calling the query function may give wrong
-    // result. Add bonus score so that these moves can be picked first.
+    // Generate defending F3 moves from F3 pack. Calling the query function may
+    // give wrong result. Add bonus so that these moves can be picked first.
     for (auto &i : bd.F3Stack[bd.pieceCnt])
         for (auto &m : i.F3d)
             if (m != MOVE_NONE)
-                movelist.insert(m, bd.see_of(m) + SCORE_F3D_BONUS);
+                movelist.insert(m, bd.see_of(m) + DEFEND_F3_BONUS);
 
     for (auto &m : bd.mListStack[bd.pieceCnt])
         if (bd.query<US, INC>(bd.sideToMove, m, B4) > 0)
@@ -119,11 +119,11 @@ template <> ExtMove MoveGen::generate<DEFEND_F3>(Board &bd)
     return *begin();
 }
 
-// Generate all possible moves
+// Generate all possible moves with their see value
 template <> ExtMove MoveGen::generate<ALL>(Board &bd)
 {
     for (auto &m : bd.mListStack[bd.pieceCnt])
-        movelist.insert(m, bd.see_of(m));
+        movelist.insert(m, bd.see_of(m) + bonus(bd, m));
 
     assert(size() > 0);
 
@@ -151,17 +151,17 @@ template <> ExtMove MoveGen::generate<DEFAULT>(Board &bd)
 // MoveGen::next_move() is the most important method of the MoveGen class. It
 // returns a new move every time it is called until there are no more moves left,
 // picking the move with the highest score from a list of generated moves.
-Move MoveGen::next_move()
+ExtMove MoveGen::next_move()
 {
     assert(size() > 0);
 
     iterator bestIt;
-    Move bestMove;
+    ExtMove bestEm;
     bool bestFound = false;
 
     // No move remains
     if (current() == end())
-        return MOVE_NONE;
+        return {MOVE_NONE, SCORE_NONE};
 
     // Pick ttMove first if exists
     if (!picked && ttMove != MOVE_NONE) 
@@ -170,24 +170,24 @@ Move MoveGen::next_move()
                                                     { return em.move == ttMove; });
 
         // For some unknown reason, the ttMove may not exist in the move list.
-        // So we need to check if it can be found.
+        // So we need a further check.
         if (bestIt != end())
             bestFound = true;
     }
 
-    // Choose the move with the largest see score
+    // Choose the move with the largest see value
     if (!bestFound)
         bestIt = std::max_element(current(), end());
 
     assert(current() <= bestIt && bestIt < end());
 
-    bestMove = bestIt->move;
+    bestEm = *bestIt;
 
     // Swap the picked move ahead
     movelist.swap(current(), bestIt);
     ++picked;
 
-    return bestMove;
+    return bestEm;
 }
 
 std::ostream &operator<<(std::ostream &os, const MoveGen &mg)
