@@ -11,7 +11,7 @@
 #pragma once
 
 #define NDEBUG
-#define VERSION "PentaZen v0.3.0.8 by Sun Yuliang"
+#define VERSION "PentaZen v0.3.0.9 by Sun Yuliang"
 
 #include <algorithm>
 #include <cassert>
@@ -26,7 +26,7 @@ constexpr bool OUTPUT_MESSAGE           = 1;
 constexpr bool TIME_VARIANT_MESSAGE     = 1;
 constexpr bool ITERATIVE_MESSAGE        = 0;
 constexpr int  MIN_ITERATIVE_DEPTH      = 1;
-constexpr int  MAX_ITERATIVE_DEPTH      = 255;
+constexpr int  MAX_ITERATIVE_DEPTH      = 126;
 constexpr int  MAX_BRANCH               = 30;
 constexpr int  TT_SIZE                  = 1u << 25;
 
@@ -53,6 +53,8 @@ typedef uint32_t UInt32;
 typedef uint64_t UInt64;
 typedef UInt64   Key;
 
+static_assert(MIN_ITERATIVE_DEPTH <= MAX_ITERATIVE_DEPTH, "min iterative depth should not be greater than max iterative depth");
+static_assert(MAX_ITERATIVE_DEPTH <= 126, "max iterative depth exceeds our limit");
 static_assert(sizeof(int) == sizeof(Int32), "int should be 32 bits");
 
 enum Rule {
@@ -132,16 +134,15 @@ enum Score : Int16 {
     B1Score = 3,        B1SeeScore = 1
 };
 
-enum Depth : UInt8 {
+enum Depth : Int8 {
     ONE_PLY             = 1,
 
     DEPTH_ZERO          = 0,
     DEPTH_ITERATIVE_MIN = MIN_ITERATIVE_DEPTH,
     DEPTH_ITERATIVE_MAX = MAX_ITERATIVE_DEPTH,
-    DEPTH_NB            = STACK_SIZE
+    DEPTH_MAX           = 126,
+    DEPTH_NB            = 127
 };
-
-static_assert(DEPTH_ITERATIVE_MIN <= DEPTH_ITERATIVE_MAX, "min iterative depth should not be greater than max iterative depth");
 
 #define ENABLE_ADDITION_OPERATORS_ON(T)                                                                         \
 constexpr T operator+(T d1, T d2) { return static_cast<T>(static_cast<int>(d1) + static_cast<int>(d2)); }       \
@@ -158,6 +159,7 @@ inline T &operator--(T &d)        { return d = d - 1; }
 
 #define ENABLE_SCALAR_OPERATORS_ON(T)                                                                           \
 constexpr T operator*(T d, int i) { return static_cast<T>(static_cast<int>(d) * i); }                           \
+constexpr T operator*(int i, T d) { return static_cast<T>(static_cast<int>(d) * i); }                           \
 constexpr T operator/(T d, int i) { return static_cast<T>(static_cast<int>(d) / i); }                           \
 inline T &operator*=(T &d, int i) { return d = d * i; }                                                         \
 inline T &operator/=(T &d, int i) { return d = d / i; }
@@ -205,8 +207,8 @@ constexpr Piece operator~(Piece c)
 
 constexpr Direction operator~(Direction d)
 {
-    return d == D_RANK ? D_FILE
-         : d == D_FILE ? D_RANK
+    return d == D_RANK  ? D_FILE
+         : d == D_FILE  ? D_RANK
          : d == D_MDIAG ? D_ADIAG
          : d == D_ADIAG ? D_MDIAG : DIRECTION_NB;
 }

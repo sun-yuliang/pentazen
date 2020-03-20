@@ -237,7 +237,7 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth)
     plyMax = std::max(ply, plyMax);
     ++nodeCnt;
 
-    constexpr bool PvNode = NT == PV;
+    const bool PvNode = NT == PV;
     const bool rootNode = ply == 0;
     Piece piece;
     int offset;
@@ -257,8 +257,8 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth)
             return alpha;
     }
 
-    // Return static evaluation when depth reaches zero
-    if (depth <= DEPTH_ZERO)
+    // Return static evaluation when depth reaches zero or max depth
+    if (depth <= DEPTH_ZERO || ply >= DEPTH_MAX)
         return bd.evaluate();
 
     ExtMove em;
@@ -269,7 +269,7 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth)
     TTEntry *tte;
     Bound bound;
     int moveCnt;
-    bool ttHit, doFullSearch;
+    bool defendB4, quietBoard, ttHit, doFullDepthSearch;
 
     // Initialization
     bestMove = MOVE_NONE;
@@ -277,6 +277,8 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth)
     reset_pv(childPv);
     tte = nullptr;
     moveCnt = 0;
+    defendB4 = bd.query(bd.oppoToMove, B4) > 0;
+    quietBoard = bd.is_quiet();
 
     // Transposition table lookup
     ttHit = TT.probe(tte, bd.key);
@@ -293,9 +295,19 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth)
                             : (tte->bound() & BOUND_UPPER)))
         return ttScore;
 
-    // Skip early pruning if opponent has B4
-    if (bd.query(bd.oppoToMove, B4))
+    // Skip following pruning if opponent has B4
+    if (defendB4)
         goto moves_loop;
+
+    // Internal iterative deepening
+    if (depth >= 8 * ONE_PLY && !ttMove)
+    {
+        alphabeta<NT>(bd, alpha, beta, depth - 7 * ONE_PLY);
+
+        ttHit = TT.probe(tte, bd.key);
+        ttMove = ttHit ? tte->move() : MOVE_NONE;
+        ttScore = ttHit ? score_from_tt(tte->score(), ply) : SCORE_NONE;
+    }
 
 moves_loop:
 
@@ -315,7 +327,7 @@ moves_loop:
         extension = DEPTH_ZERO;
 
         // Extend one ply when opponent has B4
-        if (bd.query(bd.oppoToMove, B4))
+        if (defendB4)
             extension = ONE_PLY;
 
         // Calculate new depth for this move
@@ -323,11 +335,10 @@ moves_loop:
 
         assert(newDepth >= DEPTH_ZERO);
 
-        // Recursion
         ss[++ply].pv = &childPv;
 
-        // Fast evaluate if the child node is leaf and board and move are both quiet
-        if (newDepth == DEPTH_ZERO && bd.is_quiet() && bd.is_quiet(em.move))
+        // Fast evaluate if child node is leaf and both board and move are quiet
+        if (newDepth == DEPTH_ZERO && quietBoard && bd.is_quiet(em.move))
         {
             // Update search stats
             plyMax = std::max(ply, plyMax);
@@ -339,20 +350,49 @@ moves_loop:
         {
             bd.do_move(em.move);
 
-            // LMR Search
-            if (moveCnt > 1 && depth > 3 * ONE_PLY)
+            // LMR Search. Moves will be re-searched at full depth if fail high.
+            if (depth >= 3 * ONE_PLY && moveCnt > 1)
             {
-                // Naive reduction
-                Depth d = ttMove && moveCnt > 8 ? newDepth - 1 : newDepth;
+                Depth r = DEPTH_ZERO;
+
+                // Increase reduction for large move count
+                if (moveCnt > 8)
+                    r += moveCnt <= MAX_BRANCH ? ONE_PLY : 2 * ONE_PLY;
+
+                // Increase reduction for non-PV nodes
+                if (!PvNode)
+                    r += ONE_PLY;
+
+                // Increase reduction if ttMove exists
+                if (ttMove)
+                    r += ONE_PLY;
+
+                // Decrease reduction for exact PV nodes
+                if (PvNode && ttHit && tte->bound() == BOUND_EXACT)
+                    r -= ONE_PLY;
+
+                // Decrease reduction if either board or move is not quiet
+                if (!quietBoard || !bd.is_quiet(em.move))
+                    r -= ONE_PLY;
+
+                // Calculate reduced depth
+                Depth d = std::max(newDepth - std::max(r, DEPTH_ZERO), ONE_PLY);
 
                 score = -alphabeta<NonPV>(bd, -alpha - 1, -alpha, d);
 
-                doFullSearch = score > alpha;
+                doFullDepthSearch = score > alpha && d != newDepth;
             }
             else 
-                doFullSearch = true;
+                doFullDepthSearch = !PvNode || moveCnt > 1;
 
-            if (doFullSearch)
+            // Full depth search when LMR is skipped or fails high
+            if (doFullDepthSearch)
+                score = -alphabeta<NonPV>(bd, -alpha - 1, -alpha, newDepth);
+
+            // For PV nodes only, do a full PV search on the first move or after a fail
+            // high (in the latter case search only if value < beta), otherwise let the
+            // parent node fail low with value <= alpha and try another move.
+            if (PvNode && (moveCnt == 1 || (score > alpha && (rootNode || score < beta))))
                 score = -alphabeta<PV>(bd, -beta, -alpha, newDepth);
 
             bd.undo_move();
@@ -364,20 +404,21 @@ moves_loop:
         if (terminate)
             return bestScore;
 
+        // Alpha-beta pruning and update pv
         if (score > bestScore)
         {
             bestScore = score;
 
-            if (score > alpha)
+            if (bestScore > alpha)
             {
                 bestMove = em.move;
-                update_pv(ss[ply].pv, em.move, ss[ply + 1].pv);
 
-                // Update alpha. Always alpha < beta.
-                if (score < beta)
+                if (PvNode)
+                    update_pv(ss[ply].pv, em.move, ss[ply + 1].pv);
+
+                if (PvNode && score < beta)
                     alpha = score;
                 
-                // Fail high
                 else
                     break;
             }
@@ -387,6 +428,7 @@ moves_loop:
     // Store result in transposition table
     bound = bestScore >= beta     ? BOUND_LOWER
           : bestMove != MOVE_NONE ? BOUND_EXACT : BOUND_UPPER;
+
     tte->save(bd.key, bestMove, score_to_tt(bestScore, ply), bound, depth);
 
     assert(is_ok(bestScore));
