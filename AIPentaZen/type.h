@@ -11,7 +11,7 @@
 #pragma once
 
 #define NDEBUG
-#define VERSION "PentaZen v0.3.0.7 by Sun Yuliang"
+#define VERSION "PentaZen v0.3.0.8 by Sun Yuliang"
 
 #include <algorithm>
 #include <cassert>
@@ -62,7 +62,7 @@ enum Rule {
 };
 
 enum Move : UInt16 {
-    MOVE_NONE     = 0,
+    MOVE_NONE     = 0,  // must be 0
     MOVE_SIZE     = BOARD_SIDE * BOARD_SIDE,
     MOVE_CAPACITY = BOARD_SIDE_CAPACITY * BOARD_SIDE_CAPACITY
 };
@@ -102,11 +102,11 @@ enum Material {
     MATERIAL_NONE = 15
 };
 
-enum Bound : UInt8{
-    BOUND_NONE,
-    BOUND_UPPER,
-    BOUND_LOWER,
-    BOUND_EXACT
+enum Bound : UInt8 {
+    BOUND_NONE  = 0,
+    BOUND_UPPER = 1,
+    BOUND_LOWER = 2,
+    BOUND_EXACT = BOUND_UPPER | BOUND_LOWER
 };
 
 enum Score : Int16 {

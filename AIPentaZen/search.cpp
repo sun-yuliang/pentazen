@@ -28,6 +28,18 @@ inline void reset_pv(Pv &pv)
     pv[0] = MOVE_NONE;
 }
 
+inline Score score_to_tt(Score sc, Depth ply)
+{
+    return sc >  SCORE_WIN_THRE ? sc + ply
+         : sc < -SCORE_WIN_THRE ? sc - ply : sc;
+}
+
+inline Score score_from_tt(Score sc, Depth ply)
+{
+    return sc >  SCORE_WIN_THRE ? sc - ply
+         : sc < -SCORE_WIN_THRE ? sc + ply : sc;
+}
+
 } // namespace
 
 // Initialize various lookup tables
@@ -168,7 +180,7 @@ Move Search::iterative(Board &bd)
     while (depth <= DEPTH_ITERATIVE_MAX)
     {
         alphabeta_reset();
-        score = alphabeta(bd, -SCORE_INF, SCORE_INF, depth);
+        score = alphabeta<PV>(bd, -SCORE_INF, SCORE_INF, depth);
         rem.init(score, depth, rootPv);
 
         // Have not fully searched any child at the root node. Abort and stop.
@@ -210,6 +222,7 @@ Move Search::iterative(Board &bd)
 }
 
 // Search::alphabeta() is the search function for both PV and non-PV nodes
+template <NodeType NT>
 Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth)
 {
     // Check terminate
@@ -220,24 +233,21 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth)
     if (time.elapsed() > timeLimit)
         terminate = true;
 
-    const bool rootNode = ply == 0;
-    Piece piece;
-    int offset;
-
     // Update search stats
     plyMax = std::max(ply, plyMax);
     ++nodeCnt;
+
+    constexpr bool PvNode = NT == PV;
+    const bool rootNode = ply == 0;
+    Piece piece;
+    int offset;
 
     // Check for win/lose/draw
     if ((piece = bd.check_wld(offset)) != PIECE_NONE)
         return piece == bd.sideToMove ?  SCORE_WIN - ply - offset
              : piece == bd.oppoToMove ? -SCORE_WIN + ply + offset
              : piece == PIECE_DRAW    ?  SCORE_DRAW : SCORE_NONE;
-   
-    // Return static evaluation when depth reaches zero
-    if (depth <= DEPTH_ZERO)
-        return bd.evaluate();
-           
+
     // Victory distance pruning
     if (!rootNode)
     {
@@ -247,6 +257,10 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth)
             return alpha;
     }
 
+    // Return static evaluation when depth reaches zero
+    if (depth <= DEPTH_ZERO)
+        return bd.evaluate();
+
     ExtMove em;
     Move bestMove, ttMove;
     Score score, bestScore, ttScore;
@@ -255,7 +269,7 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth)
     TTEntry *tte;
     Bound bound;
     int moveCnt;
-    bool ttHit;
+    bool ttHit, doFullSearch;
 
     // Initialization
     bestMove = MOVE_NONE;
@@ -269,7 +283,21 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth)
     ttMove = rootNode && !rootBests.empty() ? rootBests.crbegin()->pv[0]
            : ttHit                          ? tte->move() : MOVE_NONE;
     ttScore = rootNode && !rootBests.empty() ? rootBests.crbegin()->score
-            : ttHit                          ? tte->score() : SCORE_NONE;
+            : ttHit                          ? score_from_tt(tte->score(), ply) : SCORE_NONE;
+    
+    // At non-PV nodes we check for an early TT cutoff
+    if (   !PvNode
+        &&  ttHit
+        &&  tte->depth() >= depth
+        && (ttScore >= beta ? (tte->bound() & BOUND_LOWER)
+                            : (tte->bound() & BOUND_UPPER)))
+        return ttScore;
+
+    // Skip early pruning if opponent has B4
+    if (bd.query(bd.oppoToMove, B4))
+        goto moves_loop;
+
+moves_loop:
 
     // Generate moves
     MoveGen mg(ttMove);
@@ -304,12 +332,29 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth)
             // Update search stats
             plyMax = std::max(ply, plyMax);
             ++nodeCnt;
+
             score = -bd.evaluate(em.move);
         }
         else
         {
             bd.do_move(em.move);
-            score = -alphabeta(bd, -beta, -alpha, newDepth);
+
+            // LMR Search
+            if (moveCnt > 1 && depth > 3 * ONE_PLY)
+            {
+                // Naive reduction
+                Depth d = ttMove && moveCnt > 8 ? newDepth - 1 : newDepth;
+
+                score = -alphabeta<NonPV>(bd, -alpha - 1, -alpha, d);
+
+                doFullSearch = score > alpha;
+            }
+            else 
+                doFullSearch = true;
+
+            if (doFullSearch)
+                score = -alphabeta<PV>(bd, -beta, -alpha, newDepth);
+
             bd.undo_move();
         }
 
@@ -342,7 +387,7 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth)
     // Store result in transposition table
     bound = bestScore >= beta     ? BOUND_LOWER
           : bestMove != MOVE_NONE ? BOUND_EXACT : BOUND_UPPER;
-    tte->save(bd.key, bestMove, bestScore, bound, depth);
+    tte->save(bd.key, bestMove, score_to_tt(bestScore, ply), bound, depth);
 
     assert(is_ok(bestScore));
 

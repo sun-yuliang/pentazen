@@ -12,6 +12,8 @@
 
 #include "board.h"
 
+enum NodeType { NonPV, PV };
+
 typedef NArray<Move, STACK_SIZE> Pv;
 
 // Stack struct keeps track of the information we need to remember from nodes
@@ -76,5 +78,6 @@ private:
 
     // Search functions
     Move iterative(Board &bd);
+    template <NodeType>
     Score alphabeta(Board &bd, Score alpha, Score beta, Depth depth);
 };
