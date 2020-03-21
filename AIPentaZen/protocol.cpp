@@ -38,39 +38,44 @@ void loop(Board &bd)
         std::cin >> cmd;
         to_upper(cmd);
 
-        // Piskvork commands. We do not check input validity in most cases.
+        // Piskvork commands.
         if (cmd == "START")
         {
             std::cin >> num;
             if (num != BOARD_SIDE)
-                std::cout << "ERROR unsupported size";
+                std::cout << "ERROR unsupported size" << std::endl;
+
             bd.reset();
+
             if (OUTPUT_MESSAGE)
-                std::cout << std::string("MESSAGE ") + VERSION << std::endl;
+                std::cout << std::string("MESSAGE ") + VERSION + " :-)" << std::endl;
             std::cout << "OK" << std::endl;
         }
 
         else if (cmd == "TURN")
         {
-            // Do not check coordinate validity. GUI should ensure that.
-            std::cin >> r >> comma >> f;
-            bd.do_move(r, f);
+            std::cin >> f >> comma >> r;
+
+            if (!is_ok(move = make_move(r, f)))
+                std::cout << "ERROR invalid input" << std::endl;
+
+            bd.do_move(move);
             move = ai.search(bd);
             bd.do_move(move);
-            std::cout << rank_of(move) << "," << file_of(move);
+
+            std::cout << file_of(move) << "," << rank_of(move) << std::endl;
         }
 
         else if (cmd == "BEGIN")
         {
             move = ai.search(bd);
             bd.do_move(move);
-            std::cout << rank_of(move) << "," << file_of(move);
+
+            std::cout << file_of(move) << "," << rank_of(move) << std::endl;
         }
 
         else if (cmd == "BOARD")
         {
-            // Do not check input validity. GUI should ensure that. Continuously
-            // placing two pieces of the same color is not supported.
             std::cin >> cmd;
             to_upper(cmd);
 
@@ -78,15 +83,21 @@ void loop(Board &bd)
             {
                 ss.clear();
                 ss << cmd;
-                ss >> r >> comma >> f >> comma >> num;
-                bd.do_move(r, f);
+                ss >> f >> comma >> r >> comma >> num;
+
+                if (!is_ok(move = make_move(r, f)))
+                    std::cout << "ERROR invalid input" << std::endl;
+
+                bd.do_move(move);
+
                 std::cin >> cmd;
                 to_upper(cmd);
             };
 
             move = ai.search(bd);
             bd.do_move(move);
-            std::cout << rank_of(move) << "," << file_of(move);
+
+            std::cout << file_of(move) << "," << rank_of(move) << std::endl;
         }
 
         else if (cmd == "INFO")
@@ -112,63 +123,55 @@ void loop(Board &bd)
                 std::cin >> num;
                 bd.set_rule(Rule(num));
             }
-            
-            else
-                continue;
         }
 
         else if (cmd == "END")
             break;
-        
+
         else if (cmd == "ABOUT")
-            std::cout << "name=\"PentaZen\", version=\"0.3.0\", author=\"Yuliang Sun\", country=\"China\"";
-        
+            std::cout << "name=\"PentaZen\", version=\"0.3.0\", author=\"Yuliang Sun\", country=\"China\"" << std::endl;
+
         else if (cmd == "RECTSTART")
-            std::cout << "ERROR rectangular board is not supported";
+            std::cout << "ERROR rectangular board is not supported" << std::endl;
 
         else if (cmd == "RESTART")
         {
             bd.reset();
-            std::cout << "OK";
+            std::cout << "OK" << std::endl;
         }
 
         else if (cmd == "TAKEBACK")
         {
             bd.undo_move();
-            std::cout << "OK";
+            std::cout << "OK" << std::endl;
         }
 
 #ifndef NDEBUG
         // Board test commands
         else if (cmd == "EXIT")
             break;
-            
+
         else if (cmd == "RST")
         {
             bd.reset();
-            std::cout << bd;
+            std::cout << bd << std::endl;
         }
 
         else if (cmd == "D")
         {
             std::cin >> cmd;
             bd.do_move(cmd);
-            std::cout << bd;
+            std::cout << bd << std::endl;
         }
 
         else if (cmd == "U")
         {
             bd.undo_move();
-            std::cout << bd;
+            std::cout << bd << std::endl;
         }
 
         else if (cmd == "P")
-            std::cout << bd;
+            std::cout << bd << std::endl;
 #endif
-
-        else
-            continue;
-
-        std::cout << std::endl;
     }
 }
