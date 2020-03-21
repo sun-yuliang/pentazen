@@ -459,15 +459,15 @@ void Search::print_message()
     : rem.score < -SCORE_WIN_THRE ? std::cout << " ev " << "-V" << SCORE_WIN + rem.score
                                   : std::cout << " ev " << rem.score;
 
-      nodeCnt >= 1000000000000 ? std::cout << " n " << nodeCnt / 1000000000000 << "t"
-    : nodeCnt >= 1000000000    ? std::cout << " n " << nodeCnt / 1000000000 << "g"
-    : nodeCnt >= 1000000       ? std::cout << " n " << nodeCnt / 1000000 << "m"
-    : nodeCnt >= 1000          ? std::cout << " n " << nodeCnt / 1000 << "k"
-                               : std::cout << " n " << nodeCnt;
+      nodeCnt >= 1000000000000 ? std::cout << " n " << (nodeCnt + 1) / 1000000000000 << "t"
+    : nodeCnt >= 1000000000    ? std::cout << " n " << (nodeCnt + 1) / 1000000000 << "g"
+    : nodeCnt >= 1000000       ? std::cout << " n " << (nodeCnt + 1) / 1000000 << "m"
+    : nodeCnt >= 1000          ? std::cout << " n " << (nodeCnt + 1) / 1000 << "k"
+                               : std::cout << " n " <<  nodeCnt + 1;
 
     if (TIME_VARIANT_MESSAGE)
     {
-        std::cout << " n/ms " << nodeCnt / (time.elapsed() + 1);  // add one to avoid divided by 0
+        std::cout << " n/ms " << (nodeCnt + 1) / (time.elapsed() + 1);  // add one to ensure positive
         std::cout << " tm " << time.elapsed() + 1;
     }
 

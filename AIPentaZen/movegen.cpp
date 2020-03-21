@@ -53,36 +53,19 @@ template <> ExtMove MoveGen::generate<WLD>(Board &bd)
     // oppo to move has several B4s, defend and lose
     if (bd.query(bd.oppoToMove, B4) >= 2)
     {
-        for (auto &m : bd.mListStack[bd.pieceCnt])
-            if (bd.query<OPP, DEC>(bd.sideToMove, m, B4) > 0)
-            {
-                movelist.insert(m, -SCORE_WIN + offset);
-                return *begin();
-            }
+        movelist.insert(bd.B4dStack[bd.pieceCnt], -SCORE_WIN + offset);
+        return *begin();
     }
 
-    // side to move has F3 and both do not have B4, form F4
+    // side to move has F3 and neither has B4, form F4
     if (bd.query(bd.sideToMove, F3) > 0 && bd.query(bd.oppoToMove, B4) == 0)
     {
-        if (bd.rule == RENJU && bd.sideToMove == BLACK)
-        {
-            for (auto &m : bd.mListStack[bd.pieceCnt])
-                if (    bd.query<US, INC>(bd.sideToMove, m, F4) == 1
-                     && bd.query<US, INC>(bd.sideToMove, m, B4) == 0)
-                {
-                    movelist.insert(m, SCORE_WIN - offset);
-                    return *begin();
-                }
-        }
-        else
-        {
-            for (auto &m : bd.mListStack[bd.pieceCnt])
-                if (bd.query<US, INC>(bd.sideToMove, m, F4) > 0)
-                {
-                    movelist.insert(m, SCORE_WIN - offset);
-                    return *begin();
-                }
-        }
+        for (auto &i : bd.F3Stack[bd.pieceCnt])
+            if (i.piece == bd.sideToMove)
+            {
+                movelist.insert(i.F4a[0], SCORE_WIN - offset);
+                return *begin();
+            }
     }
 
     // Should not reach here since the winning or losing move must exist 

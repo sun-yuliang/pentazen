@@ -125,12 +125,12 @@ enum Score : Int16 {
 
     MoveCountPruningThre = 700,
 
-    B4Score = 334,      B4SeeScore = 1024,
-    F3Score = 334,      F3SeeScore = 1024,
+    B4Score = 377,      B4SeeScore = 1024,
+    F3Score = 377,      F3SeeScore = 1024,
     B3Score = 100,      B3SeeScore = 256,
     F2Score = 100,      F2SeeScore = 256,
-    B2Score = 11,       B2SeeScore = 16,
-    F1Score = 11,       F1SeeScore = 16,
+    B2Score = 21,       B2SeeScore = 16,
+    F1Score = 22,       F1SeeScore = 16,
     B1Score = 3,        B1SeeScore = 1
 };
 

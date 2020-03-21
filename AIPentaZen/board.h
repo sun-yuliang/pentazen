@@ -118,9 +118,9 @@ public:
 
     // other functions
     void reset();
-    void set_rule(Rule r);
     bool empty() const;
     bool is_empty(Move m) const;
+    void set_rule(Rule r);
     int query(Piece p, Material m) const;
     int query_inc(Piece p, Material m) const;
     template <SideType, Operation> int query(Piece p, Move m, Material mat) const;
@@ -182,6 +182,21 @@ private:
 
 std::ostream &operator<<(std::ostream &os, const Board &bd);
 
+inline bool Board::empty() const
+{
+    return pieceCnt == 0;
+}
+
+inline bool Board::is_empty(Move m) const
+{
+    return board[m] == EMPTY;
+}
+
+inline void Board::set_rule(Rule r)
+{
+    rule = r;
+}
+
 inline int Board::index_of(Move m, Direction d) const
 {
     return indexOfTable[m][d];
@@ -202,21 +217,6 @@ inline void Board::restore_vectorBoard(Move m)
 {
     for (auto d = Direction(0); d != DIRECTION_NB; ++d)
         reset_bit<UInt32>(vectorBoard[sideToMove][index_of(m, d)], index_on(m, d));
-}
-
-inline void Board::set_rule(Rule r)
-{
-    rule = r;
-}
-
-inline bool Board::empty() const
-{
-    return pieceCnt == 0;
-}
-
-inline bool Board::is_empty(Move m) const
-{
-    return board[m] == EMPTY;
 }
 
 inline int Board::query_vectorBoard(Piece p, int vind, const Interval &itv) const
