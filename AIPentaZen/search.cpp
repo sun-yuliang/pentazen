@@ -12,11 +12,13 @@
 #include "search.h"
 #include "tt.h"
 
-namespace {
-
+// Global transposition table
 TranspositionTable TT;
 
-int FutilityMoveCounts[DEPTH_NB];
+namespace {
+
+int FutilityMoveCounts[DEPTH_NB];   // [depth]
+Depth Reductions[2][DEPTH_NB][MOVE_SIZE];    // [pv][depth][moveCnt]
 
 constexpr bool is_empty(const Pv &pv)
 {
@@ -45,8 +47,17 @@ inline Score score_from_tt(Score sc, Depth ply)
 // Initialize various lookup tables
 Search::Search()
 {
-    for(auto i = 0; i != DEPTH_NB; ++i)
+    for (auto i = 0; i != DEPTH_NB; ++i)
         FutilityMoveCounts[i] = std::min(int(4.07 * i + 1.86), MAX_BRANCH);
+
+    for (auto d = 1; d != DEPTH_NB; ++d)
+        for (auto mc = 1; mc != MOVE_SIZE; ++mc)
+        {
+            double r = log(d) * log(mc) / 2;
+
+            Reductions[NonPV][d][mc] = Depth(static_cast<int>(round(r)));
+            Reductions[PV][d][mc] = std::max(Reductions[NonPV][d][mc] - 1, DEPTH_ZERO);
+        }
 }
 
 // Calculate the following search time limit
@@ -180,7 +191,7 @@ Move Search::iterative(Board &bd)
     while (depth <= DEPTH_ITERATIVE_MAX)
     {
         alphabeta_reset();
-        score = alphabeta<PV>(bd, -SCORE_INF, SCORE_INF, depth);
+        score = alphabeta<PV>(bd, -SCORE_INF, SCORE_INF, depth, false);
         rem.init(score, depth, rootPv);
 
         // Have not fully searched any child at the root node. Abort and stop.
@@ -223,7 +234,7 @@ Move Search::iterative(Board &bd)
 
 // Search::alphabeta() is the search function for both PV and non-PV nodes
 template <NodeType NT>
-Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth)
+Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool cutNode)
 {
     // Check terminate
     if (terminate)
@@ -302,7 +313,7 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth)
     // Internal iterative deepening
     if (depth >= 8 * ONE_PLY && !ttMove)
     {
-        alphabeta<NT>(bd, alpha, beta, depth - 7 * ONE_PLY);
+        alphabeta<NT>(bd, alpha, beta, depth - 7 * ONE_PLY, cutNode);
 
         ttHit = TT.probe(tte, bd.key);
         ttMove = ttHit ? tte->move() : MOVE_NONE;
@@ -353,32 +364,23 @@ moves_loop:
             // LMR Search. Moves will be re-searched at full depth if fail high.
             if (depth >= 3 * ONE_PLY && moveCnt > 1)
             {
-                Depth r = DEPTH_ZERO;
+                Depth r = Reductions[PvNode][depth][moveCnt];
+                
+                if (bd.is_quiet(em.move))
+                {
+                    // Decrease reduction for exact PV nodes
+                    if (PvNode && ttHit && tte->bound() == BOUND_EXACT)
+                        r -= ONE_PLY;
 
-                // Increase reduction for large move count
-                if (moveCnt > 8)
-                    r += moveCnt <= MAX_BRANCH ? ONE_PLY : 2 * ONE_PLY;
-
-                // Increase reduction for non-PV nodes
-                if (!PvNode)
-                    r += ONE_PLY;
-
-                // Increase reduction if ttMove exists
-                if (ttMove)
-                    r += ONE_PLY;
-
-                // Decrease reduction for exact PV nodes
-                if (PvNode && ttHit && tte->bound() == BOUND_EXACT)
-                    r -= ONE_PLY;
-
-                // Decrease reduction if either board or move is not quiet
-                if (!quietBoard || !bd.is_quiet(em.move))
-                    r -= ONE_PLY;
+                    // Increase reduction for cut nodes
+                    if (cutNode)
+                        r += 2 * ONE_PLY;
+                }
 
                 // Calculate reduced depth
                 Depth d = std::max(newDepth - std::max(r, DEPTH_ZERO), ONE_PLY);
 
-                score = -alphabeta<NonPV>(bd, -alpha - 1, -alpha, d);
+                score = -alphabeta<NonPV>(bd, -alpha - 1, -alpha, d, true);
 
                 doFullDepthSearch = score > alpha && d != newDepth;
             }
@@ -387,13 +389,13 @@ moves_loop:
 
             // Full depth search when LMR is skipped or fails high
             if (doFullDepthSearch)
-                score = -alphabeta<NonPV>(bd, -alpha - 1, -alpha, newDepth);
+                score = -alphabeta<NonPV>(bd, -alpha - 1, -alpha, newDepth, !cutNode);
 
             // For PV nodes only, do a full PV search on the first move or after a fail
             // high (in the latter case search only if value < beta), otherwise let the
             // parent node fail low with value <= alpha and try another move.
             if (PvNode && (moveCnt == 1 || (score > alpha && (rootNode || score < beta))))
-                score = -alphabeta<PV>(bd, -beta, -alpha, newDepth);
+                score = -alphabeta<PV>(bd, -beta, -alpha, newDepth, false);
 
             bd.undo_move();
         }

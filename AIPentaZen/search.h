@@ -79,5 +79,5 @@ private:
     // Search functions
     Move iterative(Board &bd);
     template <NodeType>
-    Score alphabeta(Board &bd, Score alpha, Score beta, Depth depth);
+    Score alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool cutNode);
 };

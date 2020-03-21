@@ -12,6 +12,7 @@
 #include <string>
 
 #include "board.h"
+#include "tt.h"
 
 #ifndef NDEBUG
 #include "movegen.h"
@@ -20,6 +21,8 @@
 // #include "maintable_20f.h"
 #include "maintable_15f.h"
 #include "maintable_15r.h"
+
+extern TranspositionTable TT;
 
 NArray<int,   MOVE_CAPACITY,    DIRECTION_NB>  Board::indexOfTable;
 NArray<int,   MOVE_CAPACITY,    DIRECTION_NB>  Board::indexOnTable;
@@ -590,6 +593,9 @@ void Board::reset()
             for (Move m = Move(0); m != MOVE_CAPACITY; ++m)
                 if (is_ok(m))
                     line_update<INC>(p, m, ~d, interval[p][index_of(m, ~d)][index_on(m, ~d)]);
+
+    // Reset transposition table
+    TT.clear();
 }
 
 // Print the board for test and debug.
