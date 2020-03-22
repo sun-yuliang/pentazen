@@ -17,8 +17,10 @@ TranspositionTable TT;
 
 namespace {
 
-int FutilityMoveCounts[DEPTH_NB];   // [depth]
-Depth Reductions[2][DEPTH_NB][MOVE_SIZE];    // [pv][depth][moveCnt]
+int FutilityMoveCount[DEPTH_NB];                // [depth]
+int FutilityMargin[MAX_FUTILITY_DEPTH + 1];     // [depth]
+int RazoringMargin[MAX_FUTILITY_DEPTH + 1];     // [depth]
+Depth Reduction[2][DEPTH_NB][MOVE_SIZE];        // [pv][depth][moveCnt]
 
 constexpr bool is_empty(const Pv &pv)
 {
@@ -48,15 +50,21 @@ inline Score score_from_tt(Score sc, Depth ply)
 Search::Search()
 {
     for (auto i = 0; i != DEPTH_NB; ++i)
-        FutilityMoveCounts[i] = std::min(int(4.91 * i - 1.2), MAX_BRANCH);
+        FutilityMoveCount[i] = std::min(int(4.91 * i - 1.2), MAX_BRANCH);
+
+    for (auto i = 0; i != MAX_FUTILITY_DEPTH + 1; ++i)
+        FutilityMargin[i] = round(24.40 * i + 115.93);
+
+    for (auto i = 0; i != MAX_FUTILITY_DEPTH + 1; ++i)
+        RazoringMargin[i] = round(17.80 * i + 130.20);
 
     for (auto d = 1; d != DEPTH_NB; ++d)
         for (auto mc = 1; mc != MOVE_SIZE; ++mc)
         {
             double r = log(d) * log(mc) / 2;
 
-            Reductions[NonPV][d][mc] = Depth(static_cast<int>(round(r)));
-            Reductions[PV][d][mc] = std::max(Reductions[NonPV][d][mc] - 1, DEPTH_ZERO);
+            Reduction[NonPV][d][mc] = Depth(static_cast<int>(round(r)));
+            Reduction[PV][d][mc] = std::max(Reduction[NonPV][d][mc] - 1, DEPTH_ZERO);
         }
 }
 
@@ -160,27 +168,49 @@ Move Search::search(Board &bd)
     }
 
     // Start searching!
-    Move move = iterative(bd);
+    iterative(bd);
 
 #if 0
-    // Branch number
+    // Branch number stat
     int cnt = 1;
     mg.generate<DEFAULT>(bd);
 
-    while (mg.next_move().move != move)
+    while (mg.next_move().move != rootBests.crbegin()->pv[0]);
         ++cnt;
 
     std::cout << "MESSAGE " << cnt << std::endl;
 #endif
 
-    return move;
+#if 0
+    // Futility margin stat
+    Score s = rootBests.crbegin()->score;
+    Score ev = bd.evaluate();
+
+    if (   -SCORE_WIN_THRE < s && s < SCORE_WIN_THRE
+        && -SCORE_WIN_THRE < ev && ev < SCORE_WIN_THRE
+        && ev >= s)
+        std::cout << "MESSAGE " << ev - s << std::endl;
+#endif
+
+#if 0
+    // Razoring margin stat
+    Score s = rootBests.crbegin()->score;
+    Score ev = bd.evaluate();
+
+    if (   -SCORE_WIN_THRE < s && s < SCORE_WIN_THRE
+        && -SCORE_WIN_THRE < ev && ev < SCORE_WIN_THRE
+        && ev <= s)
+        std::cout << "MESSAGE " << s - ev << std::endl;
+#endif
+
+    return rootBests.crbegin()->pv[0];
 }
 
 // Search::iterative() contains iterative deepening loop. It calls the alphabeta
 // search repeatedly with increasing depth. The starting and ending depth is set
 // by DEPTH_ITERATIVE_MIN and DEPTH_ITERATIVE_MAX. If the starting depth is too
 // large and the time limit is not enough, we will not get any valid move.
-Move Search::iterative(Board &bd)
+void Search::iterative(Board &bd)
 {
     RootExtMove rem;
     Score score;
@@ -228,8 +258,6 @@ Move Search::iterative(Board &bd)
     }
 
     assert(rootBests.size() > 0);
-
-    return rootBests.crbegin()->pv[0];
 }
 
 // Search::alphabeta() is the search function for both PV and non-PV nodes
@@ -274,13 +302,13 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool cu
 
     ExtMove em;
     Move bestMove, ttMove;
-    Score score, bestScore, ttScore;
+    Score score, bestScore, ttScore, staticScore;
     Depth extension, newDepth;
     Pv childPv;
     TTEntry *tte;
     Bound bound;
     int moveCnt;
-    bool defendB4, quietBoard, ttHit, doFullDepthSearch;
+    bool defendB4, quietBoard, quietMove, ttHit, doFullDepthSearch;
 
     // Initialization
     bestMove = MOVE_NONE;
@@ -306,12 +334,32 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool cu
                             : (tte->bound() & BOUND_UPPER)))
         return ttScore;
 
-    // Skip following pruning if opponent has B4
+    // Skip to the loop if opponent has B4
     if (defendB4)
         goto moves_loop;
 
+    // Static evaluation
+    staticScore = bd.evaluate();
+
+    // Check if the score in TT is more accurate
+    if (    ttHit 
+        && (tte->bound() & (ttScore > staticScore ? BOUND_LOWER : BOUND_UPPER)))
+        staticScore = ttScore;
+
+    // Extended Razoring
+    if (   !rootNode
+        &&  depth <= MAX_RAZORING_DEPTH
+        &&  staticScore + RazoringMargin[depth] <= alpha)
+        return staticScore;
+
+    // Extended futility pruning
+    if (   !rootNode
+        &&  depth <= MAX_FUTILITY_DEPTH
+        &&  staticScore - FutilityMargin[depth] >= beta)
+        return staticScore;
+
     // Internal iterative deepening
-    if (depth >= 8 * ONE_PLY && !ttMove)
+    if (depth >= MIN_IID_DEPTH && !ttMove)
     {
         alphabeta<NT>(bd, alpha, beta, depth - 7 * ONE_PLY, cutNode);
 
@@ -330,9 +378,11 @@ moves_loop:
     while ((em = mg.next_move()).move != MOVE_NONE)
     {
         // Move count based pruning
-        if (   ++moveCnt > FutilityMoveCounts[depth]    // This is actually meaningless
+        if (   ++moveCnt > FutilityMoveCount[depth]    // This is actually meaningless
             && em.score < MoveCountPruningThre)
             break;
+
+        quietMove = bd.is_quiet(em.move);
 
         // Calculate extension
         extension = DEPTH_ZERO;
@@ -349,7 +399,7 @@ moves_loop:
         ss[++ply].pv = &childPv;
 
         // Fast evaluate if child node is leaf and both board and move are quiet
-        if (newDepth == DEPTH_ZERO && quietBoard && bd.is_quiet(em.move))
+        if (newDepth == DEPTH_ZERO && quietBoard && quietMove) 
         {
             // Update search stats
             plyMax = std::max(ply, plyMax);
@@ -362,11 +412,11 @@ moves_loop:
             bd.do_move(em.move);
 
             // LMR Search. Moves will be re-searched at full depth if fail high.
-            if (depth >= 3 * ONE_PLY && moveCnt > 1)
+            if (depth >= MIN_LMR_DEPTH && moveCnt > 1)
             {
-                Depth r = Reductions[PvNode][depth][moveCnt];
+                Depth r = Reduction[PvNode][depth][moveCnt];
                 
-                if (bd.is_quiet(em.move))
+                if (quietMove)
                 {
                     // Decrease reduction for exact PV nodes
                     if (PvNode && ttHit && tte->bound() == BOUND_EXACT)

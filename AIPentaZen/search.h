@@ -77,7 +77,7 @@ private:
     void print_message();
 
     // Search functions
-    Move iterative(Board &bd);
+    void iterative(Board &bd);
     template <NodeType>
     Score alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool cutNode);
 };
