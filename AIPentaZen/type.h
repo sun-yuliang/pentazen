@@ -53,8 +53,8 @@ typedef uint32_t UInt32;
 typedef uint64_t UInt64;
 typedef UInt64   Key;
 
-static_assert(MIN_ITERATIVE_DEPTH <= MAX_ITERATIVE_DEPTH, "min iterative depth should not be greater than max iterative depth");
-static_assert(MAX_ITERATIVE_DEPTH <= 126, "max iterative depth exceeds our limit");
+static_assert(MIN_ITERATIVE_DEPTH <= MAX_ITERATIVE_DEPTH, "max iterative depth should be larger than min iterative depth");
+static_assert(MAX_ITERATIVE_DEPTH <= 126, "max iterative depth should not exceed our limit");
 static_assert(sizeof(int) == sizeof(Int32), "int should be 32 bits");
 
 enum Rule {
@@ -119,14 +119,11 @@ enum Score : Int16 {
     SCORE_NONE      = 32002,
     SCORE_WIN_THRE  = SCORE_WIN - STACK_SIZE,
 
-    DEFEND_F3_BONUS      = 1024,
-    DEFEND_43_BONUS      = 1024,
-    DEFEND_33_BONUS      = 512,
+    DEFEND_F3_BONUS      = 2048,
+    MoveCountPruningThre = 12,
 
-    MoveCountPruningThre = 700,
-
-    B4Score = 377,      B4SeeScore = 1024,
-    F3Score = 377,      F3SeeScore = 1024,
+    B4Score = 377,      B4SeeScore = 2048,
+    F3Score = 377,      F3SeeScore = 2048,
     B3Score = 100,      B3SeeScore = 256,
     F2Score = 100,      F2SeeScore = 256,
     B2Score = 21,       B2SeeScore = 16,

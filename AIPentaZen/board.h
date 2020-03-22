@@ -298,17 +298,11 @@ template <> inline int Board::query<OPP, DEC>(Piece p, Move m, Material mat) con
 // Return score increment after doing the move.
 inline Score Board::score_of(Move m) const
 {
-    int iof, ion;
     Score ret = SCORE_ZERO;
 
     for (auto d = Direction(0); d != DIRECTION_NB; ++d)
-    {
-        iof = index_of(m, d);
-        ion = index_on(m, d);
-
-        ret += scoreTable[(see[sideToMove][iof][ion] >> 3) & 16383u];
-        ret -= scoreTable[(see[~sideToMove][iof][ion] >> 17) & 16383u];
-    }
+        ret += scoreTable[get_bits<UInt32>(see[sideToMove][index_of(m, d)][index_on(m, d)], 3, 17)]
+             - scoreTable[get_bits<UInt32>(see[oppoToMove][index_of(m, d)][index_on(m, d)], 17, 31)];
 
     return ret;
 }
@@ -316,17 +310,11 @@ inline Score Board::score_of(Move m) const
 // Return see value of the move.
 inline Score Board::see_of(Move m) const
 {
-    int iof, ion;
     Score ret = SCORE_ZERO;
 
     for (auto d = Direction(0); d != DIRECTION_NB; ++d)
-    {
-        iof = index_of(m, d);
-        ion = index_on(m, d);
-
-        ret += seeTable[(see[sideToMove][iof][ion] >> 3) & 16383u];
-        ret -= seeTable[(see[~sideToMove][iof][ion] >> 17) & 16383u];
-    }
+        ret += seeTable[get_bits<UInt32>(see[sideToMove][index_of(m, d)][index_on(m, d)], 3, 17)]
+             - seeTable[get_bits<UInt32>(see[oppoToMove][index_of(m, d)][index_on(m, d)], 17, 31)];
 
     return ret;
 }

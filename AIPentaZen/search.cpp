@@ -48,7 +48,7 @@ inline Score score_from_tt(Score sc, Depth ply)
 Search::Search()
 {
     for (auto i = 0; i != DEPTH_NB; ++i)
-        FutilityMoveCounts[i] = std::min(int(4.07 * i + 1.86), MAX_BRANCH);
+        FutilityMoveCounts[i] = std::min(int(4.91 * i - 1.2), MAX_BRANCH);
 
     for (auto d = 1; d != DEPTH_NB; ++d)
         for (auto mc = 1; mc != MOVE_SIZE; ++mc)
@@ -188,7 +188,7 @@ Move Search::iterative(Board &bd)
     bool stopSearch = false;
     bool validResult = true;
 
-    while (depth <= DEPTH_ITERATIVE_MAX)
+    while (true)
     {
         alphabeta_reset();
         score = alphabeta<PV>(bd, -SCORE_INF, SCORE_INF, depth, false);
@@ -217,7 +217,7 @@ Move Search::iterative(Board &bd)
         if (ITERATIVE_MESSAGE)
             print_message();
 
-        if (!stopSearch)
+        if (!stopSearch && depth < DEPTH_ITERATIVE_MAX)
             ++depth;
         else
         {
@@ -297,7 +297,7 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool cu
            : ttHit                          ? tte->move() : MOVE_NONE;
     ttScore = rootNode && !rootBests.empty() ? rootBests.crbegin()->score
             : ttHit                          ? score_from_tt(tte->score(), ply) : SCORE_NONE;
-    
+
     // At non-PV nodes we check for an early TT cutoff
     if (   !PvNode
         &&  ttHit
@@ -330,7 +330,7 @@ moves_loop:
     while ((em = mg.next_move()).move != MOVE_NONE)
     {
         // Move count based pruning
-        if (   ++moveCnt > FutilityMoveCounts[depth]
+        if (   ++moveCnt > FutilityMoveCounts[depth]    // This is actually meaningless
             && em.score < MoveCountPruningThre)
             break;
 
@@ -453,7 +453,7 @@ void Search::print_message()
 
     std::cout << "MESSAGE";
 
-    std::cout << " depth " << rem.depth << "-" << std::max(plyMax, rem.depth);
+    std::cout << " dep " << rem.depth << "-" << std::max(plyMax, rem.depth);
 
       rem.score >  SCORE_WIN_THRE ? std::cout << " ev " << "+V" << SCORE_WIN - rem.score
     : rem.score < -SCORE_WIN_THRE ? std::cout << " ev " << "-V" << SCORE_WIN + rem.score

@@ -106,7 +106,7 @@ template <> ExtMove MoveGen::generate<DEFEND_F3>(Board &bd)
 template <> ExtMove MoveGen::generate<ALL>(Board &bd)
 {
     for (auto &m : bd.mListStack[bd.pieceCnt])
-        movelist.insert(m, bd.see_of(m) + bonus(bd, m));
+        movelist.insert(m, bd.see_of(m));
 
     assert(size() > 0);
 
