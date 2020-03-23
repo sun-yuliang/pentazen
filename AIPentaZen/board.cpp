@@ -480,6 +480,13 @@ void Board::do_move(Move m)
     oppoToMove = ~oppoToMove;
 }
 
+void Board::do_null_move()
+{
+    sideToMove = ~sideToMove;
+    oppoToMove = ~oppoToMove;
+    nullMoveIndex = pieceCnt;
+}
+
 void Board::undo_move()
 {
     assert(0 < pieceCnt && pieceCnt <= MOVE_SIZE);
@@ -494,6 +501,13 @@ void Board::undo_move()
     restore_interval(m);
     materialInc.fill(0);
     key ^= Zobrist[sideToMove][m];
+}
+
+void Board::undo_null_move()
+{
+    sideToMove = ~sideToMove;
+    oppoToMove = ~oppoToMove;
+    nullMoveIndex = -1;
 }
 
 // Return the winning/losing/drawing piece if the game is already over. Else
@@ -562,6 +576,7 @@ void Board::reset()
     sideToMove = BLACK;
     oppoToMove = ~sideToMove;
     key = 0u;
+    nullMoveIndex = -1;
 
     // Fill these arrays with zeros
     material.fill(0);

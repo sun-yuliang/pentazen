@@ -114,7 +114,9 @@ public:
     void do_move(Move m);
     void do_move(int r, int f);
     void do_move(const std::string &s);
+    void do_null_move();
     void undo_move();
+    void undo_null_move();
 
     // other functions
     void reset();
@@ -132,6 +134,7 @@ public:
     bool is_quiet(Move m) const;
     Piece check_wld_already() const;
     Piece check_wld(int &offset) const;
+    bool can_do_null_move() const;
 
 private:
     // Helper tables
@@ -146,6 +149,7 @@ private:
     Piece sideToMove;
     Piece oppoToMove;
     UInt64 key;
+    int nullMoveIndex;
 
     // High level helpers
     int index_of(Move m, Direction d) const;
@@ -322,8 +326,16 @@ inline Score Board::see_of(Move m) const
 // Return static evaluation for side to move
 inline Score Board::evaluate() const
 {
-    return pieceCnt > 0 ? (score[pieceCnt - 1][sideToMove] + score[pieceCnt][sideToMove]
-                         - score[pieceCnt - 1][oppoToMove] - score[pieceCnt][oppoToMove]) / 2 : SCORE_ZERO;
+    if (pieceCnt == 0)
+        return SCORE_ZERO;
+
+    else if (pieceCnt == nullMoveIndex + 1)
+        return (score[pieceCnt - 2][sideToMove] + score[pieceCnt][sideToMove]
+              - score[pieceCnt - 2][oppoToMove] - score[pieceCnt][oppoToMove]) / 2;
+
+    else
+        return (score[pieceCnt - 1][sideToMove] + score[pieceCnt][sideToMove]
+              - score[pieceCnt - 1][oppoToMove] - score[pieceCnt][oppoToMove]) / 2;
 }
 
 // Return static evaluation after doing move m. The evaluation is for the
@@ -343,4 +355,9 @@ inline bool Board::is_quiet(Move m) const
 {
     return query<US, INC>(sideToMove, m, B4) 
         || query<US, INC>(sideToMove, m, F3) ? false : true;
+}
+
+inline bool Board::can_do_null_move() const
+{
+    return nullMoveIndex == -1 && pieceCnt > 1;
 }

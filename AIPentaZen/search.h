@@ -19,7 +19,11 @@ typedef NArray<Move, STACK_SIZE> Pv;
 // Stack struct keeps track of the information we need to remember from nodes
 // shallower to deeper in the tree during the search
 struct SearchStack {
+
+    SearchStack() : pv(nullptr), staticScore(SCORE_NONE) { }
+
     Pv *pv;
+    Score staticScore;
 };
 
 // RootExtMove struct is a score-depth-pv triple for root nodes.

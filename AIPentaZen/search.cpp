@@ -20,7 +20,7 @@ namespace {
 int FutilityMoveCount[DEPTH_NB];                // [depth]
 int FutilityMargin[MAX_FUTILITY_DEPTH + 1];     // [depth]
 int RazoringMargin[MAX_FUTILITY_DEPTH + 1];     // [depth]
-Depth Reduction[2][DEPTH_NB][MOVE_SIZE];        // [pv][depth][moveCnt]
+Depth Reduction[2][2][DEPTH_NB][MOVE_SIZE];     // [pv][improving][depth][moveCnt]
 
 constexpr bool is_empty(const Pv &pv)
 {
@@ -58,14 +58,18 @@ Search::Search()
     for (auto i = 0; i != MAX_FUTILITY_DEPTH + 1; ++i)
         RazoringMargin[i] = round(17.80 * i + 130.20);
 
-    for (auto d = 1; d != DEPTH_NB; ++d)
-        for (auto mc = 1; mc != MOVE_SIZE; ++mc)
-        {
-            double r = log(d) * log(mc) / 2;
+    for (auto imp = 0; imp != 2; ++imp)
+        for (auto d = 1; d != DEPTH_NB; ++d)
+            for (auto mc = 1; mc != MOVE_SIZE; ++mc)
+            {
+                double r = log(d) * log(mc) / 2;
 
-            Reduction[NonPV][d][mc] = Depth(static_cast<int>(round(r)));
-            Reduction[PV][d][mc] = std::max(Reduction[NonPV][d][mc] - 1, DEPTH_ZERO);
-        }
+                Reduction[NonPV][imp][d][mc] = Depth(int(round(r)));
+                Reduction[PV][imp][d][mc] = std::max(Reduction[NonPV][imp][d][mc] - 1, DEPTH_ZERO);
+
+                if (!imp && r > 1.0)
+                    ++Reduction[NonPV][imp][d][mc];
+            }
 }
 
 // Calculate the following search time limit
@@ -81,7 +85,6 @@ void Search::alphabeta_reset()
     terminate = false;
     ply = DEPTH_ZERO;
     reset_pv(rootPv);
-    ss.fill({nullptr});
     ss[0].pv = &rootPv;
 }
 
@@ -308,7 +311,7 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool cu
     TTEntry *tte;
     Bound bound;
     int moveCnt;
-    bool defendB4, quietBoard, quietMove, ttHit, doFullDepthSearch;
+    bool defendB4, quietBoard, quietMove, ttHit, improving, doFullDepthSearch;
 
     // Initialization
     bestMove = MOVE_NONE;
@@ -334,10 +337,6 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool cu
                             : (tte->bound() & BOUND_UPPER)))
         return ttScore;
 
-    // Skip to the loop if opponent has B4
-    if (defendB4)
-        goto moves_loop;
-
     // Static evaluation
     staticScore = bd.evaluate();
 
@@ -345,6 +344,14 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool cu
     if (    ttHit 
         && (tte->bound() & (ttScore > staticScore ? BOUND_LOWER : BOUND_UPPER)))
         staticScore = ttScore;
+
+    // Save static score for extension and reduction
+    ss[ply].staticScore = staticScore;
+    improving = ply >= 2 ? staticScore >= ss[ply - 2].staticScore : false;
+
+    // Skip to the loop if opponent has B4
+    if (defendB4)
+        goto moves_loop;
 
     // Extended Razoring
     if (   !rootNode
@@ -357,9 +364,27 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool cu
         &&  depth <= MAX_FUTILITY_DEPTH
         &&  staticScore - FutilityMargin[depth] >= beta)
         return staticScore;
+/*
+    // Null move pruning
+    if (   !PvNode
+        &&  quietBoard
+        &&  depth >= 6 * ONE_PLY
+        &&  bd.can_do_null_move()
+        &&  staticScore >= beta)
+    {
+        bd.do_null_move();
 
+        Score nullScore = -alphabeta<NonPV>(bd, -beta, -beta + 1, depth - 3, !cutNode);
+
+        bd.undo_null_move();
+
+        if (nullScore >= beta)
+            return nullScore > SCORE_WIN_THRE ? beta : nullScore;
+    }
+*/
     // Internal iterative deepening
-    if (depth >= MIN_IID_DEPTH && !ttMove)
+    if (   !ttMove
+        &&  depth >= MIN_IID_DEPTH)
     {
         alphabeta<NT>(bd, alpha, beta, depth - 7 * ONE_PLY, cutNode);
 
@@ -379,7 +404,7 @@ moves_loop:
     {
         // Move count based pruning
         if (   ++moveCnt > FutilityMoveCount[depth]    // This is actually meaningless
-            && em.score < MoveCountPruningThre)
+            &&   em.score < MoveCountPruningThre)
             break;
 
         quietMove = bd.is_quiet(em.move);
@@ -414,8 +439,8 @@ moves_loop:
             // LMR Search. Moves will be re-searched at full depth if fail high.
             if (depth >= MIN_LMR_DEPTH && moveCnt > 1)
             {
-                Depth r = Reduction[PvNode][depth][moveCnt];
-                
+                Depth r = Reduction[PvNode][improving][depth][moveCnt];
+
                 if (quietMove)
                 {
                     // Decrease reduction for exact PV nodes
