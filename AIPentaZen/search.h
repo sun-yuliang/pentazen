@@ -20,10 +20,9 @@ typedef NArray<Move, STACK_SIZE> Pv;
 // shallower to deeper in the tree during the search
 struct SearchStack {
 
-    SearchStack() : pv(nullptr), staticScore(SCORE_NONE) { }
+    SearchStack() : pv(nullptr) { }
 
     Pv *pv;
-    Score staticScore;
 };
 
 // RootExtMove struct is a score-depth-pv triple for root nodes.

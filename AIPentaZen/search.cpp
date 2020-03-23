@@ -20,7 +20,7 @@ namespace {
 int FutilityMoveCount[DEPTH_NB];                // [depth]
 int FutilityMargin[MAX_FUTILITY_DEPTH + 1];     // [depth]
 int RazoringMargin[MAX_FUTILITY_DEPTH + 1];     // [depth]
-Depth Reduction[2][2][DEPTH_NB][MOVE_SIZE];     // [pv][improving][depth][moveCnt]
+Depth Reduction[2][DEPTH_NB][MOVE_SIZE];        // [pv][depth][moveCnt]
 
 constexpr bool is_empty(const Pv &pv)
 {
@@ -58,18 +58,14 @@ Search::Search()
     for (auto i = 0; i != MAX_FUTILITY_DEPTH + 1; ++i)
         RazoringMargin[i] = round(17.80 * i + 130.20);
 
-    for (auto imp = 0; imp != 2; ++imp)
-        for (auto d = 1; d != DEPTH_NB; ++d)
-            for (auto mc = 1; mc != MOVE_SIZE; ++mc)
-            {
-                double r = log(d) * log(mc) / 2;
+    for (auto d = 1; d != DEPTH_NB; ++d)
+        for (auto mc = 1; mc != MOVE_SIZE; ++mc)
+        {
+            double r = log(d) * log(mc) / 2;
 
-                Reduction[NonPV][imp][d][mc] = Depth(int(round(r)));
-                Reduction[PV][imp][d][mc] = std::max(Reduction[NonPV][imp][d][mc] - 1, DEPTH_ZERO);
-
-                if (!imp && r > 1.0)
-                    ++Reduction[NonPV][imp][d][mc];
-            }
+            Reduction[NonPV][d][mc] = Depth(int(round(r)));
+            Reduction[PV][d][mc] = std::max(Reduction[NonPV][d][mc] - 1, DEPTH_ZERO);
+        }
 }
 
 // Calculate the following search time limit
@@ -113,7 +109,7 @@ void Search::update_pv(Pv *pv, Move move, const Pv *childPv)
     (*pv)[0] = move;
 
     auto i = 0;
-    while ((*childPv)[i++] != MOVE_NONE)
+    while ((*childPv)[i++])
         (*pv)[i] = (*childPv)[i - 1];
 
     (*pv)[i] = MOVE_NONE;
@@ -178,7 +174,7 @@ Move Search::search(Board &bd)
     int cnt = 1;
     mg.generate<DEFAULT>(bd);
 
-    while (mg.next_move().move != rootBests.crbegin()->pv[0]);
+    while (mg.next_move(bd).move != rootBests.crbegin()->pv[0]);
         ++cnt;
 
     std::cout << "MESSAGE " << cnt << std::endl;
@@ -311,7 +307,7 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool cu
     TTEntry *tte;
     Bound bound;
     int moveCnt;
-    bool defendB4, quietBoard, quietMove, ttHit, improving, doFullDepthSearch;
+    bool defendB4, quietBoard, quietMove, ttHit, doFullDepthSearch;
 
     // Initialization
     bestMove = MOVE_NONE;
@@ -344,10 +340,6 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool cu
     if (    ttHit 
         && (tte->bound() & (ttScore > staticScore ? BOUND_LOWER : BOUND_UPPER)))
         staticScore = ttScore;
-
-    // Save static score for extension and reduction
-    ss[ply].staticScore = staticScore;
-    improving = ply >= 2 ? staticScore >= ss[ply - 2].staticScore : false;
 
     // Skip to the loop if opponent has B4
     if (defendB4)
@@ -400,7 +392,7 @@ moves_loop:
     mg.generate<DEFAULT>(bd);
 
     // Loop through all moves until no moves remain or a beta cutoff occurs
-    while ((em = mg.next_move()).move != MOVE_NONE)
+    while ((em = mg.next_move(bd)).move)
     {
         // Move count based pruning
         if (   ++moveCnt > FutilityMoveCount[depth]    // This is actually meaningless
@@ -439,22 +431,7 @@ moves_loop:
             // LMR Search. Moves will be re-searched at full depth if fail high.
             if (depth >= MIN_LMR_DEPTH && moveCnt > 1)
             {
-                Depth r = Reduction[PvNode][improving][depth][moveCnt];
-
-                if (quietMove)
-                {
-                    // Decrease reduction for exact PV nodes
-                    if (PvNode && ttHit && tte->bound() == BOUND_EXACT)
-                        r -= ONE_PLY;
-
-                    // Increase reduction for cut nodes
-                    if (cutNode)
-                        r += 2 * ONE_PLY;
-                }
-
-                // Calculate reduced depth
-                Depth d = std::max(newDepth - std::max(r, DEPTH_ZERO), ONE_PLY);
-
+                Depth d = std::max(newDepth - std::max(Reduction[PvNode][depth][moveCnt], DEPTH_ZERO), ONE_PLY);
                 score = -alphabeta<NonPV>(bd, -alpha - 1, -alpha, d, true);
 
                 doFullDepthSearch = score > alpha && d != newDepth;
@@ -503,8 +480,8 @@ moves_loop:
     }
 
     // Store result in transposition table
-    bound = bestScore >= beta     ? BOUND_LOWER
-          : bestMove != MOVE_NONE ? BOUND_EXACT : BOUND_UPPER;
+    bound = bestScore >= beta ? BOUND_LOWER
+          : bestMove          ? BOUND_EXACT : BOUND_UPPER;
 
     tte->save(bd.key, bestMove, score_to_tt(bestScore, ply), bound, depth);
 
@@ -549,7 +526,7 @@ void Search::print_message()
     if (!is_empty(rem.pv))
     {
         std::cout << " pv";
-        for (auto i = 0; rem.pv[i] != MOVE_NONE; ++i)
+        for (auto i = 0; rem.pv[i]; ++i)
         {
             assert(is_ok(rem.pv[i]));
             std::cout << " " << rem.pv[i];

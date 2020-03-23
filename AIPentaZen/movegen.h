@@ -26,8 +26,8 @@ public:
     typedef const MoveList<ExtMove>::const_iterator const_iterator;
     typedef MoveList<ExtMove>::size_type size_type;
 
-    MoveGen() : picked(0), ttMove(MOVE_NONE) { movelist.reset(); }
-    MoveGen(Move ttm) : picked(0), ttMove(ttm) { movelist.reset(); }
+    MoveGen() : ttMove(MOVE_NONE), picked(0), scored(false) { movelist.reset(); }
+    MoveGen(Move ttm) : ttMove(ttm), picked(0), scored(false) { movelist.reset(); }
     MoveGen(const MoveGen &) = delete;
     MoveGen &operator=(const MoveGen &) = delete;
 
@@ -40,12 +40,15 @@ public:
     int size() const { return movelist.size(); }
 
     template <GenType T> ExtMove generate(Board &bd);
-    ExtMove next_move();
+    ExtMove next_move(Board &bd);
 
 private:
     MoveList<ExtMove> movelist;
-    int picked;
     Move ttMove;
+    int picked;
+    bool scored;
+
+    void score_all(Board &bd);
 };
 
 std::ostream &operator<<(std::ostream &os, const MoveGen &mg);

@@ -80,6 +80,7 @@ template <> ExtMove MoveGen::generate<DEFEND_B4>(Board &bd)
     assert(is_ok(bd.B4dStack[bd.pieceCnt]));
 
     movelist.insert(bd.B4dStack[bd.pieceCnt]);
+
     return *begin();
 }
 
@@ -90,12 +91,12 @@ template <> ExtMove MoveGen::generate<DEFEND_F3>(Board &bd)
     // give wrong result. Add bonus so that these moves can be picked first.
     for (auto &i : bd.F3Stack[bd.pieceCnt])
         for (auto &m : i.F3d)
-            if (m != MOVE_NONE)
-                movelist.insert(m, bd.see_of(m) + DEFEND_F3_BONUS);
+            if (m)
+                movelist.insert(m, DEFEND_F3_BONUS);
 
     for (auto &m : bd.mListStack[bd.pieceCnt])
         if (bd.query<US, INC>(bd.sideToMove, m, B4) > 0)
-            movelist.insert(m, bd.see_of(m));
+            movelist.insert(m, SCORE_ZERO);
     
     assert(size() > 0);
 
@@ -106,7 +107,7 @@ template <> ExtMove MoveGen::generate<DEFEND_F3>(Board &bd)
 template <> ExtMove MoveGen::generate<ALL>(Board &bd)
 {
     for (auto &m : bd.mListStack[bd.pieceCnt])
-        movelist.insert(m, bd.see_of(m));
+        movelist.insert(m, SCORE_ZERO);
 
     assert(size() > 0);
 
@@ -131,10 +132,17 @@ template <> ExtMove MoveGen::generate<DEFAULT>(Board &bd)
     return *begin();
 }
 
+// MoveGen::score_all() adds each move in the movelist an see score.
+void MoveGen::score_all(Board &bd)
+{
+    for (auto i = current(); i != end(); ++i)
+        i->score += bd.see_of(i->move);
+}
+
 // MoveGen::next_move() is the most important method of the MoveGen class. It
 // returns a new move every time it is called until there are no more moves left,
 // picking the move with the highest score from a list of generated moves.
-ExtMove MoveGen::next_move()
+ExtMove MoveGen::next_move(Board &bd)
 {
     assert(size() > 0);
 
@@ -147,7 +155,7 @@ ExtMove MoveGen::next_move()
         return {MOVE_NONE, SCORE_NONE};
 
     // Pick ttMove first if exists
-    if (!picked && ttMove != MOVE_NONE) 
+    if (!picked && ttMove) 
     {
         bestIt = std::find_if(current(), end(), [&](const ExtMove &em)
                                                     { return em.move == ttMove; });
@@ -160,7 +168,15 @@ ExtMove MoveGen::next_move()
 
     // Choose the move with the largest see value
     if (!bestFound)
+    {
+        if (!scored)
+        {
+            score_all(bd);
+            scored = true;
+        }
+
         bestIt = std::max_element(current(), end());
+    }
 
     assert(current() <= bestIt && bestIt < end());
 

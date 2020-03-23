@@ -710,7 +710,7 @@ std::ostream &operator<<(std::ostream &os, Board &bd)
         mg.generate<DEFAULT>(bd);
 
     std::cout << std::endl;
-    while ((em = mg.next_move()).move != MOVE_NONE)
+    while ((em = mg.next_move(bd)).move != MOVE_NONE)
         std::cout << em << " ";
 #endif
 #endif
