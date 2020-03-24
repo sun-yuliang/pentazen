@@ -482,6 +482,8 @@ void Board::do_move(Move m)
 
 void Board::do_null_move()
 {
+    assert(!contains_null_move());
+
     sideToMove = ~sideToMove;
     oppoToMove = ~oppoToMove;
     nullMoveIndex = pieceCnt;
@@ -505,6 +507,8 @@ void Board::undo_move()
 
 void Board::undo_null_move()
 {
+    assert(contains_null_move());
+
     sideToMove = ~sideToMove;
     oppoToMove = ~oppoToMove;
     nullMoveIndex = -1;

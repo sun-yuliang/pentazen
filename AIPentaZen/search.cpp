@@ -295,7 +295,7 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool cu
             return alpha;
     }
 
-    // Return static evaluation when depth reaches zero or max depth
+    // Return static evaluation when depth reaches zero or ply reaches max depth
     if (depth <= DEPTH_ZERO || ply >= DEPTH_MAX)
         return bd.evaluate();
 
@@ -305,25 +305,29 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool cu
     Depth extension, newDepth;
     Pv childPv;
     TTEntry *tte;
-    Bound bound;
     int moveCnt;
     bool defendB4, quietBoard, quietMove, ttHit, doFullDepthSearch;
 
     // Initialization
-    bestMove = MOVE_NONE;
+    bestMove = ttMove = MOVE_NONE;
     bestScore = -SCORE_INF;
+    ttScore = SCORE_NONE;
     reset_pv(childPv);
     tte = nullptr;
     moveCnt = 0;
     defendB4 = bd.query(bd.oppoToMove, B4) > 0;
     quietBoard = bd.is_quiet();
+    ttHit = false;
 
     // Transposition table lookup
-    ttHit = TT.probe(tte, bd.key);
-    ttMove = rootNode && !rootBests.empty() ? rootBests.crbegin()->pv[0]
-           : ttHit                          ? tte->move() : MOVE_NONE;
-    ttScore = rootNode && !rootBests.empty() ? rootBests.crbegin()->score
-            : ttHit                          ? score_from_tt(tte->score(), ply) : SCORE_NONE;
+    if (!bd.contains_null_move())
+    {
+        ttHit = TT.probe(tte, bd.key);
+        ttMove = rootNode && !rootBests.empty() ? rootBests.crbegin()->pv[0]
+               : ttHit                          ? tte->move() : MOVE_NONE;
+        ttScore = rootNode && !rootBests.empty() ? rootBests.crbegin()->score
+                : ttHit                          ? score_from_tt(tte->score(), ply) : SCORE_NONE;
+    }
 
     // At non-PV nodes we check for an early TT cutoff
     if (   !PvNode
@@ -356,26 +360,30 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool cu
         &&  depth <= MAX_FUTILITY_DEPTH
         &&  staticScore - FutilityMargin[depth] >= beta)
         return staticScore;
-/*
+
     // Null move pruning
     if (   !PvNode
+        && !bd.contains_null_move()
         &&  quietBoard
-        &&  depth >= 6 * ONE_PLY
-        &&  bd.can_do_null_move()
+        &&  depth >= MIN_NMP_DEPTH
         &&  staticScore >= beta)
     {
+        Score s = beta - 100;
+        Depth r = depth / 4 + 3;
+
         bd.do_null_move();
-
-        Score nullScore = -alphabeta<NonPV>(bd, -beta, -beta + 1, depth - 3, !cutNode);
-
+        Score nullScore = -alphabeta<NonPV>(bd, -s, -s + 1, depth - r, !cutNode);
         bd.undo_null_move();
 
-        if (nullScore >= beta)
-            return nullScore > SCORE_WIN_THRE ? beta : nullScore;
+        if (nullScore >= s)
+            return beta;
+        
+        assert(!bd.contains_null_move());
     }
-*/
+
     // Internal iterative deepening
     if (   !ttMove
+        && !bd.contains_null_move()
         &&  depth >= MIN_IID_DEPTH)
     {
         alphabeta<NT>(bd, alpha, beta, depth - 7 * ONE_PLY, cutNode);
@@ -394,7 +402,7 @@ moves_loop:
     // Loop through all moves until no moves remain or a beta cutoff occurs
     while ((em = mg.next_move(bd)).move)
     {
-        // Move count based pruning
+        // Move count pruning
         if (   ++moveCnt > FutilityMoveCount[depth]    // This is actually meaningless
             &&   em.score < MoveCountPruningThre)
             break;
@@ -436,7 +444,7 @@ moves_loop:
 
                 doFullDepthSearch = score > alpha && d != newDepth;
             }
-            else 
+            else
                 doFullDepthSearch = !PvNode || moveCnt > 1;
 
             // Full depth search when LMR is skipped or fails high
@@ -480,10 +488,13 @@ moves_loop:
     }
 
     // Store result in transposition table
-    bound = bestScore >= beta ? BOUND_LOWER
-          : bestMove          ? BOUND_EXACT : BOUND_UPPER;
+    if (!bd.contains_null_move())
+    {
+        Bound bound = bestScore >= beta ? BOUND_LOWER
+                    : bestMove          ? BOUND_EXACT : BOUND_UPPER;
 
-    tte->save(bd.key, bestMove, score_to_tt(bestScore, ply), bound, depth);
+        tte->save(bd.key, bestMove, score_to_tt(bestScore, ply), bound, depth);
+    }
 
     assert(is_ok(bestScore));
 

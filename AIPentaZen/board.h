@@ -134,7 +134,7 @@ public:
     bool is_quiet(Move m) const;
     Piece check_wld_already() const;
     Piece check_wld(int &offset) const;
-    bool can_do_null_move() const;
+    bool contains_null_move() const;
 
 private:
     // Helper tables
@@ -357,7 +357,7 @@ inline bool Board::is_quiet(Move m) const
         || query<US, INC>(sideToMove, m, F3) ? false : true;
 }
 
-inline bool Board::can_do_null_move() const
+inline bool Board::contains_null_move() const
 {
-    return nullMoveIndex == -1 && pieceCnt > 1;
+    return nullMoveIndex != -1;
 }

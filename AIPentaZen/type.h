@@ -30,6 +30,7 @@ constexpr int  MAX_ITERATIVE_DEPTH      = 126;
 constexpr int  MAX_BRANCH               = 30;
 constexpr int  MAX_FUTILITY_DEPTH       = 6;
 constexpr int  MAX_RAZORING_DEPTH       = 6;
+constexpr int  MIN_NMP_DEPTH            = 6;
 constexpr int  MIN_IID_DEPTH            = 8;
 constexpr int  MIN_LMR_DEPTH            = 3;
 constexpr int  TT_SIZE                  = 1u << 25;
