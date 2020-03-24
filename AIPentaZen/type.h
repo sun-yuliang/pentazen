@@ -27,12 +27,9 @@ constexpr bool TIME_VARIANT_MESSAGE     = 1;
 constexpr bool ITERATIVE_MESSAGE        = 0;
 constexpr int  MIN_ITERATIVE_DEPTH      = 1;
 constexpr int  MAX_ITERATIVE_DEPTH      = 126;
-constexpr int  MAX_BRANCH               = 30;
+constexpr int  MAX_BRANCH               = 28;
 constexpr int  MAX_FUTILITY_DEPTH       = 6;
 constexpr int  MAX_RAZORING_DEPTH       = 6;
-constexpr int  MIN_NMP_DEPTH            = 6;
-constexpr int  MIN_IID_DEPTH            = 8;
-constexpr int  MIN_LMR_DEPTH            = 3;
 constexpr int  TT_SIZE                  = 1u << 25;
 
 // Time constants
@@ -124,8 +121,8 @@ enum Score : Int16 {
     SCORE_NONE      = 32002,
     SCORE_WIN_THRE  = SCORE_WIN - STACK_SIZE,
 
-    DEFEND_F3_BONUS      = 2048,
-    MoveCountPruningThre = 12,
+    DEFEND_F3_BONUS = 2048,
+    SEE_THRESHOLD   = 12,
 
     B4Score = 377,      B4SeeScore = 2048,
     F3Score = 377,      F3SeeScore = 2048,

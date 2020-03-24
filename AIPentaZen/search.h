@@ -59,9 +59,9 @@ public:
 
 private:
     // Alphabeta search data and stacks
-    bool terminate;
     Depth ply;
     Pv rootPv;
+    bool terminate;
     NArray<SearchStack, STACK_SIZE> ss;
 
     // High level search data and stats

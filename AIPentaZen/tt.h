@@ -27,10 +27,10 @@ public:
     Score score() const { return score_tt; }
     Bound bound() const { return bound_tt; }
     Depth depth() const { return depth_tt; }
+
     void save(Key k, Move m, Score sc, Bound b, Depth d)
     {
-        // Overwrite if the new one is deeper or more exact
-        if (d > depth_tt || (b == BOUND_EXACT && bound_tt != BOUND_EXACT))
+        if (d >= depth_tt || (b == BOUND_EXACT && bound_tt != BOUND_EXACT))
         {
             key_tt = static_cast<UInt16>(k >> 48);
             move_tt = m;
@@ -67,6 +67,7 @@ public:
     TranspositionTable &operator=(const TranspositionTable&) = delete;
 
     void clear() { memset(mem, 0, TT_SIZE * sizeof(TTEntry)); }
+
     bool probe(TTEntry *&tte, const UInt64 key) const
     {
         tte = const_cast<TTEntry*>(&mem[key & (TT_SIZE - 1)]);

@@ -78,9 +78,9 @@ void Search::update_time_limit()
 // iteration in Search::iterative().
 void Search::alphabeta_reset()
 {
-    terminate = false;
     ply = DEPTH_ZERO;
     reset_pv(rootPv);
+    terminate = false;
     ss[0].pv = &rootPv;
 }
 
@@ -365,26 +365,25 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool cu
     if (   !PvNode
         && !bd.contains_null_move()
         &&  quietBoard
-        &&  depth >= MIN_NMP_DEPTH
+        &&  depth >= 6 * ONE_PLY
         &&  staticScore >= beta)
     {
-        Score s = beta - 100;
         Depth r = depth / 4 + 3;
 
         bd.do_null_move();
-        Score nullScore = -alphabeta<NonPV>(bd, -s, -s + 1, depth - r, !cutNode);
+        Score nullScore = -alphabeta<NonPV>(bd, -beta, -beta + 1, depth - r, !cutNode);
         bd.undo_null_move();
 
-        if (nullScore >= s)
+        if (nullScore >= beta)
             return beta;
-        
+
         assert(!bd.contains_null_move());
     }
 
     // Internal iterative deepening
     if (   !ttMove
         && !bd.contains_null_move()
-        &&  depth >= MIN_IID_DEPTH)
+        &&  depth >= 8 * ONE_PLY)
     {
         alphabeta<NT>(bd, alpha, beta, depth - 7 * ONE_PLY, cutNode);
 
@@ -404,15 +403,13 @@ moves_loop:
     {
         // Move count pruning
         if (   ++moveCnt > FutilityMoveCount[depth]    // This is actually meaningless
-            &&   em.score < MoveCountPruningThre)
+            &&   em.score < SEE_THRESHOLD)
             break;
 
+        extension = DEPTH_ZERO;
         quietMove = bd.is_quiet(em.move);
 
-        // Calculate extension
-        extension = DEPTH_ZERO;
-
-        // Extend one ply when opponent has B4
+        // Extend if opponent has B4
         if (defendB4)
             extension = ONE_PLY;
 
@@ -437,9 +434,12 @@ moves_loop:
             bd.do_move(em.move);
 
             // LMR Search. Moves will be re-searched at full depth if fail high.
-            if (depth >= MIN_LMR_DEPTH && moveCnt > 1)
+            if (depth >= 3 * ONE_PLY && moveCnt > 1)
             {
-                Depth d = std::max(newDepth - std::max(Reduction[PvNode][depth][moveCnt], DEPTH_ZERO), ONE_PLY);
+                Depth r = Reduction[PvNode][depth][moveCnt];
+
+                Depth d = std::max(newDepth - std::max(r, DEPTH_ZERO), ONE_PLY);
+
                 score = -alphabeta<NonPV>(bd, -alpha - 1, -alpha, d, true);
 
                 doFullDepthSearch = score > alpha && d != newDepth;
@@ -452,8 +452,8 @@ moves_loop:
                 score = -alphabeta<NonPV>(bd, -alpha - 1, -alpha, newDepth, !cutNode);
 
             // For PV nodes only, do a full PV search on the first move or after a fail
-            // high (in the latter case search only if value < beta), otherwise let the
-            // parent node fail low with value <= alpha and try another move.
+            // high (in the latter case search only if score < beta), otherwise let the
+            // parent node fail low with score <= alpha and try another move.
             if (PvNode && (moveCnt == 1 || (score > alpha && (rootNode || score < beta))))
                 score = -alphabeta<PV>(bd, -beta, -alpha, newDepth, false);
 
@@ -462,11 +462,11 @@ moves_loop:
 
         --ply;
 
-        // If terminate is set, return directly
+        // If terminate is set, return without updating anything
         if (terminate)
             return bestScore;
 
-        // Alpha-beta pruning and update pv
+        // Alpha-beta pruning and pv update
         if (score > bestScore)
         {
             bestScore = score;
@@ -487,7 +487,7 @@ moves_loop:
         }
     }
 
-    // Store result in transposition table
+    // Save results in TT
     if (!bd.contains_null_move())
     {
         Bound bound = bestScore >= beta ? BOUND_LOWER
