@@ -13,13 +13,16 @@
 #include "tt.h"
 
 // Global transposition table
-TranspositionTable TT;
+TranspositionTable TT(MAIN_TT_SIZE);
 
 namespace {
 
+constexpr int MAX_FUTILITY_DEPTH = 6;
+constexpr int MAX_RAZORING_DEPTH = 6;
+
 int FutilityMoveCount[DEPTH_NB];                // [depth]
-int FutilityMargin[MAX_FUTILITY_DEPTH + 1];     // [depth]
-int RazoringMargin[MAX_FUTILITY_DEPTH + 1];     // [depth]
+Score FutilityMargin[MAX_FUTILITY_DEPTH + 1];   // [depth]
+Score RazoringMargin[MAX_FUTILITY_DEPTH + 1];   // [depth]
 Depth Reduction[2][DEPTH_NB][MOVE_SIZE];        // [pv][depth][moveCnt]
 
 constexpr bool is_empty(const Pv &pv)
@@ -50,13 +53,13 @@ inline Score score_from_tt(Score sc, Depth ply)
 Search::Search()
 {
     for (auto i = 0; i != DEPTH_NB; ++i)
-        FutilityMoveCount[i] = std::min(int(4.91 * i - 1.2), MAX_BRANCH);
+        FutilityMoveCount[i] = std::min(int(4.91 * i - 1.2), 28);
 
     for (auto i = 0; i != MAX_FUTILITY_DEPTH + 1; ++i)
-        FutilityMargin[i] = round(24.40 * i + 115.93);
+        FutilityMargin[i] = Score(int(24.40 * i + 115.93));
 
     for (auto i = 0; i != MAX_FUTILITY_DEPTH + 1; ++i)
-        RazoringMargin[i] = round(17.80 * i + 130.20);
+        RazoringMargin[i] = Score(int(17.80 * i + 130.20));
 
     for (auto d = 1; d != DEPTH_NB; ++d)
         for (auto mc = 1; mc != MOVE_SIZE; ++mc)
@@ -212,18 +215,50 @@ Move Search::search(Board &bd)
 void Search::iterative(Board &bd)
 {
     RootExtMove rem;
-    Score score;
+    Score alpha, beta, delta, score;
     Depth depth = DEPTH_ITERATIVE_MIN;
     bool stopSearch = false;
     bool validResult = true;
 
+    alpha = -SCORE_INF;
+    beta = SCORE_INF;
+
     while (true)
     {
         alphabeta_reset();
-        score = alphabeta<PV>(bd, -SCORE_INF, SCORE_INF, depth, false);
+/*
+        if (depth >= 5 * ONE_PLY)
+        {
+            delta = Score(25);
+            alpha = std::max(rootBests.crbegin()->score - delta, -SCORE_INF);
+            beta = std::min(rootBests.crbegin()->score + delta, SCORE_INF);
+        }
+*/
+        // Start with a small aspiration window. In case of a fail high/low,
+        // re-search with a larger window until the search does not fail.
+        while (true)
+        {
+            score = alphabeta<PV>(bd, alpha, beta, depth, false);
+
+            if (score <= alpha)
+            {
+                alpha = score < -SCORE_WIN_THRE ? -SCORE_INF : score - delta;
+                beta += delta / 3;
+            }
+            else if (score >= beta)
+            {
+                alpha -= delta / 3; 
+                beta = score > SCORE_WIN_THRE ? SCORE_INF : score + delta;
+            }
+            else
+                break;
+
+            delta = std::min(delta * 1.75, Score(200));
+        }
+
         rem.init(score, depth, rootPv);
 
-        // Have not fully searched any child at the root node. Abort and stop.
+        // Have not fully searched any child of the root node. Abort and stop.
         if (terminate && is_empty(rootPv))
             validResult = false;
 
@@ -349,16 +384,16 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool cu
     if (defendB4)
         goto moves_loop;
 
-    // Extended Razoring
-    if (   !rootNode
-        &&  depth <= MAX_RAZORING_DEPTH
-        &&  staticScore + RazoringMargin[depth] <= alpha)
-        return staticScore;
-
     // Extended futility pruning
     if (   !rootNode
         &&  depth <= MAX_FUTILITY_DEPTH
         &&  staticScore - FutilityMargin[depth] >= beta)
+        return staticScore;
+
+    // Extended Razoring
+    if (   !rootNode
+        &&  depth <= MAX_RAZORING_DEPTH
+        &&  staticScore + RazoringMargin[depth] <= alpha)
         return staticScore;
 
     // Null move pruning
@@ -401,7 +436,7 @@ moves_loop:
     // Loop through all moves until no moves remain or a beta cutoff occurs
     while ((em = mg.next_move(bd)).move)
     {
-        // Move count pruning
+        // Move count and low see pruning
         if (   ++moveCnt > FutilityMoveCount[depth]    // This is actually meaningless
             &&   em.score < SEE_THRESHOLD)
             break;
@@ -437,6 +472,9 @@ moves_loop:
             if (depth >= 3 * ONE_PLY && moveCnt > 1)
             {
                 Depth r = Reduction[PvNode][depth][moveCnt];
+
+                if (moveCnt > FutilityMoveCount[depth])
+                    r += ONE_PLY;
 
                 Depth d = std::max(newDepth - std::max(r, DEPTH_ZERO), ONE_PLY);
 
@@ -475,7 +513,8 @@ moves_loop:
             {
                 bestMove = em.move;
 
-                if (PvNode)
+                // Do not update pv when fails high at root node
+                if (PvNode && (!rootNode || score < beta))
                     update_pv(ss[ply].pv, em.move, ss[ply + 1].pv);
 
                 if (PvNode && score < beta)
@@ -514,24 +553,22 @@ void Search::print_message()
     assert(is_ok(rem.score));
     assert(rem.depth > DEPTH_ZERO);
 
-    std::cout << "MESSAGE";
+    std::cout << "MESSAGE dep " << rem.depth << "-" << std::max(plyMax, rem.depth);
 
-    std::cout << " dep " << rem.depth << "-" << std::max(plyMax, rem.depth);
+      rem.score >  SCORE_WIN_THRE ? std::cout << " sc " << "+V" << SCORE_WIN - rem.score
+    : rem.score < -SCORE_WIN_THRE ? std::cout << " sc " << "-V" << SCORE_WIN + rem.score
+                                  : std::cout << " sc " << rem.score;
 
-      rem.score >  SCORE_WIN_THRE ? std::cout << " ev " << "+V" << SCORE_WIN - rem.score
-    : rem.score < -SCORE_WIN_THRE ? std::cout << " ev " << "-V" << SCORE_WIN + rem.score
-                                  : std::cout << " ev " << rem.score;
-
-      nodeCnt >= 1000000000000 ? std::cout << " n " << (nodeCnt + 1) / 1000000000000 << "t"
-    : nodeCnt >= 1000000000    ? std::cout << " n " << (nodeCnt + 1) / 1000000000 << "g"
-    : nodeCnt >= 1000000       ? std::cout << " n " << (nodeCnt + 1) / 1000000 << "m"
-    : nodeCnt >= 1000          ? std::cout << " n " << (nodeCnt + 1) / 1000 << "k"
-                               : std::cout << " n " <<  nodeCnt + 1;
+      nodeCnt >= 1000000000000 ? std::cout << " nd " << (nodeCnt + 1) / 1000000000000 << "t"
+    : nodeCnt >= 1000000000    ? std::cout << " nd " << (nodeCnt + 1) / 1000000000 << "g"
+    : nodeCnt >= 1000000       ? std::cout << " nd " << (nodeCnt + 1) / 1000000 << "m"
+    : nodeCnt >= 1000          ? std::cout << " nd " << (nodeCnt + 1) / 1000 << "k"
+                               : std::cout << " nd " <<  nodeCnt + 1;
 
     if (TIME_VARIANT_MESSAGE)
     {
-        std::cout << " n/ms " << (nodeCnt + 1) / (time.elapsed() + 1);  // add one to ensure positive
         std::cout << " tm " << time.elapsed() + 1;
+        std::cout << " sp " << (nodeCnt + 1) / (time.elapsed() + 1);  // add one to ensure positive
     }
 
     if (!is_empty(rem.pv))

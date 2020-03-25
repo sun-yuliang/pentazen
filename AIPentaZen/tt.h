@@ -30,7 +30,7 @@ public:
 
     void save(Key k, Move m, Score sc, Bound b, Depth d)
     {
-        if (d >= depth_tt || (b == BOUND_EXACT && bound_tt != BOUND_EXACT))
+        if (d > depth_tt || (d == depth_tt && (b == BOUND_EXACT || bound_tt != BOUND_EXACT)))
         {
             key_tt = static_cast<UInt16>(k >> 48);
             move_tt = m;
@@ -56,9 +56,10 @@ static_assert(sizeof(TTEntry) == 8, "TTEntry size incorrect");
 class TranspositionTable {
 
 public:
-    TranspositionTable()
+    TranspositionTable(UInt64 size)
     {
-        mem = (TTEntry*)malloc(TT_SIZE * sizeof(TTEntry));
+        ttSize = size;
+        mem = (TTEntry*)malloc(ttSize * sizeof(TTEntry));
         clear();
     }
 
@@ -66,11 +67,11 @@ public:
     TranspositionTable(const TranspositionTable&) = delete;
     TranspositionTable &operator=(const TranspositionTable&) = delete;
 
-    void clear() { memset(mem, 0, TT_SIZE * sizeof(TTEntry)); }
+    void clear() { memset(mem, 0, ttSize * sizeof(TTEntry)); }
 
     bool probe(TTEntry *&tte, const UInt64 key) const
     {
-        tte = const_cast<TTEntry*>(&mem[key & (TT_SIZE - 1)]);
+        tte = const_cast<TTEntry*>(&mem[key & (ttSize - 1)]);
 
         assert(tte != nullptr);
 
@@ -79,4 +80,5 @@ public:
 
 private:
     TTEntry *mem;
+    UInt64 ttSize;
 };

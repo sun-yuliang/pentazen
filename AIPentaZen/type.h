@@ -11,7 +11,7 @@
 #pragma once
 
 #define NDEBUG
-#define VERSION "PentaZen 0.3.0.12 by Sun Yuliang"
+#define VERSION "PentaZen 0.3.0.13 by Sun Yuliang"
 
 #include <algorithm>
 #include <cassert>
@@ -27,10 +27,7 @@ constexpr bool TIME_VARIANT_MESSAGE     = 1;
 constexpr bool ITERATIVE_MESSAGE        = 0;
 constexpr int  MIN_ITERATIVE_DEPTH      = 1;
 constexpr int  MAX_ITERATIVE_DEPTH      = 126;
-constexpr int  MAX_BRANCH               = 28;
-constexpr int  MAX_FUTILITY_DEPTH       = 6;
-constexpr int  MAX_RAZORING_DEPTH       = 6;
-constexpr int  TT_SIZE                  = 1u << 25;
+constexpr int  MAIN_TT_SIZE             = 1u << 25;
 
 // Time constants
 constexpr TimePoint TIME_RESERVE        = 50;
