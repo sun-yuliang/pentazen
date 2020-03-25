@@ -702,19 +702,19 @@ std::ostream &operator<<(std::ostream &os, Board &bd)
 #ifndef NDEBUG
 #if 0
     // Display move list
-    MoveGen mg;
+    MoveGen mg(&bd);
     ExtMove em;
     int offset;
 
     if (bd.empty() || bd.check_wld_already() != PIECE_NONE)
         return os;
     else if (bd.check_wld(offset) != PIECE_NONE)
-        mg.generate<WLD>(bd);
+        mg.generate<WLD>();
     else
-        mg.generate<DEFAULT>(bd);
+        mg.generate<DEFAULT>();
 
     std::cout << std::endl;
-    while ((em = mg.next_move(bd)).move != MOVE_NONE)
+    while ((em = mg.next_move()).move != MOVE_NONE)
         std::cout << em << " ";
 #endif
 #endif

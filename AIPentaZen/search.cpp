@@ -122,7 +122,7 @@ void Search::update_pv(Pv *pv, Move move, const Pv *childPv)
 // protocol functions to return a best move for the current board.
 Move Search::search(Board &bd)
 {
-    MoveGen mg;
+    MoveGen mg(&bd);
     RootExtMove rem;
     ExtMove em;
     int offset;
@@ -142,7 +142,7 @@ Move Search::search(Board &bd)
     // Check for win/lose/draw
     if (!skipSearch && bd.check_wld(offset) != PIECE_NONE)
     {
-        em = mg.generate<WLD>(bd);
+        em = mg.generate<WLD>();
         rem.score = em.score;
         rem.depth = Depth(offset);
         update_pv(&rem.pv, em.move);
@@ -152,7 +152,7 @@ Move Search::search(Board &bd)
     // Check for unique move 
     if (!skipSearch)
     {
-        em = mg.generate<DEFAULT>(bd);
+        em = mg.generate<DEFAULT>();
         if (mg.size() == 1)
         {
             rem.score = SCORE_ZERO;
@@ -430,11 +430,10 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool cu
 moves_loop:
 
     // Generate moves
-    MoveGen mg(ttMove);
-    mg.generate<DEFAULT>(bd);
+    MoveGen mg(&bd, ttMove);
 
     // Loop through all moves until no moves remain or a beta cutoff occurs
-    while ((em = mg.next_move(bd)).move)
+    while ((em = mg.next_move()).move)
     {
         // Move count and low see pruning
         if (   ++moveCnt > FutilityMoveCount[depth]    // This is actually meaningless

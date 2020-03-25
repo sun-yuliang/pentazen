@@ -13,7 +13,6 @@
 #include "search.h"
 
 enum GenType { WLD, DEFEND_B4, DEFEND_F3, ALL, DEFAULT };
-enum SortType { STABLE, PARTIAL };
 
 // MoveGen class is used to generate moves as the requested type and pick one
 // move at a time from the current position.
@@ -26,8 +25,8 @@ public:
     typedef const MoveList<ExtMove>::const_iterator const_iterator;
     typedef MoveList<ExtMove>::size_type size_type;
 
-    MoveGen() : ttMove(MOVE_NONE), picked(0), scored(false) { movelist.reset(); }
-    MoveGen(Move ttm) : ttMove(ttm), picked(0), scored(false) { movelist.reset(); }
+    MoveGen(Board*);
+    MoveGen(Board*, Move);
     MoveGen(const MoveGen &) = delete;
     MoveGen &operator=(const MoveGen &) = delete;
 
@@ -39,16 +38,19 @@ public:
     const_iterator current() const { return movelist.begin() + picked; }
     int size() const { return movelist.size(); }
 
-    template <GenType T> ExtMove generate(Board &bd);
-    ExtMove next_move(Board &bd);
+    template <GenType T> ExtMove generate();
+    ExtMove next_move();
 
 private:
     MoveList<ExtMove> movelist;
-    Move ttMove;
     int picked;
+    bool generated;
     bool scored;
 
-    void score_all(Board &bd);
+    Board *pbd;
+    Move ttMove;
+
+    void score_all();
 };
 
 std::ostream &operator<<(std::ostream &os, const MoveGen &mg);

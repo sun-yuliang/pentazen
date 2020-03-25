@@ -10,23 +10,41 @@
 
 #include "movegen.h"
 
+MoveGen::MoveGen(Board *bd)
+{
+    picked = 0;
+    generated = false;
+    scored = false;
+    pbd = bd;
+    ttMove = MOVE_NONE;
+}
+
+MoveGen::MoveGen(Board *bd, Move ttm)
+{
+    picked = 0;
+    generated = false;
+    scored = false;
+    pbd = bd;
+    ttMove = ttm;
+}
+
 // Generate<WLD> generates one move to win or lose. It should be called when
-// bd.check_wld(offset) does not return PIECE_NONE and offset is greater than
+// pbd->check_wld(offset) does not return PIECE_NONE and offset is greater than
 // 0. This function is not time critical.
-template <> ExtMove MoveGen::generate<WLD>(Board &bd)
+template <> ExtMove MoveGen::generate<WLD>()
 {
     int offset;
 
-    assert(bd.check_wld(offset) != PIECE_NONE);
+    assert(pbd->check_wld(offset) != PIECE_NONE);
     assert(offset > 0);
 
-    bd.check_wld(offset);
+    pbd->check_wld(offset);
 
     // side to move has F4 or B4, form C5
-    if (bd.query(bd.sideToMove, F4) > 0 || bd.query(bd.sideToMove, B4) > 0)
+    if (pbd->query(pbd->sideToMove, F4) > 0 || pbd->query(pbd->sideToMove, B4) > 0)
     {
-        for (auto &m : bd.mListStack[bd.pieceCnt])
-            if (bd.query<US, INC>(bd.sideToMove, m, C5) > 0)
+        for (auto &m : pbd->mListStack[pbd->pieceCnt])
+            if (pbd->query<US, INC>(pbd->sideToMove, m, C5) > 0)
             {
                 movelist.insert(m, SCORE_WIN - offset);
                 return *begin();
@@ -34,34 +52,34 @@ template <> ExtMove MoveGen::generate<WLD>(Board &bd)
     }
 
     // oppo to move has F4, defend and lose
-    if (bd.query(bd.oppoToMove, F4) > 0)
+    if (pbd->query(pbd->oppoToMove, F4) > 0)
     {
-        // cannot call bd.query in this case
-        for (auto &m : bd.mListStack[bd.pieceCnt])
+        // cannot call pbd->query in this case
+        for (auto &m : pbd->mListStack[pbd->pieceCnt])
         {
-            bd.do_move(m);
-            if (bd.query_inc(bd.sideToMove, F4) < 0)
+            pbd->do_move(m);
+            if (pbd->query_inc(pbd->sideToMove, F4) < 0)
             {
-                bd.undo_move();
+                pbd->undo_move();
                 movelist.insert(m, -SCORE_WIN + offset);
                 return *begin();
             }
-            bd.undo_move();
+            pbd->undo_move();
         }
     }
 
     // oppo to move has several B4s, defend and lose
-    if (bd.query(bd.oppoToMove, B4) >= 2)
+    if (pbd->query(pbd->oppoToMove, B4) >= 2)
     {
-        movelist.insert(bd.B4dStack[bd.pieceCnt], -SCORE_WIN + offset);
+        movelist.insert(pbd->B4dStack[pbd->pieceCnt], -SCORE_WIN + offset);
         return *begin();
     }
 
     // side to move has F3 and neither has B4, form F4
-    if (bd.query(bd.sideToMove, F3) > 0 && bd.query(bd.oppoToMove, B4) == 0)
+    if (pbd->query(pbd->sideToMove, F3) > 0 && pbd->query(pbd->oppoToMove, B4) == 0)
     {
-        for (auto &i : bd.F3Stack[bd.pieceCnt])
-            if (i.piece == bd.sideToMove)
+        for (auto &i : pbd->F3Stack[pbd->pieceCnt])
+            if (i.piece == pbd->sideToMove)
             {
                 movelist.insert(i.F4a[0], SCORE_WIN - offset);
                 return *begin();
@@ -75,27 +93,27 @@ template <> ExtMove MoveGen::generate<WLD>(Board &bd)
 }
 
 // Generate one move to defend opponent's B4
-template <> ExtMove MoveGen::generate<DEFEND_B4>(Board &bd)
+template <> ExtMove MoveGen::generate<DEFEND_B4>()
 {
-    assert(is_ok(bd.B4dStack[bd.pieceCnt]));
+    assert(is_ok(pbd->B4dStack[pbd->pieceCnt]));
 
-    movelist.insert(bd.B4dStack[bd.pieceCnt]);
+    movelist.insert(pbd->B4dStack[pbd->pieceCnt]);
 
     return *begin();
 }
 
 // Generate moves to defend opponent's F3 or form own B4 
-template <> ExtMove MoveGen::generate<DEFEND_F3>(Board &bd)
+template <> ExtMove MoveGen::generate<DEFEND_F3>()
 {
     // Generate defending F3 moves from F3 pack. Calling the query function may
     // give wrong result. Add bonus so that these moves can be picked first.
-    for (auto &i : bd.F3Stack[bd.pieceCnt])
+    for (auto &i : pbd->F3Stack[pbd->pieceCnt])
         for (auto &m : i.F3d)
             if (m)
                 movelist.insert(m, DEFEND_F3_BONUS);
 
-    for (auto &m : bd.mListStack[bd.pieceCnt])
-        if (bd.query<US, INC>(bd.sideToMove, m, B4) > 0)
+    for (auto &m : pbd->mListStack[pbd->pieceCnt])
+        if (pbd->query<US, INC>(pbd->sideToMove, m, B4) > 0)
             movelist.insert(m, SCORE_ZERO);
     
     assert(size() > 0);
@@ -104,9 +122,9 @@ template <> ExtMove MoveGen::generate<DEFEND_F3>(Board &bd)
 }
 
 // Generate all possible moves with their see value
-template <> ExtMove MoveGen::generate<ALL>(Board &bd)
+template <> ExtMove MoveGen::generate<ALL>()
 {
-    for (auto &m : bd.mListStack[bd.pieceCnt])
+    for (auto &m : pbd->mListStack[pbd->pieceCnt])
         movelist.insert(m, SCORE_ZERO);
 
     assert(size() > 0);
@@ -116,41 +134,53 @@ template <> ExtMove MoveGen::generate<ALL>(Board &bd)
 
 // Generate<DEFAULT> is the default move generator. Call this function when wld
 // is uncertain.
-template <> ExtMove MoveGen::generate<DEFAULT>(Board &bd)
+template <> ExtMove MoveGen::generate<DEFAULT>()
 {
-    if (bd.query(bd.oppoToMove, B4) > 0)
-        generate<DEFEND_B4>(bd);
+    assert(!generated);
+
+    if (pbd->query(pbd->oppoToMove, B4) > 0)
+        generate<DEFEND_B4>();
     
-    else if (bd.query(bd.oppoToMove, F3) > 0)
-        generate<DEFEND_F3>(bd);
+    else if (pbd->query(pbd->oppoToMove, F3) > 0)
+        generate<DEFEND_F3>();
 
     else
-        generate<ALL>(bd);
+        generate<ALL>();
+    
+    generated = true;
     
     assert(size() > 0);
 
     return *begin();
 }
 
-// MoveGen::score_all() adds each move in the movelist an see score.
-void MoveGen::score_all(Board &bd)
+// MoveGen::score_all() adds each move in the movelist
+void MoveGen::score_all()
 {
+    assert(!scored);
+
     for (auto i = current(); i != end(); ++i)
-        i->score += bd.see_of(i->move);
+        i->score += pbd->see_of(i->move);
+
+    scored = true;
 }
 
 // MoveGen::next_move() is the most important method of the MoveGen class. It
 // returns a new move every time it is called until there are no more moves left,
 // picking the move with the highest score from a list of generated moves.
-ExtMove MoveGen::next_move(Board &bd)
+ExtMove MoveGen::next_move()
 {
-    assert(size() > 0);
-
     iterator bestIt;
     ExtMove bestEm;
     bool bestFound = false;
 
-    // No move remains
+    // Generate moves
+    if (!generated)
+        generate<DEFAULT>();
+
+    assert(size() > 0);
+
+    // Return if all moves are picked
     if (current() == end())
         return {MOVE_NONE, SCORE_NONE};
 
@@ -170,10 +200,7 @@ ExtMove MoveGen::next_move(Board &bd)
     if (!bestFound)
     {
         if (!scored)
-        {
-            score_all(bd);
-            scored = true;
-        }
+            score_all();
 
         bestIt = std::max_element(current(), end());
     }
