@@ -17,13 +17,13 @@ TranspositionTable TT(MAIN_TT_SIZE);
 
 namespace {
 
-constexpr int MAX_FUTILITY_DEPTH = 6;
-constexpr int MAX_RAZORING_DEPTH = 6;
+constexpr int FUTILITY_DEPTH = 6;
+constexpr int RAZORING_DEPTH = 6;
 
-int FutilityMoveCount[DEPTH_NB];                // [depth]
-Score FutilityMargin[MAX_FUTILITY_DEPTH + 1];   // [depth]
-Score RazoringMargin[MAX_FUTILITY_DEPTH + 1];   // [depth]
-Depth Reduction[2][DEPTH_NB][MOVE_SIZE];        // [pv][depth][moveCnt]
+int FutilityMoveCount[DEPTH_NB];            // [depth]
+Score FutilityMargin[FUTILITY_DEPTH + 1];   // [depth]
+Score RazoringMargin[RAZORING_DEPTH+ 1];    // [depth]
+Depth Reduction[2][DEPTH_NB][MOVE_SIZE];    // [pv][depth][moveCnt]
 
 constexpr bool is_empty(const Pv &pv)
 {
@@ -55,10 +55,10 @@ Search::Search()
     for (auto i = 0; i != DEPTH_NB; ++i)
         FutilityMoveCount[i] = std::min(int(4.91 * i - 1.2), 28);
 
-    for (auto i = 0; i != MAX_FUTILITY_DEPTH + 1; ++i)
+    for (auto i = 0; i != FUTILITY_DEPTH + 1; ++i)
         FutilityMargin[i] = Score(int(24.40 * i + 115.93));
 
-    for (auto i = 0; i != MAX_FUTILITY_DEPTH + 1; ++i)
+    for (auto i = 0; i != FUTILITY_DEPTH + 1; ++i)
         RazoringMargin[i] = Score(int(17.80 * i + 130.20));
 
     for (auto d = 1; d != DEPTH_NB; ++d)
@@ -173,36 +173,35 @@ Move Search::search(Board &bd)
     iterative(bd);
 
 #if 0
-    // Branch number stat
+    // Branch number and see stats
     int cnt = 1;
-    mg.generate<DEFAULT>(bd);
 
-    while (mg.next_move(bd).move != rootBests.crbegin()->pv[0]);
+    while ((em = mg.next_move()).move != rootBests.crbegin()->pv[0])
         ++cnt;
 
-    std::cout << "MESSAGE " << cnt << std::endl;
-#endif
+    if (bd.is_quiet())
+    {
+        std::cout << "MESSAGE bnq " << cnt << std::endl;
+        std::cout << "MESSAGE seeq " << em.score << std::endl;
+    }
+    else
+    {
+        std::cout << "MESSAGE bnnq " << cnt << std::endl;
+        std::cout << "MESSAGE seenq " << em.score << std::endl;
+    }
 
-#if 0
-    // Futility margin stat
+    // Futility and razoring margin stats
     Score s = rootBests.crbegin()->score;
     Score ev = bd.evaluate();
 
     if (   -SCORE_WIN_THRE < s && s < SCORE_WIN_THRE
-        && -SCORE_WIN_THRE < ev && ev < SCORE_WIN_THRE
-        && ev >= s)
-        std::cout << "MESSAGE " << ev - s << std::endl;
-#endif
-
-#if 0
-    // Razoring margin stat
-    Score s = rootBests.crbegin()->score;
-    Score ev = bd.evaluate();
-
-    if (   -SCORE_WIN_THRE < s && s < SCORE_WIN_THRE
-        && -SCORE_WIN_THRE < ev && ev < SCORE_WIN_THRE
-        && ev <= s)
-        std::cout << "MESSAGE " << s - ev << std::endl;
+        && -SCORE_WIN_THRE < ev && ev < SCORE_WIN_THRE)
+    {
+        if (bd.is_quiet())
+            std::cout << "MESSAGE fuq " << abs(ev - s) << std::endl;
+        else
+            std::cout << "MESSAGE funq " << abs(ev - s) << std::endl;
+    }
 #endif
 
     return rootBests.crbegin()->pv[0];
@@ -380,19 +379,19 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool cu
         && (tte->bound() & (ttScore > staticScore ? BOUND_LOWER : BOUND_UPPER)))
         staticScore = ttScore;
 
-    // Skip to the loop if opponent has B4
+    // Skip early pruning if opponent has B4
     if (defendB4)
         goto moves_loop;
 
     // Extended futility pruning
     if (   !rootNode
-        &&  depth <= MAX_FUTILITY_DEPTH
+        &&  depth <= FUTILITY_DEPTH
         &&  staticScore - FutilityMargin[depth] >= beta)
         return staticScore;
 
     // Extended Razoring
     if (   !rootNode
-        &&  depth <= MAX_RAZORING_DEPTH
+        &&  depth <= RAZORING_DEPTH
         &&  staticScore + RazoringMargin[depth] <= alpha)
         return staticScore;
 
@@ -411,16 +410,14 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool cu
 
         if (nullScore >= beta)
             return beta;
-
-        assert(!bd.contains_null_move());
     }
 
     // Internal iterative deepening
     if (   !ttMove
         && !bd.contains_null_move()
-        &&  depth >= 8 * ONE_PLY)
+        &&  depth >= 7 * ONE_PLY)
     {
-        alphabeta<NT>(bd, alpha, beta, depth - 7 * ONE_PLY, cutNode);
+        alphabeta<NT>(bd, alpha, beta, depth / 2, cutNode);
 
         ttHit = TT.probe(tte, bd.key);
         ttMove = ttHit ? tte->move() : MOVE_NONE;
@@ -429,14 +426,13 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool cu
 
 moves_loop:
 
-    // Generate moves
     MoveGen mg(&bd, ttMove);
 
     // Loop through all moves until no moves remain or a beta cutoff occurs
     while ((em = mg.next_move()).move)
     {
-        // Move count and low see pruning
-        if (   ++moveCnt > FutilityMoveCount[depth]    // This is actually meaningless
+        // Move count pruning with low see verification
+        if (   ++moveCnt > FutilityMoveCount[depth]
             &&   em.score < SEE_THRESHOLD)
             break;
 

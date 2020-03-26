@@ -138,10 +138,12 @@ template <Rule r> void F3Pack::update(const Board &bd)
     for (auto m = move - D[direction] * 4; m <= move + D[direction] * 4; m += D[direction])
         if (bd.is_empty(m))
         {
-            if (bd.query<US, INC>(piece, m, F4) > 0 && ind1 < F3Pack::F4a_SIZE)
+            if (   ind1 < F3Pack::F4a_SIZE
+                && bd.query<US, INC>(piece, m, F4) > 0)
                 F4a[ind1++] = m;
-            
-            if (bd.query<OPP, DEC>(~piece, m, F3) > 0 && ind2 < F3Pack::F3d_SIZE)
+
+            if (   ind2 < F3Pack::F3d_SIZE
+                && bd.query<OPP, DEC>(~piece, m, F3) > 0)
                 F3d[ind2++] = m;
         }
 }
@@ -157,10 +159,14 @@ template <> void F3Pack::update<RENJU>(const Board &bd)
     for (auto m = move - D[direction] * 4; m <= move + D[direction] * 4; m += D[direction])
         if (bd.is_empty(m))
         {
-            if (bd.query<US, INC>(piece, m, F4) == 1 && bd.query<US, INC>(piece, m, B4) == 0 && ind1 < F3Pack::F4a_SIZE)
+            if (   ind1 < F3Pack::F4a_SIZE 
+                && bd.query<US, INC>(piece, m, F4) == 1
+                && bd.query<US, INC>(piece, m, B4) == 0
+                && bd.query<US, INC>(piece, m, F3) <= 1)
                 F4a[ind1++] = m;
-            
-            if (bd.query<OPP, DEC>(~piece, m, F3) && ind2 < F3Pack::F3d_SIZE)
+
+            if (   ind2 < F3Pack::F3d_SIZE
+                && bd.query<OPP, DEC>(~piece, m, F3))
                 F3d[ind2++] = m;
         }
 }

@@ -2,7 +2,7 @@
 
 CC = g++
 MAINSRCS = main.cpp
-OTHSRCS = board.cpp movegen.cpp protocol.cpp search.cpp 
+OTHSRCS = board.cpp movegen.cpp protocol.cpp search.cpp
 HEADERS = board.h misc.h movegen.h movelist.h protocol.h search.h tt.h types.h
 SRCS = $(MAINSRCS) $(OTHSRCS)
 OBJS = $(SRCS:.cpp=.o)
