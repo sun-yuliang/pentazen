@@ -10,27 +10,17 @@
 
 #include "movegen.h"
 
-MoveGen::MoveGen(Board *bd)
-{
-    picked = 0;
-    generated = false;
-    scored = false;
-    pbd = bd;
-    ttMove = MOVE_NONE;
-}
-
 MoveGen::MoveGen(Board *bd, Move ttm)
 {
     picked = 0;
-    generated = false;
-    scored = false;
     pbd = bd;
     ttMove = ttm;
+    stage = ttm != MOVE_NONE ? TT_PICK : DEFAULT_INIT;
 }
 
-// Generate<WLD> generates one move to win or lose. It should be called when
-// pbd->check_wld(offset) does not return PIECE_NONE and offset is greater than
-// 0. This function is not time critical.
+// MoveGen::Generate<WLD> generates one move to win or lose with its actual score.
+// It should only be called when pbd->check_wld(offset) does not return PIECE_NONE
+// and offset is greater than 0. This function is not time critical.
 template <> ExtMove MoveGen::generate<WLD>()
 {
     int offset;
@@ -92,17 +82,18 @@ template <> ExtMove MoveGen::generate<WLD>()
     return {MOVE_NONE, SCORE_NONE};
 }
 
-// Generate one move to defend opponent's B4
+// MoveGen::generate<DEFEND_B4> generates one move to defend opponent's B4
 template <> ExtMove MoveGen::generate<DEFEND_B4>()
 {
     assert(is_ok(pbd->B4dStack[pbd->pieceCnt]));
 
-    movelist.insert(pbd->B4dStack[pbd->pieceCnt]);
+    movelist.insert(pbd->B4dStack[pbd->pieceCnt], SCORE_ZERO);
 
     return *begin();
 }
 
-// Generate moves to defend opponent's F3 or form own B4 
+// MoveGen::generate<DEFEND_F3> generates moves to defend opponent's F3 or form
+// side to move's B4. The defending moves are initialized with a bonus score.
 template <> ExtMove MoveGen::generate<DEFEND_F3>()
 {
     // Generate defending F3 moves from F3 pack. Calling the query function may
@@ -121,7 +112,7 @@ template <> ExtMove MoveGen::generate<DEFEND_F3>()
     return *begin();
 }
 
-// Generate all possible moves with their see value
+// MoveGen::generate<ALL> generates all possible moves
 template <> ExtMove MoveGen::generate<ALL>()
 {
     for (auto &m : pbd->mListStack[pbd->pieceCnt])
@@ -132,12 +123,20 @@ template <> ExtMove MoveGen::generate<ALL>()
     return *begin();
 }
 
-// Generate<DEFAULT> is the default move generator. Call this function when wld
-// is uncertain.
+// MoveGen::generate<TT_MOVE> adds the tt move to the movelist
+template <> ExtMove MoveGen::generate<TT_MOVE>()
+{
+    // For some unknown reason, the tt move may be weird. So we need a check.
+    if (pbd->mListStack[pbd->pieceCnt].contains(ttMove))
+        movelist.insert(ttMove);
+    
+    return *begin();
+}
+
+// MoveGen::generate<DEFAULT> generates all possible moves using different ways
+// automatically. Call this function when wld is uncertain.
 template <> ExtMove MoveGen::generate<DEFAULT>()
 {
-    assert(!generated);
-
     if (pbd->query(pbd->oppoToMove, B4) > 0)
         generate<DEFEND_B4>();
     
@@ -147,73 +146,65 @@ template <> ExtMove MoveGen::generate<DEFAULT>()
     else
         generate<ALL>();
     
-    generated = true;
-    
     assert(size() > 0);
 
     return *begin();
 }
 
-// MoveGen::score_all() adds each move in the movelist
+// MoveGen::score_all() adds the see score to each move in the movelist.
 void MoveGen::score_all()
 {
-    assert(!scored);
-
     for (auto i = current(); i != end(); ++i)
         i->score += pbd->see_of(i->move);
-
-    scored = true;
 }
 
-// MoveGen::next_move() is the most important method of the MoveGen class. It
+// MoveGen::next_move() is the most important function of the MoveGen class. It
 // returns a new move every time it is called until there are no more moves left,
 // picking the move with the highest score from a list of generated moves.
 ExtMove MoveGen::next_move()
 {
     iterator bestIt;
     ExtMove bestEm;
-    bool bestFound = false;
 
-    // Generate moves
-    if (!generated)
+    switch(stage)
+    {
+    case TT_PICK:
+        generate<TT_MOVE>();
+        ++stage;
+
+        if (size() > 0)
+        {
+            ++picked;
+            return *movelist.begin();
+        }
+    
+    case DEFAULT_INIT:
         generate<DEFAULT>();
+        score_all();
+        ++stage;
 
-    assert(size() > 0);
+    case DEFAULT_PICK:
+        // No more moves
+        if (current() == end())
+            return {MOVE_NONE, SCORE_NONE};
 
-    // Return if all moves are picked
-    if (current() == end())
-        return {MOVE_NONE, SCORE_NONE};
-
-    // Pick ttMove first if exists
-    if (!picked && ttMove) 
-    {
-        bestIt = std::find_if(current(), end(), [&](const ExtMove &em)
-                                                    { return em.move == ttMove; });
-
-        // For some unknown reason, the ttMove may not exist in the move list.
-        // So we need a further check.
-        if (bestIt != end())
-            bestFound = true;
-    }
-
-    // Choose the move with the largest see value
-    if (!bestFound)
-    {
-        if (!scored)
-            score_all();
-
+        // Choose the move with the largest see value
         bestIt = std::max_element(current(), end());
+        bestEm = *bestIt;
+
+        assert(current() <= bestIt && bestIt <= end());
+
+        // Swap the picked move ahead
+        movelist.swap(current(), bestIt);
+        ++picked;
+
+        return bestEm;
     }
 
-    assert(current() <= bestIt && bestIt < end());
+    // Should not reach here
+    assert(false);
 
-    bestEm = *bestIt;
-
-    // Swap the picked move ahead
-    movelist.swap(current(), bestIt);
-    ++picked;
-
-    return bestEm;
+    return {MOVE_NONE, SCORE_NONE};
 }
 
 std::ostream &operator<<(std::ostream &os, const MoveGen &mg)

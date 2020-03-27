@@ -242,7 +242,7 @@ void Board::line_update<INC>(Piece p, Move m, Direction d, const Interval &itv)
             see[p][iof][i] = 0;
         return;
     }
-    
+
     // Get main table entry pointer
     const UInt32 *ptr = (rule == FREESTYLE || (rule == RENJU && p == WHITE))
                         ? MainTable_f[query_vectorBoard(p, iof, itv) + (1 << itv.length()) - 1]
@@ -547,7 +547,7 @@ Piece Board::check_wld_already() const
 Piece Board::check_wld(int &offset) const
 {
     Piece p = check_wld_already();
-    
+
     if (p != PIECE_NONE)
     {
         offset = 0;
@@ -610,7 +610,7 @@ void Board::reset()
                     interval[p][index_of(m, d)][index_on(m, d)].set_begin(0); 
                     interval[p][index_of(m, d)][index_on(m, d)].set_end(distance_between(start_of(m, d), end_of(m, d)) + 1);
                 }
-    
+
     // Initialize see array. This array must be initialized because it
     // is non-empty even though there is no piece on the board.
     for (auto p = Piece(0); p != PIECE_NB; ++p)
@@ -695,7 +695,7 @@ std::ostream &operator<<(std::ostream &os, Board &bd)
         for (auto &m : i.F4a)
             if (m != MOVE_NONE)
                 std::cout << " " << m;
-    
+
         std::cout << " F3d";
         for (auto &m : i.F3d)
             if (m != MOVE_NONE)
@@ -714,10 +714,12 @@ std::ostream &operator<<(std::ostream &os, Board &bd)
 
     if (bd.empty() || bd.check_wld_already() != PIECE_NONE)
         return os;
+
     else if (bd.check_wld(offset) != PIECE_NONE)
-        mg.generate<WLD>();
-    else
-        mg.generate<DEFAULT>();
+    {
+        std::cout << std::endl << mg.generate<WLD>();
+        return os;
+    }
 
     std::cout << std::endl;
     while ((em = mg.next_move()).move != MOVE_NONE)

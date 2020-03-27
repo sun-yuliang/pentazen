@@ -12,7 +12,11 @@
 
 #include "search.h"
 
-enum GenType { WLD, DEFEND_B4, DEFEND_F3, ALL, DEFAULT };
+enum GenType { WLD, DEFEND_B4, DEFEND_F3, ALL, TT_MOVE, DEFAULT };
+
+enum Stage { TT_PICK, DEFAULT_INIT, DEFAULT_PICK };
+
+ENABLE_ADDITION_OPERATORS_ON(Stage)
 
 // MoveGen class is used to generate moves as the requested type and pick one
 // move at a time from the current position.
@@ -25,8 +29,7 @@ public:
     typedef const MoveList<ExtMove>::const_iterator const_iterator;
     typedef MoveList<ExtMove>::size_type size_type;
 
-    MoveGen(Board*);
-    MoveGen(Board*, Move);
+    MoveGen(Board*, Move ttm = MOVE_NONE);
     MoveGen(const MoveGen &) = delete;
     MoveGen &operator=(const MoveGen &) = delete;
 
@@ -44,11 +47,10 @@ public:
 private:
     MoveList<ExtMove> movelist;
     int picked;
-    bool generated;
-    bool scored;
 
     Board *pbd;
     Move ttMove;
+    Stage stage;
 
     void score_all();
 };

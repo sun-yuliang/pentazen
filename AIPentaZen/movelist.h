@@ -28,11 +28,6 @@ constexpr inline bool operator<(const ExtMove &lhs, const ExtMove &rhs)
     return lhs.score < rhs.score;
 }
 
-constexpr inline bool operator>(const ExtMove &lhs, const ExtMove &rhs)
-{
-    return lhs.score > rhs.score;
-}
-
 inline std::ostream &operator<<(std::ostream &os, const ExtMove &em)
 {
     std::cout << "[" << em.move << " " << em.score << "]";
@@ -46,9 +41,9 @@ struct BitBoard {
 public:
     BitBoard() { reset(); }
     void reset() { memset(bitboard, 0, sizeof(bitboard)); }
-    bool contains(Move m) const { return bitboard[m >> 6] & (UInt64(1) << (m & 0x3f)); }
-    void insert(Move m) { bitboard[m >> 6] |= (UInt64(1) << (m & 0x3f)); }
-    void remove(Move m) { bitboard[m >> 6] &= ~(UInt64(1) << (m & 0x3f)); }
+    bool contains(Move m) const { return bitboard[m >> 6] & (UInt64(1) << (m & 63)); }
+    void insert(Move m) { bitboard[m >> 6] |= (UInt64(1) << (m & 63)); }
+    void remove(Move m) { bitboard[m >> 6] &= ~(UInt64(1) << (m & 63)); }
 
 private:
     UInt64 bitboard[BITBOARD_SIZE];
