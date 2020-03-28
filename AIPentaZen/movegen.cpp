@@ -14,8 +14,9 @@ MoveGen::MoveGen(Board *bd, Move ttm)
 {
     picked = 0;
     pbd = bd;
-    ttMove = ttm;
-    stage = ttm != MOVE_NONE ? TT_PICK : DEFAULT_INIT;
+    ttMove = ttm != MOVE_NONE && pbd->mListStack[pbd->pieceCnt].contains(ttm) ? ttm : MOVE_NONE;
+    stage = MAIN_TT;
+    stage += ttm == MOVE_NONE;
 }
 
 // MoveGen::Generate<WLD> generates one move to win or lose with its actual score.
@@ -87,13 +88,13 @@ template <> ExtMove MoveGen::generate<DEFEND_B4>()
 {
     assert(is_ok(pbd->B4dStack[pbd->pieceCnt]));
 
-    movelist.insert(pbd->B4dStack[pbd->pieceCnt], SCORE_ZERO);
+    movelist.insert(pbd->B4dStack[pbd->pieceCnt]);
 
     return *begin();
 }
 
 // MoveGen::generate<DEFEND_F3> generates moves to defend opponent's F3 or form
-// side to move's B4. The defending moves are initialized with a bonus score.
+// side to move's B4.
 template <> ExtMove MoveGen::generate<DEFEND_F3>()
 {
     // Generate defending F3 moves from F3 pack. Calling the query function may
@@ -101,12 +102,12 @@ template <> ExtMove MoveGen::generate<DEFEND_F3>()
     for (auto &i : pbd->F3Stack[pbd->pieceCnt])
         for (auto &m : i.F3d)
             if (m)
-                movelist.insert(m, DEFEND_F3_BONUS);
+                movelist.insert(m, pbd->see_of(m) + DEFEND_F3_BONUS);
 
     for (auto &m : pbd->mListStack[pbd->pieceCnt])
         if (pbd->query<US, INC>(pbd->sideToMove, m, B4) > 0)
-            movelist.insert(m, SCORE_ZERO);
-    
+            movelist.insert(m, pbd->see_of(m));
+
     assert(size() > 0);
 
     return *begin();
@@ -116,26 +117,16 @@ template <> ExtMove MoveGen::generate<DEFEND_F3>()
 template <> ExtMove MoveGen::generate<ALL>()
 {
     for (auto &m : pbd->mListStack[pbd->pieceCnt])
-        movelist.insert(m, SCORE_ZERO);
+        movelist.insert(m, pbd->see_of(m));
 
     assert(size() > 0);
 
     return *begin();
 }
 
-// MoveGen::generate<TT_MOVE> adds the tt move to the movelist
-template <> ExtMove MoveGen::generate<TT_MOVE>()
-{
-    // For some unknown reason, the tt move may be weird. So we need a check.
-    if (pbd->mListStack[pbd->pieceCnt].contains(ttMove))
-        movelist.insert(ttMove);
-    
-    return *begin();
-}
-
-// MoveGen::generate<DEFAULT> generates all possible moves using different ways
+// MoveGen::generate<MAIN> generates all possible moves using different ways
 // automatically. Call this function when wld is uncertain.
-template <> ExtMove MoveGen::generate<DEFAULT>()
+template <> ExtMove MoveGen::generate<MAIN>()
 {
     if (pbd->query(pbd->oppoToMove, B4) > 0)
         generate<DEFEND_B4>();
@@ -151,11 +142,14 @@ template <> ExtMove MoveGen::generate<DEFAULT>()
     return *begin();
 }
 
-// MoveGen::score_all() adds the see score to each move in the movelist.
-void MoveGen::score_all()
+// MoveGen::generate<TT_MOVE> adds one legal tt move to the movelist
+template <> ExtMove MoveGen::generate<TT_MOVE>()
 {
-    for (auto i = current(); i != end(); ++i)
-        i->score += pbd->see_of(i->move);
+    // tt move here is legal
+    if (ttMove)
+        movelist.insert(ttMove);
+    
+    return *begin();
 }
 
 // MoveGen::next_move() is the most important function of the MoveGen class. It
@@ -166,27 +160,27 @@ ExtMove MoveGen::next_move()
     iterator bestIt;
     ExtMove bestEm;
 
+top:
     switch(stage)
     {
-    case TT_PICK:
+    case MAIN_TT:
         generate<TT_MOVE>();
+        ++picked;
         ++stage;
+        return *movelist.begin();
 
-        if (size() > 0)
-        {
-            ++picked;
-            return *movelist.begin();
-        }
-    
-    case DEFAULT_INIT:
-        generate<DEFAULT>();
-        score_all();
+    case MAIN_INIT:
+        generate<MAIN>();
         ++stage;
+        goto top;
 
-    case DEFAULT_PICK:
-        // No more moves
+    case MAIN_PICK:
+        // No available moves
         if (current() == end())
-            return {MOVE_NONE, SCORE_NONE};
+        {
+            ++stage;
+            goto top;
+        }
 
         // Choose the move with the largest see value
         bestIt = std::max_element(current(), end());
@@ -199,6 +193,9 @@ ExtMove MoveGen::next_move()
         ++picked;
 
         return bestEm;
+
+    case MAIN_END:
+        return {MOVE_NONE, SCORE_NONE};
     }
 
     // Should not reach here

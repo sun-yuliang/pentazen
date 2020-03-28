@@ -33,21 +33,6 @@ namespace {
 
 UInt64 Zobrist[PIECE_NB][MOVE_CAPACITY];
 
-constexpr int D[4] = {
-    1,                            // right
-    (1 << BOARD_SIDE_BIT) - 1,    // down left
-    (1 << BOARD_SIDE_BIT),        // down
-    (1 << BOARD_SIDE_BIT) + 1,    // down right
-};
-
-constexpr int N2[16] = {
-    -D[3] - D[3], -D[2] - D[2], -D[1] - D[1],
-    -D[3]       , -D[2]       , -D[1]       ,
-    -D[0] - D[0], -D[0] , D[0],  D[0] + D[0],
-     D[1]       ,  D[2]       ,  D[3]       ,
-     D[1] + D[1],  D[2] + D[2],  D[3] + D[3]
-};
-
 constexpr Score ScoreHelper[MATERIAL_NB] = {
     SCORE_ZERO, SCORE_ZERO, SCORE_ZERO, B4Score, F3Score, 
     B3Score, F2Score, B2Score, F1Score, B1Score,

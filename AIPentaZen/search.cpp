@@ -152,7 +152,7 @@ Move Search::search(Board &bd)
     // Check for unique move 
     if (!skipSearch)
     {
-        em = mg.generate<DEFAULT>();
+        em = mg.generate<MAIN>();
         if (mg.size() == 1)
         {
             rem.score = SCORE_ZERO;

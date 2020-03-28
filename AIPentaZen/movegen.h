@@ -12,9 +12,11 @@
 
 #include "search.h"
 
-enum GenType { WLD, DEFEND_B4, DEFEND_F3, ALL, TT_MOVE, DEFAULT };
+enum GenType { WLD, DEFEND_B4, DEFEND_F3, ALL, MAIN, TT_MOVE };
 
-enum Stage { TT_PICK, DEFAULT_INIT, DEFAULT_PICK };
+enum Stage {
+    MAIN_TT, MAIN_INIT, MAIN_PICK, MAIN_END,
+};
 
 ENABLE_ADDITION_OPERATORS_ON(Stage)
 

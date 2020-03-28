@@ -140,6 +140,21 @@ enum Depth : Int8 {
     DEPTH_NB            = 127
 };
 
+constexpr int D[4] = {
+    1,                            // right
+    (1 << BOARD_SIDE_BIT) - 1,    // down left
+    (1 << BOARD_SIDE_BIT),        // down
+    (1 << BOARD_SIDE_BIT) + 1,    // down right
+};
+
+constexpr int N2[16] = {
+    -D[3] - D[3], -D[2] - D[2], -D[1] - D[1],
+           -D[3],        -D[2],        -D[1],
+    -D[0] - D[0], -D[0] , D[0],  D[0] + D[0],
+            D[1],         D[2],         D[3],
+     D[1] + D[1],  D[2] + D[2],  D[3] + D[3]
+};
+
 #define ENABLE_ADDITION_OPERATORS_ON(T)                                                                         \
 constexpr T operator+(T d1, T d2) { return static_cast<T>(static_cast<int>(d1) + static_cast<int>(d2)); }       \
 constexpr T operator-(T d1, T d2) { return static_cast<T>(static_cast<int>(d1) - static_cast<int>(d2)); }       \
