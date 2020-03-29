@@ -29,11 +29,6 @@ constexpr int  MIN_ITERATIVE_DEPTH      = 1;
 constexpr int  MAX_ITERATIVE_DEPTH      = 126;
 constexpr int  MAIN_TT_SIZE             = 1u << 25;
 
-// Time constants
-constexpr TimePoint TIME_RESERVE        = 50;
-constexpr TimePoint TIME_DIVIDER        = 60;
-constexpr double    ITERATIVE_BREAK_PCT = 0.5;
-
 // Board size constants
 constexpr int BOARD_SIDE                = 15;
 constexpr int BOARD_SIDE_BIT            = 5;

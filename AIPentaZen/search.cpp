@@ -72,9 +72,21 @@ Search::Search()
 }
 
 // Calculate the following search time limit
-void Search::update_time_limit()
+void Search::update_time_limit(Board &bd)
 {
-    timeLimit = std::min(matchTime / TIME_DIVIDER, turnTime) - TIME_RESERVE;
+    timeLimit = std::min(matchTime / 60, turnTime) - 50;
+/*
+    if (leftTime > matchTime * 0.4)
+        timeLimit = matchTime / 14;
+
+    else if (leftTime > matchTime * 0.1)
+        timeLimit = matchTime / 53;
+
+    else
+        timeLimit = leftTime / ((MOVE_SIZE - bd.pieceCnt) / 2 + 10);
+
+    timeLimit = std::min(timeLimit, turnTime) - TIME_RESERVE;
+*/
 }
 
 // Reset alphabeta search data and stacks. Call this function before each 
@@ -89,12 +101,12 @@ void Search::alphabeta_reset()
 
 // Reset high level search data and stats. Call this function at the beginning
 // of Search::search().
-void Search::search_reset()
+void Search::search_reset(Board &bd)
 {
     alphabeta_reset();
     plyMax = DEPTH_ZERO;
     nodeCnt = 0;
-    update_time_limit();
+    update_time_limit(bd);
     time.reset();
     rootBests.clear();
 }
@@ -109,9 +121,9 @@ void Search::update_pv(Pv *pv, Move move)
 // Update pv by adding current move and appending child pv
 void Search::update_pv(Pv *pv, Move move, const Pv *childPv)
 {
+    auto i = 0;
     (*pv)[0] = move;
 
-    auto i = 0;
     while ((*childPv)[i++])
         (*pv)[i] = (*childPv)[i - 1];
 
@@ -128,7 +140,7 @@ Move Search::search(Board &bd)
     int offset;
     bool skipSearch = false;
 
-    search_reset();
+    search_reset(bd);
 
     // Make the first move
     if (!skipSearch && bd.empty())
@@ -264,7 +276,7 @@ void Search::iterative(Board &bd)
         // Have exceeded the time limit, not enough time remaining for the next
         // search, or have found the winning or losing move. Stop the iteration.
         if (   terminate
-            || time.elapsed() > timeLimit * ITERATIVE_BREAK_PCT
+            || time.elapsed() > timeLimit * 0.5
             || abs(rem.score) > SCORE_WIN_THRE)
             stopSearch = true;
 
@@ -340,7 +352,7 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool cu
     Pv childPv;
     TTEntry *tte;
     int moveCnt;
-    bool defendB4, quietBoard, quietMove, ttHit, doFullDepthSearch;
+    bool ttHit, defendB4, quietBoard, quietMove, doFullDepthSearch;
 
     // Initialization
     bestMove = ttMove = MOVE_NONE;
@@ -349,9 +361,9 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool cu
     reset_pv(childPv);
     tte = nullptr;
     moveCnt = 0;
+    ttHit = false;
     defendB4 = bd.query(bd.oppoToMove, B4) > 0;
     quietBoard = bd.is_quiet();
-    ttHit = false;
 
     // Transposition table lookup
     if (!bd.contains_null_move())
@@ -371,6 +383,10 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool cu
                             : (tte->bound() & BOUND_UPPER)))
         return ttScore;
 
+    // Skip early pruning if opponent has B4
+    if (defendB4)
+        goto moves_loop;
+
     // Static evaluation
     staticScore = bd.evaluate();
 
@@ -379,10 +395,6 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool cu
         && (tte->bound() & (ttScore > staticScore ? BOUND_LOWER : BOUND_UPPER)))
         staticScore = ttScore;
 
-    // Skip early pruning if opponent has B4
-    if (defendB4)
-        goto moves_loop;
-
     // Extended futility pruning
     if (   !rootNode
         &&  depth <= FUTILITY_DEPTH
@@ -390,7 +402,7 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool cu
         return staticScore;
 
     // Extended Razoring
-    if (   !rootNode
+    if (   !PvNode
         &&  depth <= RAZORING_DEPTH
         &&  staticScore + RazoringMargin[depth] <= alpha)
         return staticScore;
@@ -514,7 +526,7 @@ moves_loop:
 
                 if (PvNode && score < beta)
                     alpha = score;
-                
+
                 else
                     break;
             }

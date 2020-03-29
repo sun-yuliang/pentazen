@@ -72,9 +72,9 @@ private:
     std::vector<RootExtMove> rootBests;
 
     // Helpers
-    void update_time_limit();
+    void update_time_limit(Board &bd);
     void alphabeta_reset();
-    void search_reset();
+    void search_reset(Board &bd);
     void update_pv(Pv *pv, Move move);
     void update_pv(Pv *pv, Move move, const Pv *childPv);
     void print_message();
