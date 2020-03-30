@@ -20,7 +20,7 @@ namespace {
 constexpr int FUTILITY_DEPTH = 6;
 constexpr int RAZORING_DEPTH = 6;
 
-int FutilityMoveCount[DEPTH_NB];            // [depth]
+int FutilityMoveCount[2][DEPTH_NB];         // [quiet][depth]
 Score FutilityMargin[FUTILITY_DEPTH + 1];   // [depth]
 Score RazoringMargin[RAZORING_DEPTH+ 1];    // [depth]
 Depth Reduction[2][DEPTH_NB][MOVE_SIZE];    // [pv][depth][moveCnt]
@@ -53,7 +53,10 @@ inline Score score_from_tt(Score sc, Depth ply)
 Search::Search()
 {
     for (auto i = 0; i != DEPTH_NB; ++i)
-        FutilityMoveCount[i] = std::min(int(4.91 * i - 1.2), 28);
+    {
+        FutilityMoveCount[0][i] = 9;
+        FutilityMoveCount[1][i] = i == 1 ? 10 : std::min(int(6.36 * i + 0.71), 25);
+    }
 
     for (auto i = 0; i != FUTILITY_DEPTH + 1; ++i)
         FutilityMargin[i] = Score(int(24.40 * i + 115.93));
@@ -448,13 +451,13 @@ moves_loop:
         if (!rootNode && !cautious)
         {
             // Move count pruning
-            if (++moveCnt > FutilityMoveCount[depth])
+            if (++moveCnt > FutilityMoveCount[quietBoard][depth])
                 break;
         }
         else
         {
             // Move count pruning with low see verification
-            if (   ++moveCnt > FutilityMoveCount[depth]
+            if (   ++moveCnt > FutilityMoveCount[quietBoard][depth]
                 &&   em.score < SEE_THRESHOLD)
                 break;
         }
@@ -489,12 +492,7 @@ moves_loop:
             // LMR Search. Moves will be re-searched at full depth if fail high.
             if (depth >= 3 * ONE_PLY && moveCnt > 1)
             {
-                Depth r = Reduction[PvNode][depth][moveCnt];
-
-                if (moveCnt > FutilityMoveCount[depth])
-                    r += ONE_PLY;
-
-                Depth d = std::max(newDepth - std::max(r, DEPTH_ZERO), ONE_PLY);
+                Depth d = std::max(newDepth - std::max(Reduction[PvNode][depth][moveCnt], DEPTH_ZERO), ONE_PLY);
 
                 score = -alphabeta<NonPV>(bd, -alpha - 1, -alpha, d, cautious);
 
