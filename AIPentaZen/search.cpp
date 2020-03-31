@@ -54,8 +54,8 @@ Search::Search()
 {
     for (auto i = 0; i != DEPTH_NB; ++i)
     {
-        FutilityMoveCount[0][i] = 9;
-        FutilityMoveCount[1][i] = i == 1 ? 10 : std::min(int(6.36 * i + 0.71), 25);
+        FutilityMoveCount[0][i] = std::min(int(2.00 * i + 1.00), 8);
+        FutilityMoveCount[1][i] = i == 1 ? 5 : std::min(int(4.86 * i - 0.14), 30);
     }
 
     for (auto i = 0; i != FUTILITY_DEPTH + 1; ++i)
