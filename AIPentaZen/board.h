@@ -125,6 +125,7 @@ public:
     void set_rule(Rule r);
     int query(Piece p, Material m) const;
     int query_inc(Piece p, Material m) const;
+    bool query_vcf(Piece p, Move m) const;
     template <SideType, Operation> int query(Piece p, Move m, Material mat) const;
     Score score_of(Move m) const;
     Score see_of(Move m) const;
@@ -241,6 +242,15 @@ inline int Board::query(Piece p, Material m) const
 inline int Board::query_inc(Piece p, Material m) const
 {
     return materialInc[p][m];
+}
+
+inline bool Board::query_vcf(Piece p, Move m) const
+{
+    for (auto d = Direction(0); d != DIRECTION_NB; ++d)
+        if (query_see(p, index_of(m, d), index_on(m, d), 1u << 31))
+            return true;
+    
+    return false;
 }
 
 template <> inline int Board::query<US, INC>(Piece p, Move m, Material mat) const

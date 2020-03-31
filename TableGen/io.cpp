@@ -95,6 +95,18 @@ uint32_t merged_position_info(const Line &line, const int pos)
     if (lookup(left, F1) + lookup(right, F1) < lookup(line, F1)) ret |= 1u << 29;
     if (lookup(left, B1) + lookup(right, B1) < lookup(line, B1)) ret |= 1u << 30;
 
+    // XXX_X  X_XXX
+    if (ret & 8 && line.size() >= 7)
+    {
+        if (   (2 <= pos && pos <= line.size() - 4 && line.lstr.substr(pos - 2, 6) == "000110")
+            || (3 <= pos && pos <= line.size() - 3 && line.lstr.substr(pos - 3, 6) == "001010")
+            || (4 <= pos && pos <= line.size() - 2 && line.lstr.substr(pos - 4, 6) == "001100")
+            || (1 <= pos && pos <= line.size() - 5 && line.lstr.substr(pos - 1, 6) == "001100")
+            || (2 <= pos && pos <= line.size() - 4 && line.lstr.substr(pos - 2, 6) == "010100")
+            || (3 <= pos && pos <= line.size() - 3 && line.lstr.substr(pos - 3, 6) == "011000"))
+            ret |= 1u << 31;
+    }
+
     return ret;
 }
 
