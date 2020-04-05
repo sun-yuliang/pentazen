@@ -31,8 +31,9 @@ template <> ExtMove MoveGen::generate<WLD>()
 
     pbd->check_wld(offset);
 
-    // side to move has F4 or B4, form C5
-    if (pbd->query(pbd->sideToMove, F4) > 0 || pbd->query(pbd->sideToMove, B4) > 0)
+    // If we have F4 or B4, we form C5 to win
+    if (   pbd->query(pbd->sideToMove, F4) > 0
+        || pbd->query(pbd->sideToMove, B4) > 0)
     {
         for (auto &m : pbd->mListStack[pbd->pieceCnt])
             if (pbd->query<US, INC>(pbd->sideToMove, m, C5) > 0)
@@ -42,10 +43,10 @@ template <> ExtMove MoveGen::generate<WLD>()
             }
     }
 
-    // oppo to move has F4, defend and lose
+    // If opponent has F4, we defend and lose
     if (pbd->query(pbd->oppoToMove, F4) > 0)
     {
-        // cannot call pbd->query in this case
+        // Cannot call pbd->query in this case
         for (auto &m : pbd->mListStack[pbd->pieceCnt])
         {
             pbd->do_move(m);
@@ -59,15 +60,16 @@ template <> ExtMove MoveGen::generate<WLD>()
         }
     }
 
-    // oppo to move has several B4s, defend and lose
+    // If opponent has several B4, we defend and lose
     if (pbd->query(pbd->oppoToMove, B4) >= 2)
     {
-        movelist.insert(pbd->B4dStack[pbd->pieceCnt], -SCORE_WIN + offset);
+        movelist.insert(pbd->defend_B4(), -SCORE_WIN + offset);
         return *begin();
     }
 
-    // side to move has F3 and neither has B4, form F4
-    if (pbd->query(pbd->sideToMove, F3) > 0 && pbd->query(pbd->oppoToMove, B4) == 0)
+    // If we have F3 and neither has B4, we form F4 to win
+    if (   pbd->query(pbd->sideToMove, F3) > 0
+        && pbd->query(pbd->oppoToMove, B4) == 0)
     {
         for (auto &i : pbd->F3Stack[pbd->pieceCnt])
             if (i.piece == pbd->sideToMove)
@@ -77,7 +79,7 @@ template <> ExtMove MoveGen::generate<WLD>()
             }
     }
 
-    // Should not reach here since the winning or losing move must exist 
+    // Should not reach here because the win move or lose move must exist
     assert(false);
 
     return {MOVE_NONE, SCORE_NONE};
@@ -86,9 +88,9 @@ template <> ExtMove MoveGen::generate<WLD>()
 // MoveGen::generate<DEFEND_B4> generates one move to defend opponent's B4
 template <> ExtMove MoveGen::generate<DEFEND_B4>()
 {
-    assert(is_ok(pbd->B4dStack[pbd->pieceCnt]));
+    assert(is_ok(pbd->defend_B4()));
 
-    movelist.insert(pbd->B4dStack[pbd->pieceCnt]);
+    movelist.insert(pbd->defend_B4());
 
     return *begin();
 }

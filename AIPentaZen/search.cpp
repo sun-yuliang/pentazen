@@ -47,6 +47,25 @@ inline Score score_from_tt(Score sc, Depth ply)
          : sc < -SCORE_WIN_THRE ? sc + ply : sc;
 }
 
+// Update pv by adding current move only
+void update_pv(Pv *pv, Move move)
+{
+    (*pv)[0] = move;
+    (*pv)[1] = MOVE_NONE;
+}
+
+// Update pv by adding current move and appending child pv
+void update_pv(Pv *pv, Move move, const Pv *childPv)
+{
+    auto i = 0;
+    (*pv)[0] = move;
+
+    while ((*childPv)[i++])
+        (*pv)[i] = (*childPv)[i - 1];
+
+    (*pv)[i] = MOVE_NONE;
+}
+
 } // namespace
 
 // Initialize various lookup tables
@@ -112,25 +131,6 @@ void Search::search_reset(Board &bd)
     update_time_limit(bd);
     time.reset();
     rootBests.clear();
-}
-
-// Update pv by adding current move only
-void Search::update_pv(Pv *pv, Move move)
-{
-    (*pv)[0] = move;
-    (*pv)[1] = MOVE_NONE;
-}
-
-// Update pv by adding current move and appending child pv
-void Search::update_pv(Pv *pv, Move move, const Pv *childPv)
-{
-    auto i = 0;
-    (*pv)[0] = move;
-
-    while ((*childPv)[i++])
-        (*pv)[i] = (*childPv)[i - 1];
-
-    (*pv)[i] = MOVE_NONE;
 }
 
 // Search::search() is the highest level search function. It is called by the
@@ -229,47 +229,15 @@ Move Search::search(Board &bd)
 void Search::iterative(Board &bd)
 {
     RootExtMove rem;
-    Score alpha, beta, delta, score;
+    Score score;
     Depth depth = DEPTH_ITERATIVE_MIN;
     bool stopSearch = false;
     bool validResult = true;
 
-    alpha = -SCORE_INF;
-    beta = SCORE_INF;
-
     while (true)
     {
         alphabeta_reset();
-/*
-        if (depth >= 5 * ONE_PLY)
-        {
-            delta = Score(25);
-            alpha = std::max(rootBests.crbegin()->score - delta, -SCORE_INF);
-            beta = std::min(rootBests.crbegin()->score + delta, SCORE_INF);
-        }
-*/
-        // Start with a small aspiration window. In case of a fail high/low,
-        // re-search with a larger window until the search does not fail.
-        while (true)
-        {
-            score = alphabeta<PV>(bd, alpha, beta, depth, false);
-
-            if (score <= alpha)
-            {
-                alpha = score < -SCORE_WIN_THRE ? -SCORE_INF : score - delta;
-                beta += delta / 3;
-            }
-            else if (score >= beta)
-            {
-                alpha -= delta / 3; 
-                beta = score > SCORE_WIN_THRE ? SCORE_INF : score + delta;
-            }
-            else
-                break;
-
-            delta = std::min(delta * 1.75, Score(200));
-        }
-
+        score = alphabeta<PV>(bd, -SCORE_INF, SCORE_INF, depth, false);
         rem.init(score, depth, rootPv);
 
         // Have not fully searched any child of the root node. Abort and stop.
@@ -356,6 +324,10 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool ca
     TTEntry *tte;
     int moveCnt;
     bool ttHit, defendB4, quietBoard, quietMove, doFullDepthSearch;
+
+    assert(-SCORE_INF <= alpha && alpha < beta && beta <= SCORE_INF);
+    assert(PvNode || alpha == beta - 1);
+    assert(DEPTH_ZERO < depth && depth < DEPTH_MAX);
 
     // Initialization
     bestMove = ttMove = MOVE_NONE;
@@ -543,13 +515,18 @@ moves_loop:
 
                 // Do not update pv when fails high at root node
                 if (PvNode && (!rootNode || score < beta))
+                {
+                    assert(ss[ply + 1].pv);
                     update_pv(ss[ply].pv, em.move, ss[ply + 1].pv);
+                }
 
                 if (PvNode && score < beta)
                     alpha = score;
-
                 else
+                {
+                    assert(score >= beta);
                     break;
+                }
             }
         }
     }

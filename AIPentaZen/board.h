@@ -123,9 +123,9 @@ public:
     bool empty() const;
     bool is_empty(Move m) const;
     void set_rule(Rule r);
+    Move defend_B4() const;
     int query(Piece p, Material m) const;
     int query_inc(Piece p, Material m) const;
-    bool query_vcf(Piece p, Move m) const;
     template <SideType, Operation> int query(Piece p, Move m, Material mat) const;
     Score score_of(Move m) const;
     Score see_of(Move m) const;
@@ -202,6 +202,11 @@ inline void Board::set_rule(Rule r)
     rule = r;
 }
 
+inline Move Board::defend_B4() const
+{
+    return B4dStack[pieceCnt];
+}
+
 inline int Board::index_of(Move m, Direction d) const
 {
     return indexOfTable[m][d];
@@ -244,15 +249,6 @@ inline int Board::query_inc(Piece p, Material m) const
     return materialInc[p][m];
 }
 
-inline bool Board::query_vcf(Piece p, Move m) const
-{
-    for (auto d = Direction(0); d != DIRECTION_NB; ++d)
-        if (query_see(p, index_of(m, d), index_on(m, d), 1u << 31))
-            return true;
-    
-    return false;
-}
-
 template <> inline int Board::query<US, INC>(Piece p, Move m, Material mat) const
 {
     assert(is_ok(m));
@@ -263,34 +259,6 @@ template <> inline int Board::query<US, INC>(Piece p, Move m, Material mat) cons
 
     for (auto d = Direction(0); d != DIRECTION_NB; ++d)
         ret += query_see(p, index_of(m, d), index_on(m, d), mask);
-
-    return ret;
-}
-
-template <> inline int Board::query<US, DEC>(Piece p, Move m, Material mat) const
-{
-    assert(is_ok(m));
-    assert(B4 <= mat && mat <= B1);
-
-    int ret = 0;
-    UInt32 mask = 1u << (mat + 7);
-
-    for (auto d = Direction(0); d != DIRECTION_NB; ++d)
-        ret += query_see(p, index_of(m, d), index_on(m, d), mask);
-
-    return ret;
-}
-
-template <> inline int Board::query<OPP, INC>(Piece p, Move m, Material mat) const
-{
-    assert(is_ok(m));
-    assert(B4 <= mat && mat <= B1);
-
-    int ret = 0;
-    UInt32 mask = 1u << (mat + 14);
-
-    for (auto d = Direction(0); d != DIRECTION_NB; ++d)
-        ret += query_see(~p, index_of(m, d), index_on(m, d), mask);
 
     return ret;
 }
