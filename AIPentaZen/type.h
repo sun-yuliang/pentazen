@@ -102,7 +102,8 @@ enum Bound : UInt8 {
     BOUND_NONE  = 0,
     BOUND_UPPER = 1,
     BOUND_LOWER = 2,
-    BOUND_EXACT = BOUND_UPPER | BOUND_LOWER
+    BOUND_EXACT = BOUND_UPPER | BOUND_LOWER,
+    BOUND_VCF   = BOUND_EXACT | 4u
 };
 
 enum Score : Int16 {

@@ -24,7 +24,7 @@ constexpr Score RazorMargin = Score(100);
 
 Score futility_margin(Depth d)
 {
-    return Score(25) * int(d);
+    return Score(35) * int(d);
 }
 
 constexpr bool is_empty(const Pv &pv)
@@ -330,7 +330,7 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool ca
         // Try VCF to exceed beta
         if (    staticScore < beta    
             &&  bd.query(bd.sideToMove, B3) > 0
-            && (score = vcf(bd, Depth(64), true)) > SCORE_WIN_THRE)
+            && (score = vcf(bd, ply, true)) > SCORE_WIN_THRE)
             return score;
 
         else
@@ -371,7 +371,14 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool ca
                 : ttHit                          ? score_from_tt(tte->score(), ply) : SCORE_NONE;
     }
 
-    // At non-PV nodes we check for an early TT cutoff.
+    // Check for VCF TT cutoff
+    if (ttHit && tte->bound() == BOUND_VCF)
+    {
+        update_pv(ss[ply].pv, ttMove); 
+        return ttScore;
+    }
+
+    // Check for an early TT cutoff at non-PV nodes
     if (   !PvNode
         && !cautious
         &&  ttHit
@@ -406,17 +413,15 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool ca
     if (   !PvNode
         && !bd.contains_null_move()
         &&  quietBoard
-        &&  depth >= 6 * ONE_PLY
+        &&  depth >= 7 * ONE_PLY
         &&  staticScore >= beta)
     {
-        Depth r = depth / 4 + 3;
-
         bd.do_null_move();
-        Score nullScore = -alphabeta<NonPV>(bd, -beta, -beta + 1, depth - r, cautious);
+        Score nullScore = -alphabeta<NonPV>(bd, -beta, -beta + 1, depth / 2, cautious);
         bd.undo_null_move();
 
         if (nullScore >= beta)
-            return beta;
+            return nullScore;
     }
 
     // Internal iterative deepening
@@ -627,6 +632,14 @@ Score Search::vcf(Board &bd, Depth depth, bool rootNode)
             update_pv(ss[ply].pv, em.move, b4d, ss[ply + 2].pv);
             break;
         } 
+    }
+
+    // Save results in TT
+    if (bestScore > SCORE_WIN_THRE)
+    {
+        TTEntry *tte;
+        TT.probe(tte, bd.key);
+        tte->save(bd.key, em.move, score_to_tt(bestScore, ply), BOUND_VCF, Depth(SCORE_WIN - bestScore));
     }
 
     return bestScore;
