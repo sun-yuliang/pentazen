@@ -12,9 +12,15 @@
 
 #include "search.h"
 
-enum GenType { WLD, DEFEND_B4, DEFEND_F3, ALL, MAIN, TT_MOVE };
+enum GenType {
+    WLD, DEFEND_B4, DEFEND_F3, ALL, MAIN,
+    TT_MOVE, VCF_ROOT, VCF_CHILD
+};
 
-enum Stage { MAIN_TT, MAIN_INIT, MAIN_PICK, MAIN_END };
+enum Stage {
+    MAIN_TT, MAIN_INIT, MAIN_PICK, MAIN_END,
+    VCF_TT, VCF_INIT, VCF_PICK, VCF_END,
+};
 
 ENABLE_ADDITION_OPERATORS_ON(Stage)
 
@@ -29,7 +35,7 @@ public:
     typedef const MoveList<ExtMove>::const_iterator const_iterator;
     typedef MoveList<ExtMove>::size_type size_type;
 
-    MoveGen(Board*, Move ttm = MOVE_NONE);
+    MoveGen(Board *bd, Stage stg = MAIN_TT, Move ttm = MOVE_NONE, bool rnode = false);
     MoveGen(const MoveGen &) = delete;
     MoveGen &operator=(const MoveGen &) = delete;
 
@@ -51,6 +57,7 @@ private:
     Board *pbd;
     Move ttMove;
     Stage stage;
+    bool rootNode;
 
     void score_all();
 };

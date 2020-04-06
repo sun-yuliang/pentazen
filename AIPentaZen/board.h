@@ -124,8 +124,10 @@ public:
     bool is_empty(Move m) const;
     void set_rule(Rule r);
     Move defend_B4() const;
+    Move last_move(int n) const;
     int query(Piece p, Material m) const;
     int query_inc(Piece p, Material m) const;
+    int query_vcf(Piece p, Move m) const;
     template <SideType, Operation> int query(Piece p, Move m, Material mat) const;
     Score score_of(Move m) const;
     Score see_of(Move m) const;
@@ -207,6 +209,12 @@ inline Move Board::defend_B4() const
     return B4dStack[pieceCnt];
 }
 
+inline Move Board::last_move(int n) const
+{
+    assert(pieceCnt >= n);
+    return pieceList[pieceCnt - n];
+}
+
 inline int Board::index_of(Move m, Direction d) const
 {
     return indexOfTable[m][d];
@@ -249,16 +257,27 @@ inline int Board::query_inc(Piece p, Material m) const
     return materialInc[p][m];
 }
 
+inline int Board::query_vcf(Piece p, Move m) const
+{
+    assert(is_ok(m));
+
+    int ret = 0;
+
+    for (auto d = Direction(0); d != DIRECTION_NB; ++d)
+        ret += query_see(p, index_of(m, d), index_on(m, d), 1u << 31);
+
+    return ret;
+}
+
 template <> inline int Board::query<US, INC>(Piece p, Move m, Material mat) const
 {
     assert(is_ok(m));
     assert(C6 <= mat && mat <= B1);
 
     int ret = 0;
-    UInt32 mask = 1u << mat;
 
     for (auto d = Direction(0); d != DIRECTION_NB; ++d)
-        ret += query_see(p, index_of(m, d), index_on(m, d), mask);
+        ret += query_see(p, index_of(m, d), index_on(m, d), 1u << mat);
 
     return ret;
 }
@@ -269,10 +288,9 @@ template <> inline int Board::query<OPP, DEC>(Piece p, Move m, Material mat) con
     assert(B4 <= mat && mat <= B1);
 
     int ret = 0;
-    UInt32 mask = 1u << (mat + 21);
 
     for (auto d = Direction(0); d != DIRECTION_NB; ++d)
-        ret += query_see(~p, index_of(m, d), index_on(m, d), mask);
+        ret += query_see(~p, index_of(m, d), index_on(m, d), 1u << (mat + 21));
 
     return ret;
 }

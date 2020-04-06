@@ -10,12 +10,12 @@
 
 #include "movegen.h"
 
-MoveGen::MoveGen(Board *bd, Move ttm)
+MoveGen::MoveGen(Board *bd, Stage stg, Move ttm, bool rnode)
 {
     picked = 0;
     pbd = bd;
     ttMove = ttm != MOVE_NONE && pbd->mListStack[pbd->pieceCnt].contains(ttm) ? ttm : MOVE_NONE;
-    stage = MAIN_TT;
+    stage = stg;
     stage += ttm == MOVE_NONE;
 }
 
@@ -154,6 +154,63 @@ template <> ExtMove MoveGen::generate<TT_MOVE>()
     return *begin();
 }
 
+template <> ExtMove MoveGen::generate<VCF_ROOT>()
+{
+    // If opponent has B4
+    if (pbd->query(pbd->oppoToMove, B4) > 0)
+    {
+        // We defend and form F4 or B4
+        if (   pbd->query<US, INC>(pbd->sideToMove, pbd->defend_B4(), F4) > 0
+            || pbd->query<US, INC>(pbd->sideToMove, pbd->defend_B4(), B4) > 0)
+            movelist.insert(pbd->defend_B4());
+    }
+
+    else
+    {
+        // We form B4
+        for (auto &m : pbd->mListStack[pbd->pieceCnt])
+            if (    pbd->query<US, INC>(pbd->sideToMove, m, B4) > 0
+                && (pbd->query<US, INC>(pbd->sideToMove, m, F3) > 0
+                ||  pbd->query<US, INC>(pbd->sideToMove, m, B3) > 0
+                ||  pbd->query_vcf(pbd->sideToMove, m) > 0))
+                movelist.insert(m, pbd->see_of(m));
+    }
+
+    return *begin();
+}
+
+template <> ExtMove MoveGen::generate<VCF_CHILD>()
+{
+    Move m;
+
+    // If opponent has B4
+    if (pbd->query(pbd->oppoToMove, B4) > 0)
+    {
+        // We defend and form F4 or B4
+        if (   pbd->query<US, INC>(pbd->sideToMove, pbd->defend_B4(), F4) > 0
+            || pbd->query<US, INC>(pbd->sideToMove, pbd->defend_B4(), B4) > 0)
+            movelist.insert(pbd->defend_B4());
+    }
+
+    else
+    {
+        // We form B4 in neighborhood
+        for (auto &i : N4)
+        {
+            m = pbd->last_move(2) + i;
+
+            if (    pbd->is_empty(m)
+                &&  pbd->query<US, INC>(pbd->sideToMove, m, B4) > 0
+                && (pbd->query<US, INC>(pbd->sideToMove, m, F3) > 0
+                ||  pbd->query<US, INC>(pbd->sideToMove, m, B3) > 0
+                ||  pbd->query_vcf(pbd->sideToMove, m) > 0))
+                movelist.insert(m, pbd->see_of(m));
+        }
+    }
+
+    return *begin();
+}
+
 // MoveGen::next_move() is the most important function of the MoveGen class. It
 // returns a new move every time it is called until there are no more moves left,
 // picking the move with the highest score from a list of generated moves.
@@ -163,9 +220,10 @@ ExtMove MoveGen::next_move()
     ExtMove bestEm;
 
 top:
-    switch(stage)
+    switch (stage)
     {
     case MAIN_TT:
+    case VCF_TT:
         generate<TT_MOVE>();
         ++picked;
         ++stage;
@@ -176,7 +234,13 @@ top:
         ++stage;
         goto top;
 
+    case VCF_INIT:
+        rootNode ? generate<VCF_ROOT>() : generate<VCF_CHILD>();
+        ++stage;
+        goto top;
+
     case MAIN_PICK:
+    case VCF_PICK:
         // No available moves
         if (current() == end())
         {
@@ -197,6 +261,7 @@ top:
         return bestEm;
 
     case MAIN_END:
+    case VCF_END:
         return {MOVE_NONE, SCORE_NONE};
     }
 

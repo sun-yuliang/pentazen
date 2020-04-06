@@ -17,13 +17,15 @@ TranspositionTable TT(MAIN_TT_SIZE);
 
 namespace {
 
-constexpr int FUTILITY_DEPTH = 6;
-constexpr int RAZORING_DEPTH = 6;
-
 int FutilityMoveCount[2][DEPTH_NB];         // [quiet][depth]
-Score FutilityMargin[FUTILITY_DEPTH + 1];   // [depth]
-Score RazoringMargin[RAZORING_DEPTH+ 1];    // [depth]
 Depth Reduction[2][DEPTH_NB][MOVE_SIZE];    // [pv][depth][moveCnt]
+
+constexpr Score RazorMargin = Score(100);
+
+Score futility_margin(Depth d)
+{
+    return Score(30) * int(d);
+}
 
 constexpr bool is_empty(const Pv &pv)
 {
@@ -48,22 +50,35 @@ inline Score score_from_tt(Score sc, Depth ply)
 }
 
 // Update pv by adding current move only
-void update_pv(Pv *pv, Move move)
+void update_pv(Pv *pv, Move m)
 {
-    (*pv)[0] = move;
+    (*pv)[0] = m;
     (*pv)[1] = MOVE_NONE;
 }
 
 // Update pv by adding current move and appending child pv
-void update_pv(Pv *pv, Move move, const Pv *childPv)
+void update_pv(Pv *pv, Move m, const Pv *childPv)
 {
     auto i = 0;
-    (*pv)[0] = move;
+    (*pv)[0] = m;
 
     while ((*childPv)[i++])
         (*pv)[i] = (*childPv)[i - 1];
 
     (*pv)[i] = MOVE_NONE;
+}
+
+// Update pv by adding two moves and appending child pv
+void update_pv(Pv *pv, Move m0, Move m1, const Pv *childPv)
+{
+    auto i = 0;
+    (*pv)[0] = m0;
+    (*pv)[1] = m1;
+
+    while ((*childPv)[i++])
+        (*pv)[i + 1] = (*childPv)[i - 1];
+
+    (*pv)[i + 1] = MOVE_NONE;
 }
 
 } // namespace
@@ -74,14 +89,8 @@ Search::Search()
     for (auto i = 0; i != DEPTH_NB; ++i)
     {
         FutilityMoveCount[0][i] = std::min(int(2.00 * i + 1.00), 8);
-        FutilityMoveCount[1][i] = i == 1 ? 5 : std::min(int(4.86 * i - 0.14), 30);
+        FutilityMoveCount[1][i] = std::min(int(4.86 * i - 0.14), 30);
     }
-
-    for (auto i = 0; i != FUTILITY_DEPTH + 1; ++i)
-        FutilityMargin[i] = Score(int(24.40 * i + 115.93));
-
-    for (auto i = 0; i != FUTILITY_DEPTH + 1; ++i)
-        RazoringMargin[i] = Score(int(17.80 * i + 130.20));
 
     for (auto d = 1; d != DEPTH_NB; ++d)
         for (auto mc = 1; mc != MOVE_SIZE; ++mc)
@@ -312,13 +321,25 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool ca
             return alpha;
     }
 
-    // Return static evaluation when depth reaches zero or ply reaches max depth
+    // Static evaluation
+    Score score, staticScore = bd.evaluate();
+
+    // Return when depth reaches zero or ply reaches max depth
     if (depth <= DEPTH_ZERO || ply >= DEPTH_MAX)
-        return bd.evaluate();
+    {
+        // Check VCF
+        if (    staticScore < beta    
+            &&  bd.query(bd.sideToMove, B3) > 0
+            && (score = vcf(bd, Depth(64), true)) > SCORE_WIN_THRE)
+            return score;
+
+        else
+            return staticScore;
+    }
 
     ExtMove em;
     Move bestMove, ttMove;
-    Score score, bestScore, ttScore, staticScore;
+    Score bestScore, ttScore; 
     Depth extension, newDepth;
     Pv childPv;
     TTEntry *tte;
@@ -363,25 +384,22 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool ca
     if (defendB4)
         goto moves_loop;
 
-    // Static evaluation
-    staticScore = bd.evaluate();
-
     // Check if the score in TT is more accurate
     if (   !cautious 
         &&  ttHit 
         && (tte->bound() & (ttScore > staticScore ? BOUND_LOWER : BOUND_UPPER)))
         staticScore = ttScore;
 
-    // Extended futility pruning
-    if (   !rootNode
-        &&  depth <= FUTILITY_DEPTH
-        &&  staticScore - FutilityMargin[depth] >= beta)
-        return staticScore;
+    // Razoring
+    if (   depth < 2 * ONE_PLY
+        && staticScore <= alpha - RazorMargin)
+        return alphabeta<NT>(bd, alpha, beta, DEPTH_ZERO, cautious);
 
-    // Extended Razoring
-    if (   !PvNode
-        &&  depth <= RAZORING_DEPTH
-        &&  staticScore + RazoringMargin[depth] <= alpha)
+    // Futility pruning: child node
+    if (   !rootNode
+        &&  depth < 7 * ONE_PLY
+        &&  staticScore - futility_margin(depth) >= beta
+        &&  staticScore < SCORE_WIN_THRE)
         return staticScore;
 
     // Null move pruning
@@ -415,7 +433,7 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool ca
 
 moves_loop:
 
-    MoveGen mg(&bd, ttMove);
+    MoveGen mg(&bd, MAIN_TT, ttMove);
 
     // Loop through all moves until no moves remain or a beta cutoff occurs
     while ((em = mg.next_move()).move)
@@ -447,57 +465,43 @@ moves_loop:
         assert(newDepth >= DEPTH_ZERO);
 
         ss[++ply].pv = &childPv;
+        bd.do_move(em.move);
 
-        // Fast evaluate if child node is leaf and both board and move are quiet
-        if (newDepth == DEPTH_ZERO && quietBoard && quietMove) 
+        // LMR Search. Moves will be re-searched at full depth if fail high.
+        if (depth >= 3 * ONE_PLY && moveCnt > 1)
         {
-            // Update search stats
-            plyMax = std::max(ply, plyMax);
-            ++nodeCnt;
+            Depth d = std::max(newDepth - std::max(Reduction[PvNode][depth][moveCnt], DEPTH_ZERO), ONE_PLY);
 
-            score = -bd.evaluate(em.move);
+            score = -alphabeta<NonPV>(bd, -alpha - 1, -alpha, d, cautious);
+
+            doFullDepthSearch = score > alpha && d != newDepth;
         }
         else
+            doFullDepthSearch = !PvNode || moveCnt > 1;
+
+        // Full depth search when LMR is skipped or fails high
+        if (doFullDepthSearch)
+            score = -alphabeta<NonPV>(bd, -alpha - 1, -alpha, newDepth, cautious);
+
+        // For PV nodes only, do a full PV search on the first move or after a fail
+        // high (in the latter case search only if score < beta), otherwise let the
+        // parent node fail low with score <= alpha and try another move.
+        if (PvNode && (moveCnt == 1 || (score > alpha && (rootNode || score < beta))))
+            score = -alphabeta<PV>(bd, -beta, -alpha, newDepth, cautious);
+
+        // Do verification search if we find a win move
+        if (    PvNode
+            && !cautious
+            &&  score > SCORE_WIN_THRE)
         {
-            bd.do_move(em.move);
+            Score s = -alphabeta<PV>(bd, -SCORE_WIN_THRE, -SCORE_WIN_THRE + 1, newDepth, true);
 
-            // LMR Search. Moves will be re-searched at full depth if fail high.
-            if (depth >= 3 * ONE_PLY && moveCnt > 1)
-            {
-                Depth d = std::max(newDepth - std::max(Reduction[PvNode][depth][moveCnt], DEPTH_ZERO), ONE_PLY);
-
-                score = -alphabeta<NonPV>(bd, -alpha - 1, -alpha, d, cautious);
-
-                doFullDepthSearch = score > alpha && d != newDepth;
-            }
-            else
-                doFullDepthSearch = !PvNode || moveCnt > 1;
-
-            // Full depth search when LMR is skipped or fails high
-            if (doFullDepthSearch)
-                score = -alphabeta<NonPV>(bd, -alpha - 1, -alpha, newDepth, cautious);
-
-            // For PV nodes only, do a full PV search on the first move or after a fail
-            // high (in the latter case search only if score < beta), otherwise let the
-            // parent node fail low with score <= alpha and try another move.
-            if (PvNode && (moveCnt == 1 || (score > alpha && (rootNode || score < beta))))
-                score = -alphabeta<PV>(bd, -beta, -alpha, newDepth, cautious);
-
-            // Do verification search if we find a win move
-            if (    PvNode
-                && !cautious
-                &&  score > SCORE_WIN_THRE) 
-            {
-                Score s = -alphabeta<PV>(bd, -SCORE_WIN_THRE, -SCORE_WIN_THRE + 1, newDepth, true);
-
-                // Replace score with full cautious re-search one
-                if (s < SCORE_WIN_THRE)
-                    score = -alphabeta<PV>(bd, -beta, -alpha, newDepth, true);
-            }
-
-            bd.undo_move();
+            // Replace score with full cautious re-search one
+            if (s < SCORE_WIN_THRE)
+                score = -alphabeta<PV>(bd, -beta, -alpha, newDepth, true);
         }
 
+        bd.undo_move();
         --ply;
 
         // If terminate is set, return without updating anything
@@ -541,6 +545,90 @@ moves_loop:
     }
 
     assert(is_ok(bestScore));
+
+    return bestScore;
+}
+
+Score Search::vcf(Board &bd, Depth depth, bool rootNode)
+{
+    Piece piece;
+    int offset;
+
+    if (!rootNode)
+    {
+        // Update search stats
+        plyMax = std::max(ply, plyMax);
+        ++nodeCnt;
+
+        // Check for win/lose/draw
+        if ((piece = bd.check_wld(offset)) != PIECE_NONE)
+            return piece == bd.sideToMove ?  SCORE_WIN - ply - offset
+                 : piece == bd.oppoToMove ? -SCORE_WIN + ply + offset
+                 : piece == PIECE_DRAW    ?  SCORE_DRAW : SCORE_NONE;
+
+        // Return when depth reaches zero or ply reaches max depth
+        if (depth <= DEPTH_ZERO || ply >= DEPTH_MAX)
+            return SCORE_ZERO;
+    }
+
+    assert(DEPTH_ZERO < depth && depth < DEPTH_MAX);
+
+    ExtMove em;
+    Move b4d;
+    Score score, bestScore = -SCORE_INF;
+    Pv childPv;
+    int moveCnt = 0;
+    reset_pv(childPv);
+
+    MoveGen mg(&bd, VCF_TT, MOVE_NONE, rootNode);
+
+    // Loop through all moves until no moves remain or a win move is found
+    while ((em = mg.next_move()).move != MOVE_NONE)
+    {
+        ++moveCnt;
+
+        // Move count pruning
+        if (!rootNode && moveCnt > 2)
+            break;
+
+        ply += 2 * ONE_PLY;
+        ss[ply].pv = &childPv;
+
+        bd.do_move(em.move);
+
+        // Check for win/lose/draw
+        if ((piece = bd.check_wld(offset)) != PIECE_NONE)
+        {
+            bd.undo_move();
+            ply -= 2 * ONE_PLY;
+
+            if (piece == bd.sideToMove)
+            {
+                update_pv(ss[ply].pv, em.move);
+                return SCORE_WIN - ply - offset;
+            }
+            else
+                continue;
+        }
+
+        bd.do_move(b4d = bd.defend_B4());
+
+        score = vcf(bd, depth - 2, false);
+
+        bd.undo_move();
+        bd.undo_move();
+
+        ply -= 2 * ONE_PLY;
+
+        // Stop the search when a win move is found
+        if (score > SCORE_WIN_THRE)
+        {
+            bestScore = score;
+            assert(ss[ply + 2].pv);
+            update_pv(ss[ply].pv, em.move, b4d, ss[ply + 2].pv);
+            break;
+        } 
+    }
 
     return bestScore;
 }

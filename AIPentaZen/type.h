@@ -113,13 +113,13 @@ enum Score : Int16 {
     SCORE_NONE      = 32002,
     SCORE_WIN_THRE  = SCORE_WIN - STACK_SIZE,
 
-    DEFEND_F3_BONUS = 2048,
+    DEFEND_F3_BONUS = 1024,
     SEE_THRESHOLD   = 12,
 
     B4Score = 377,      B4SeeScore = 2048,
     F3Score = 377,      F3SeeScore = 2048,
-    B3Score = 100,      B3SeeScore = 256,
-    F2Score = 100,      F2SeeScore = 256,
+    B3Score = 102,      B3SeeScore = 256,
+    F2Score = 102,      F2SeeScore = 256,
     B2Score = 21,       B2SeeScore = 16,
     F1Score = 22,       F1SeeScore = 16,
     B1Score = 3,        B1SeeScore = 1
@@ -127,7 +127,6 @@ enum Score : Int16 {
 
 enum Depth : Int8 {
     ONE_PLY             = 1,
-
     DEPTH_ZERO          = 0,
     DEPTH_ITERATIVE_MIN = MIN_ITERATIVE_DEPTH,
     DEPTH_ITERATIVE_MAX = MAX_ITERATIVE_DEPTH,
@@ -144,10 +143,22 @@ constexpr int D[4] = {
 
 constexpr int N2[16] = {
     -D[3] - D[3], -D[2] - D[2], -D[1] - D[1],
-           -D[3],        -D[2],        -D[1],
+          - D[3],       - D[2],       - D[1],
     -D[0] - D[0], -D[0] , D[0],  D[0] + D[0],
             D[1],         D[2],         D[3],
      D[1] + D[1],  D[2] + D[2],  D[3] + D[3]
+};
+
+constexpr int N4[32] = {
+    -D[3] - D[3] - D[3] - D[3], -D[2] - D[2] - D[2] - D[2], -D[1] - D[1] - D[1] - D[1],
+          - D[3] - D[3] - D[3],       - D[2] - D[2] - D[2],       - D[1] - D[1] - D[1],
+                 - D[3] - D[3],              - D[2] - D[2],              - D[1] - D[1],
+                        - D[3],                     - D[2],                     - D[1],
+    -D[0] - D[0] - D[0] - D[0], -D[0] - D[0] - D[0], -D[0] - D[0], -D[0],  D[0],  D[0] + D[0],  D[0] + D[0] + D[0], D[0] + D[0] + D[0] + D[0],
+                          D[1],                       D[2],                       D[3],
+                   D[1] + D[1],                D[2] + D[2],                D[3] + D[3],
+            D[1] + D[1] + D[1],         D[2] + D[2] + D[2],         D[3] + D[3] + D[3],
+     D[1] + D[1] + D[1] + D[1],  D[2] + D[2] + D[2] + D[2],  D[3] + D[3] + D[3] + D[3],
 };
 
 #define ENABLE_ADDITION_OPERATORS_ON(T)                                                                         \
