@@ -24,7 +24,7 @@ constexpr Score RazorMargin = Score(100);
 
 Score futility_margin(Depth d)
 {
-    return Score(30) * int(d);
+    return Score(25) * int(d);
 }
 
 constexpr bool is_empty(const Pv &pv)
@@ -327,7 +327,7 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool ca
     // Return when depth reaches zero or ply reaches max depth
     if (depth <= DEPTH_ZERO || ply >= DEPTH_MAX)
     {
-        // Check VCF
+        // Try VCF to exceed beta
         if (    staticScore < beta    
             &&  bd.query(bd.sideToMove, B3) > 0
             && (score = vcf(bd, Depth(64), true)) > SCORE_WIN_THRE)
@@ -617,10 +617,9 @@ Score Search::vcf(Board &bd, Depth depth, bool rootNode)
 
         bd.undo_move();
         bd.undo_move();
-
         ply -= 2 * ONE_PLY;
 
-        // Stop the search when a win move is found
+        // Stop the loop once a win move is found
         if (score > SCORE_WIN_THRE)
         {
             bestScore = score;

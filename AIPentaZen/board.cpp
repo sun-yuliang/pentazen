@@ -26,7 +26,6 @@ extern TranspositionTable TT;
 
 NArray<int,   MOVE_CAPACITY,    DIRECTION_NB>  Board::indexOfTable;
 NArray<int,   MOVE_CAPACITY,    DIRECTION_NB>  Board::indexOnTable;
-NArray<Score, 16384>                           Board::scoreTable;
 NArray<Score, 16384>                           Board::seeTable;
 
 namespace {
@@ -167,19 +166,6 @@ Board::Board()
                 indexOfTable[m][d] = index_of_helper(m, d);
                 indexOnTable[m][d] = index_on_helper(m, d);
             }
-
-    // Calculate score table
-    scoreTable.fill(SCORE_ZERO);
-    for (UInt16 i = 0; i != 16384; ++i)
-    {
-        for (auto m = B4; m <= B1; ++m)
-            if (i & (1u << (m - 3)))
-                scoreTable[i] += ScoreHelper[m];
-
-        for (auto m = B4; m <= B1; ++m)
-            if (i & (1u << (m + 4)))
-                scoreTable[i] -= ScoreHelper[m];
-    }
 
     // Calculate see table
     seeTable.fill(SCORE_ZERO);
