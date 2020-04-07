@@ -20,11 +20,14 @@ namespace {
 int FutilityMoveCount[2][DEPTH_NB];         // [quiet][depth]
 Depth Reduction[2][DEPTH_NB][MOVE_SIZE];    // [pv][depth][moveCnt]
 
-constexpr Score RazorMargin = Score(100);
-
-Score futility_margin(Depth d)
+constexpr Score razor_margin(Depth d)
 {
-    return Score(35) * int(d);
+    return Score(75 * static_cast<int>(d) + 50);
+}
+
+constexpr Score futility_margin(Depth d)
+{
+    return Score(35 * static_cast<int>(d));
 }
 
 constexpr bool is_empty(const Pv &pv)
@@ -88,7 +91,7 @@ Search::Search()
 {
     for (auto i = 0; i != DEPTH_NB; ++i)
     {
-        FutilityMoveCount[0][i] = std::min(int(2.00 * i + 1.00), 8);
+        FutilityMoveCount[0][i] = std::min(int(2.00 * i + 1), 8);
         FutilityMoveCount[1][i] = std::min(int(4.86 * i - 0.14), 30);
     }
 
@@ -371,13 +374,6 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool ca
                 : ttHit                          ? score_from_tt(tte->score(), ply) : SCORE_NONE;
     }
 
-    // Check for VCF TT cutoff
-    if (ttHit && tte->bound() == BOUND_VCF)
-    {
-        update_pv(ss[ply].pv, ttMove); 
-        return ttScore;
-    }
-
     // Check for an early TT cutoff at non-PV nodes
     if (   !PvNode
         && !cautious
@@ -398,8 +394,8 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool ca
         staticScore = ttScore;
 
     // Razoring
-    if (   depth < 2 * ONE_PLY
-        && staticScore <= alpha - RazorMargin)
+    if (   depth <= 4 * ONE_PLY
+        && staticScore <= alpha - razor_margin(depth))
         return alphabeta<NT>(bd, alpha, beta, DEPTH_ZERO, cautious);
 
     // Futility pruning: child node
@@ -632,14 +628,6 @@ Score Search::vcf(Board &bd, Depth depth, bool rootNode)
             update_pv(ss[ply].pv, em.move, b4d, ss[ply + 2].pv);
             break;
         } 
-    }
-
-    // Save results in TT
-    if (bestScore > SCORE_WIN_THRE)
-    {
-        TTEntry *tte;
-        TT.probe(tte, bd.key);
-        tte->save(bd.key, em.move, score_to_tt(bestScore, ply), BOUND_VCF, Depth(SCORE_WIN - bestScore));
     }
 
     return bestScore;
