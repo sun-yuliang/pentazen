@@ -170,7 +170,8 @@ template <> ExtMove MoveGen::generate<VCF_ROOT>()
         // We form B4
         for (auto &m : pbd->mListStack[pbd->pieceCnt])
             if (    pbd->query<US, INC>(pbd->sideToMove, m, B4) > 0
-                && (pbd->query<US, INC>(pbd->sideToMove, m, F3) > 0
+                && (pbd->query<US, INC>(pbd->sideToMove, m, B4) >= 2
+                ||  pbd->query<US, INC>(pbd->sideToMove, m, F3) > 0
                 ||  pbd->query<US, INC>(pbd->sideToMove, m, B3) > 0
                 ||  pbd->query_vcf(pbd->sideToMove, m) > 0))
                 movelist.insert(m, pbd->see_of(m));
@@ -201,7 +202,8 @@ template <> ExtMove MoveGen::generate<VCF_CHILD>()
 
             if (    pbd->is_empty(m)
                 &&  pbd->query<US, INC>(pbd->sideToMove, m, B4) > 0
-                && (pbd->query<US, INC>(pbd->sideToMove, m, F3) > 0
+                && (pbd->query<US, INC>(pbd->sideToMove, m, B4) >= 2
+                ||  pbd->query<US, INC>(pbd->sideToMove, m, F3) > 0
                 ||  pbd->query<US, INC>(pbd->sideToMove, m, B3) > 0
                 ||  pbd->query_vcf(pbd->sideToMove, m) > 0))
                 movelist.insert(m, pbd->see_of(m));

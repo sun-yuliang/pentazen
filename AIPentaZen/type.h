@@ -94,7 +94,7 @@ enum Material {
     B2,
     F1,
     B1,
-    MATERIAL_NB = 10,
+    MATERIAL_NB   = 10,
     MATERIAL_NONE = 15
 };
 

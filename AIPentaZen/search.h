@@ -81,5 +81,6 @@ private:
     void iterative(Board &bd);
     template <NodeType>
     Score alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool cautious);
+    template <NodeType>
     Score vcf(Board &bd, Depth depth, bool rootNode);
 };

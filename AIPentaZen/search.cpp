@@ -330,12 +330,13 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool ca
     // Return when depth reaches zero or ply reaches max depth
     if (depth <= DEPTH_ZERO || ply >= DEPTH_MAX)
     {
-        // Try VCF to exceed beta
+        // Try VCF
         if (    staticScore < beta    
             &&  bd.query(bd.sideToMove, B3) > 0
-            && (score = vcf(bd, ply, true)) > SCORE_WIN_THRE)
+            && (score = vcf<NT>(bd, ply, true)) > SCORE_WIN_THRE)
             return score;
 
+        // Return static evaluation
         else
             return staticScore;
     }
@@ -347,7 +348,7 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool ca
     Pv childPv;
     TTEntry *tte;
     int moveCnt;
-    bool ttHit, defendB4, quietBoard, quietMove, doFullDepthSearch;
+    bool ttHit, defendB4, quietNode, doFullDepthSearch;
 
     assert(-SCORE_INF <= alpha && alpha < beta && beta <= SCORE_INF);
     assert(PvNode || alpha == beta - 1);
@@ -362,7 +363,7 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool ca
     moveCnt = 0;
     ttHit = false;
     defendB4 = bd.query(bd.oppoToMove, B4) > 0;
-    quietBoard = bd.is_quiet();
+    quietNode = bd.is_quiet();
 
     // Transposition table lookup
     if (!bd.contains_null_move())
@@ -398,7 +399,7 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool ca
         && staticScore <= alpha - razor_margin(depth))
         return alphabeta<NT>(bd, alpha, beta, DEPTH_ZERO, cautious);
 
-    // Futility pruning: child node
+    // Extended Futility pruning
     if (   !rootNode
         &&  depth < 7 * ONE_PLY
         &&  staticScore - futility_margin(depth) >= beta
@@ -408,7 +409,7 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool ca
     // Null move pruning
     if (   !PvNode
         && !bd.contains_null_move()
-        &&  quietBoard
+        &&  quietNode
         &&  depth >= 7 * ONE_PLY
         &&  staticScore >= beta)
     {
@@ -442,19 +443,18 @@ moves_loop:
         if (!rootNode && !cautious)
         {
             // Move count pruning
-            if (++moveCnt > FutilityMoveCount[quietBoard][depth])
+            if (++moveCnt > FutilityMoveCount[quietNode][depth])
                 break;
         }
         else
         {
             // Move count pruning with low see verification
-            if (   ++moveCnt > FutilityMoveCount[quietBoard][depth]
+            if (   ++moveCnt > FutilityMoveCount[quietNode][depth]
                 &&   em.score < SEE_THRESHOLD)
                 break;
         }
 
         extension = DEPTH_ZERO;
-        quietMove = bd.is_quiet(em.move);
 
         // Extend if opponent has B4
         if (defendB4)
@@ -497,7 +497,7 @@ moves_loop:
         {
             Score s = -alphabeta<PV>(bd, -SCORE_WIN_THRE, -SCORE_WIN_THRE + 1, newDepth, true);
 
-            // Replace score with full cautious re-search one
+            // If fails low, do cautious re-search
             if (s < SCORE_WIN_THRE)
                 score = -alphabeta<PV>(bd, -beta, -alpha, newDepth, true);
         }
@@ -514,11 +514,12 @@ moves_loop:
         {
             bestScore = score;
 
-            if (bestScore > alpha)
+            if (score > alpha)
             {
                 bestMove = em.move;
 
-                // Do not update pv when fails high at root node
+                // Do not update pv when fails high at root node. This may happen
+                // when aspiration windows are applied
                 if (PvNode && (!rootNode || score < beta))
                 {
                     assert(ss[ply + 1].pv);
@@ -539,8 +540,8 @@ moves_loop:
     // Save results in TT
     if (!bd.contains_null_move())
     {
-        Bound bound = bestScore >= beta ? BOUND_LOWER
-                    : bestMove          ? BOUND_EXACT : BOUND_UPPER;
+        Bound bound = bestScore >= beta  ? BOUND_LOWER
+                    : PvNode && bestMove ? BOUND_EXACT : BOUND_UPPER;
 
         tte->save(bd.key, bestMove, score_to_tt(bestScore, ply), bound, depth);
     }
@@ -550,8 +551,10 @@ moves_loop:
     return bestScore;
 }
 
+template <NodeType NT>
 Score Search::vcf(Board &bd, Depth depth, bool rootNode)
 {
+    const bool PvNode = NT == PV;
     Piece piece;
     int offset;
 
@@ -605,16 +608,21 @@ Score Search::vcf(Board &bd, Depth depth, bool rootNode)
 
             if (piece == bd.sideToMove)
             {
-                update_pv(ss[ply].pv, em.move);
+                if (PvNode)
+                    update_pv(ss[ply].pv, em.move);
+
                 return SCORE_WIN - ply - offset;
             }
             else
+            {
+                --moveCnt;
                 continue;
+            }
         }
 
         bd.do_move(b4d = bd.defend_B4());
 
-        score = vcf(bd, depth - 2, false);
+        score = vcf<NT>(bd, depth - 2, false);
 
         bd.undo_move();
         bd.undo_move();
@@ -624,10 +632,15 @@ Score Search::vcf(Board &bd, Depth depth, bool rootNode)
         if (score > SCORE_WIN_THRE)
         {
             bestScore = score;
-            assert(ss[ply + 2].pv);
-            update_pv(ss[ply].pv, em.move, b4d, ss[ply + 2].pv);
+
+            if (PvNode)
+            {
+                assert(ss[ply + 2].pv);
+                update_pv(ss[ply].pv, em.move, b4d, ss[ply + 2].pv);
+            }
+
             break;
-        } 
+        }
     }
 
     return bestScore;
