@@ -19,6 +19,18 @@ MoveGen::MoveGen(Board *bd, Stage stg, Move ttm, bool rnode)
     stage += ttm == MOVE_NONE;
 }
 
+// Return the heuristic score for move picking
+Score MoveGen::score_of(Move m)
+{
+    bool near1 = pbd->pieceCnt >= 1 ? distance_between(m, pbd->last_move(1)) <= 4 : true;
+    bool near2 = pbd->pieceCnt >= 2 ? distance_between(m, pbd->last_move(2)) <= 4 : true;
+    bool near3 = pbd->pieceCnt >= 3 ? distance_between(m, pbd->last_move(3)) <= 4 : true;
+    bool near4 = pbd->pieceCnt >= 4 ? distance_between(m, pbd->last_move(4)) <= 4 : true;
+
+    return !near1 && !near2 && !near3 && !near4 ? pbd->see_of(m) / 4
+         : !near1 && !near2                     ? pbd->see_of(m) / 2 : pbd->see_of(m);
+}
+
 // MoveGen::Generate<WLD> generates one move to win or lose with its actual score.
 // It should only be called when pbd->check_wld(offset) does not return PIECE_NONE
 // and offset is greater than 0. This function is not time critical.
@@ -104,11 +116,11 @@ template <> ExtMove MoveGen::generate<DEFEND_F3>()
     for (auto &i : pbd->F3Stack[pbd->pieceCnt])
         for (auto &m : i.F3d)
             if (m)
-                movelist.insert(m, pbd->see_of(m) + DEFEND_F3_BONUS);
+                movelist.insert(m, score_of(m) + DEFEND_F3_BONUS);
 
     for (auto &m : pbd->mListStack[pbd->pieceCnt])
         if (pbd->query<US, INC>(pbd->sideToMove, m, B4) > 0)
-            movelist.insert(m, pbd->see_of(m));
+            movelist.insert(m, score_of(m));
 
     assert(size() > 0);
 
@@ -119,7 +131,7 @@ template <> ExtMove MoveGen::generate<DEFEND_F3>()
 template <> ExtMove MoveGen::generate<ALL>()
 {
     for (auto &m : pbd->mListStack[pbd->pieceCnt])
-        movelist.insert(m, pbd->see_of(m));
+        movelist.insert(m, score_of(m));
 
     assert(size() > 0);
 

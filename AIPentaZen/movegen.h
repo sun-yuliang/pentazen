@@ -59,7 +59,7 @@ private:
     Stage stage;
     bool rootNode;
 
-    void score_all();
+    Score score_of(Move m);
 };
 
 std::ostream &operator<<(std::ostream &os, const MoveGen &mg);

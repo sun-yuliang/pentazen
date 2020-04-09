@@ -101,7 +101,7 @@ inline bool operator==(const F3Pack &lhs, const F3Pack &rhs)
 class Board {
 
     friend std::ostream &operator<<(std::ostream &os, Board &bd);
-    friend class F3Pack;
+    friend struct F3Pack;
     friend class MoveGen;
     friend class Search;
 

@@ -91,8 +91,8 @@ Search::Search()
 {
     for (auto i = 0; i != DEPTH_NB; ++i)
     {
-        FutilityMoveCount[0][i] = std::min(int(2.00 * i + 1), 8);
-        FutilityMoveCount[1][i] = std::min(int(4.86 * i - 0.14), 30);
+        FutilityMoveCount[0][i] = std::min(int(round(5 * sqrt(i) - 2)), 8);
+        FutilityMoveCount[1][i] = std::min(int(round(15 * sqrt(i) - 12)), 32);
     }
 
     for (auto d = 1; d != DEPTH_NB; ++d)
