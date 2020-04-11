@@ -18,8 +18,14 @@
 #include "movegen.h"
 #endif
 
-// #include "maintable_20f.h"
+#ifdef BOARD_SIDE_EQUALS_20
+#include "maintable_20f.h"
+#endif
+
+#ifdef BOARD_SIDE_EQUALS_15
 #include "maintable_15f.h"
+#endif
+
 #include "maintable_15r.h"
 
 extern TranspositionTable TT;
@@ -193,8 +199,8 @@ Board::Board()
         for (auto j = 0; j != MOVE_CAPACITY; ++j)
             Zobrist[i][j] = rng.rand<UInt64>();
 
-    // Initialize a rule. Renju rule is good for test.
-    rule = RENJU;
+    // Initialize a rule
+    rule = FREESTYLE;
     
     // Reset the board
     reset();

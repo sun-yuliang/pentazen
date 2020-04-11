@@ -173,6 +173,7 @@ template <typename T>
 inline std::ostream &operator<<(std::ostream &os, const MoveList<T> &ml)
 {
     for (auto &i : ml)
-        std::cout << i;
+        std::cout << i << " ";
+
     return os;
 }

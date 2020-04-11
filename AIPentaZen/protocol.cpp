@@ -35,6 +35,7 @@ void loop(Board &bd)
 
     while (true)
     {
+top:
         std::cin >> cmd;
         to_upper(cmd);
 
@@ -43,7 +44,10 @@ void loop(Board &bd)
         {
             std::cin >> num;
             if (num != BOARD_SIDE)
+            {
                 std::cout << "ERROR unsupported size" << std::endl;
+                goto top;
+            }
 
             bd.reset();
 
@@ -57,7 +61,10 @@ void loop(Board &bd)
             std::cin >> f >> comma >> r;
 
             if (!is_ok(move = make_move(r, f)))
+            {
                 std::cout << "ERROR invalid input" << std::endl;
+                goto top;
+            }
 
             bd.do_move(move);
             move = ai.search(bd);
@@ -86,7 +93,10 @@ void loop(Board &bd)
                 ss >> f >> comma >> r >> comma >> num;
 
                 if (!is_ok(move = make_move(r, f)))
+                {
                     std::cout << "ERROR invalid input" << std::endl;
+                    goto top;
+                }
 
                 bd.do_move(move);
 
@@ -108,19 +118,26 @@ void loop(Board &bd)
 
             if (cmd == "TIMEOUT_TURN")
                 std::cin >> ai.turnTime;
-            
+
             else if (cmd == "TIMEOUT_MATCH")
                 std::cin >> ai.matchTime;
-            
+
             else if (cmd == "MAX_MEMORY")
                 std::cin >> ai.maxMemory;
 
             else if (cmd == "TIME_LEFT")
                 std::cin >> ai.leftTime;
-            
+
             else if (cmd == "RULE")
             {
                 std::cin >> num;
+
+                if (BOARD_SIDE > 15 && num != FREESTYLE)
+                {
+                    std::cout << "ERROR unsupported rule for this board size" << std::endl;
+                    goto top;
+                }
+
                 bd.set_rule(Rule(num));
             }
         }
@@ -145,7 +162,6 @@ void loop(Board &bd)
             bd.undo_move();
             std::cout << "OK" << std::endl;
         }
-
 #ifndef NDEBUG
         // Board test commands
         else if (cmd == "EXIT")

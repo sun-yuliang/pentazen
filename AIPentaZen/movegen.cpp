@@ -22,13 +22,13 @@ MoveGen::MoveGen(Board *bd, Stage stg, Move ttm, bool rnode)
 // Return the heuristic score for move picking
 Score MoveGen::score_of(Move m)
 {
-    bool near1 = pbd->pieceCnt >= 1 ? distance_between(m, pbd->last_move(1)) <= 4 : true;
-    bool near2 = pbd->pieceCnt >= 2 ? distance_between(m, pbd->last_move(2)) <= 4 : true;
-    bool near3 = pbd->pieceCnt >= 3 ? distance_between(m, pbd->last_move(3)) <= 4 : true;
-    bool near4 = pbd->pieceCnt >= 4 ? distance_between(m, pbd->last_move(4)) <= 4 : true;
+    bool near[4];
 
-    return !near1 && !near2 && !near3 && !near4 ? pbd->see_of(m) / 4
-         : !near1 && !near2                     ? pbd->see_of(m) / 2 : pbd->see_of(m);
+    for (auto i = 0; i != 4; ++i)
+        near[i] = pbd->pieceCnt >= i + 1 ? distance_between(m, pbd->last_move(i + 1)) <= 4 : true;
+
+    return !near[0] && !near[1] && !near[2] && !near[3] ? pbd->see_of(m) / 4
+         : !near[0] && !near[1]                         ? pbd->see_of(m) / 2 : pbd->see_of(m);
 }
 
 // MoveGen::Generate<WLD> generates one move to win or lose with its actual score.

@@ -13,6 +13,9 @@
 #define NDEBUG
 #define VERSION "PentaZen 0.3.0.17 by Sun Yuliang"
 
+// #define BOARD_SIDE_EQUALS_20
+#define BOARD_SIDE_EQUALS_15
+
 #include <algorithm>
 #include <cassert>
 #include <cmath>
@@ -27,10 +30,15 @@ constexpr bool ITERATIVE_MESSAGE    = 0;
 constexpr bool TIME_VARIANT_MESSAGE = 1;
 constexpr int  MIN_ITERATIVE_DEPTH  = 1;
 constexpr int  MAX_ITERATIVE_DEPTH  = 126;
-constexpr int  MAIN_TT_SIZE         = 1u << 25;
+constexpr int  MAIN_TT_SIZE         = 1u << 24;
 
 // Board size constants
+#ifdef BOARD_SIDE_EQUALS_20
+constexpr int BOARD_SIDE            = 20;
+#endif
+#ifdef BOARD_SIDE_EQUALS_15
 constexpr int BOARD_SIDE            = 15;
+#endif
 constexpr int BOARD_SIDE_BIT        = 5;
 constexpr int BOARD_SIDE_CAPACITY   = 1 << BOARD_SIDE_BIT;
 constexpr int BOARD_BOUNDARY        = 4;
@@ -258,7 +266,7 @@ template <typename T> inline T get_bits(T tar, int begin, int end)
 
 inline std::ostream &operator<<(std::ostream &os, Move m)
 {
-    m != MOVE_NONE ? std::cout << char('a' + file_of(m)) << 15 - rank_of(m)
+    m != MOVE_NONE ? std::cout << char('a' + file_of(m)) << BOARD_SIDE - rank_of(m)
                    : std::cout << "NONE";
     return os;
 }
