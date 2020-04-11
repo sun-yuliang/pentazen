@@ -50,10 +50,12 @@ public:
     Search &operator=(const Search &) = delete;
 
     // Limit info from GUI
-    TimePoint turnTime;
-    TimePoint matchTime;
-    TimePoint leftTime;
-    UInt64 maxMemory;
+    TimePoint turnTime = 2147483647;
+    TimePoint matchTime = 2147483647;
+    TimePoint leftTime = 2147483647;
+
+    bool terminate;
+    bool yxprotocol = false;
 
     Move search(Board &bd);
 
@@ -61,7 +63,6 @@ private:
     // Alphabeta search data and stacks
     Depth ply;
     Pv rootPv;
-    bool terminate;
     NArray<SearchStack, STACK_SIZE> ss;
 
     // High level search data and stats

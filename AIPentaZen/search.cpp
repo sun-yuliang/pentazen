@@ -12,8 +12,7 @@
 #include "search.h"
 #include "tt.h"
 
-// Global transposition table
-TranspositionTable TT(MAIN_TT_SIZE);
+extern TranspositionTable TT;
 
 namespace {
 
@@ -258,9 +257,9 @@ void Search::iterative(Board &bd)
 
         // Have exceeded the time limit, not enough time remaining for the next
         // search, or have found the winning or losing move. Stop the iteration.
-        if (   terminate
-            || time.elapsed() > timeLimit * 0.5
-            || abs(rem.score) > SCORE_WIN_THRE)
+        if (    terminate
+            ||  time.elapsed() > timeLimit * 0.5
+            || (abs(rem.score) > SCORE_WIN_THRE && (!yxprotocol || depth >= int(SCORE_WIN - abs(rem.score)))))
             stopSearch = true;
 
         // Entries in rootBests should be valid and meaningful
@@ -268,22 +267,20 @@ void Search::iterative(Board &bd)
         {
             assert(is_ok(rem.pv[0]));
             assert(is_ok(rem.score));
-
             rootBests.emplace_back(rem);
         }
 
-        if (ITERATIVE_MESSAGE)
-            print_message();
-
         if (!stopSearch && depth < DEPTH_ITERATIVE_MAX)
-            ++depth;
-        else
         {
-            if (!ITERATIVE_MESSAGE)
+            if (yxprotocol)
                 print_message();
-            break;
+            ++depth;
         }
+        else
+            break;
     }
+
+    print_message();
 
     assert(rootBests.size() > 0);
 }
@@ -671,13 +668,10 @@ void Search::print_message()
     : nodeCnt >= 1000          ? std::cout << " nd " << (nodeCnt + 1) / 1000 << "k"
                                : std::cout << " nd " <<  nodeCnt + 1;
 
-    if (TIME_VARIANT_MESSAGE)
-    {
-        std::cout << " tm " << time.elapsed() + 1;
-        std::cout << " sp " << (nodeCnt + 1) / (time.elapsed() + 1);  // add one to ensure positive
-    }
+    std::cout << " tm " << time.elapsed() + 1;
+    std::cout << " sp " << (nodeCnt + 1) / (time.elapsed() + 1);  // add one to ensure positive
 
-    if (!is_empty(rem.pv))
+    if (yxprotocol && !is_empty(rem.pv))
     {
         std::cout << " pv";
         for (auto i = 0; rem.pv[i]; ++i)

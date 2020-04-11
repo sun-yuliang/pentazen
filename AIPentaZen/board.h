@@ -198,7 +198,7 @@ inline bool Board::is_empty(Move m) const
 
 inline void Board::set_rule(Rule r)
 {
-    rule = r;
+    rule = r < 2 ? r : RENJU;
 }
 
 inline Move Board::defend_B4() const

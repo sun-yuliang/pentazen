@@ -8,12 +8,23 @@
  * PentaZen, a Gomoku/Renju playing engine developed by Sun Yuliang.
  */
 
+#include <mutex>
 #include <sstream>
+#include <thread>
 
 #include "protocol.h"
 #include "search.h"
+#include "tt.h"
+
+// Global variables
+Board Bd;
+Search AI;
+TranspositionTable TT(MAIN_TT_SIZE);
 
 namespace {
+
+std::mutex mtx;
+bool searching = false;
 
 void to_upper(std::string &str)
 {
@@ -22,13 +33,37 @@ void to_upper(std::string &str)
             c = toupper(c);
 }
 
+// Search wrapper for single thread
+void search_st()
+{
+    if (Bd.check_wld_already() == PIECE_NONE)
+    {
+        searching = true;
+        Move move = AI.search(Bd);
+        Bd.do_move(move);
+        std::cout << rank_of(move) << "," << file_of(move) << std::endl;
+        searching = false;
+    }
+}
+
+// Search wrapper for multi-thread
+void search_mt()
+{
+    if (AI.yxprotocol)
+    {
+        std::thread searchThread(search_st);
+        searchThread.detach();
+    }
+    else
+        search_st();
+}
+
 } // namespace
 
-void loop(Board &bd)
+void loop()
 {
     std::string cmd;
     std::stringstream ss;
-    Search ai;
     Move move;
     int num, r, f;
     char comma;
@@ -39,8 +74,21 @@ top:
         std::cin >> cmd;
         to_upper(cmd);
 
-        // Piskvork commands.
-        if (cmd == "START")
+        if (cmd == "YXSTOP")
+            AI.terminate = true;
+
+        while (AI.yxprotocol && searching)
+            std::this_thread::yield();
+
+        mtx.lock();
+
+        if (cmd == "YXSHOWINFO")
+        {
+            std::cout << std::string("MESSAGE ") + VERSION << std::endl;
+            AI.yxprotocol = true;
+        }
+
+        else if (cmd == "START")
         {
             std::cin >> num;
             if (num != BOARD_SIDE)
@@ -48,38 +96,24 @@ top:
                 std::cout << "ERROR unsupported size" << std::endl;
                 goto top;
             }
-
-            bd.reset();
-
-            if (OUTPUT_MESSAGE)
-                std::cout << std::string("MESSAGE ") + VERSION + " :-)" << std::endl;
+            Bd.reset();
             std::cout << "OK" << std::endl;
         }
 
         else if (cmd == "TURN")
         {
-            std::cin >> f >> comma >> r;
-
+            std::cin >> r >> comma >> f;
             if (!is_ok(move = make_move(r, f)))
             {
                 std::cout << "ERROR invalid input" << std::endl;
                 goto top;
             }
-
-            bd.do_move(move);
-            move = ai.search(bd);
-            bd.do_move(move);
-
-            std::cout << file_of(move) << "," << rank_of(move) << std::endl;
+            Bd.do_move(move);
+            search_mt();
         }
 
         else if (cmd == "BEGIN")
-        {
-            move = ai.search(bd);
-            bd.do_move(move);
-
-            std::cout << file_of(move) << "," << rank_of(move) << std::endl;
-        }
+            search_mt();
 
         else if (cmd == "BOARD")
         {
@@ -90,25 +124,42 @@ top:
             {
                 ss.clear();
                 ss << cmd;
-                ss >> f >> comma >> r >> comma >> num;
-
+                ss >> r >> comma >> f >> comma >> num;
                 if (!is_ok(move = make_move(r, f)))
                 {
                     std::cout << "ERROR invalid input" << std::endl;
                     goto top;
                 }
-
-                bd.do_move(move);
-
+                Bd.do_move(move);
                 std::cin >> cmd;
                 to_upper(cmd);
-            };
-
-            move = ai.search(bd);
-            bd.do_move(move);
-
-            std::cout << file_of(move) << "," << rank_of(move) << std::endl;
+            }
+            search_mt();
         }
+
+        else if (cmd == "YXBOARD")
+        {
+            std::cin >> cmd;
+            to_upper(cmd);
+
+            while (cmd != "DONE")
+            {
+                ss.clear();
+                ss << cmd;
+                ss >> r >> comma >> f >> comma >> num;
+                if (!is_ok(move = make_move(r, f)))
+                {
+                    std::cout << "ERROR invalid input" << std::endl;
+                    goto top;
+                }
+                Bd.do_move(move);
+                std::cin >> cmd;
+                to_upper(cmd);
+            }
+        }
+
+        else if (cmd == "YXHASHCLEAR")
+            TT.clear();
 
         else if (cmd == "INFO")
         {
@@ -117,28 +168,23 @@ top:
             to_upper(cmd);
 
             if (cmd == "TIMEOUT_TURN")
-                std::cin >> ai.turnTime;
+                std::cin >> AI.turnTime;
 
             else if (cmd == "TIMEOUT_MATCH")
-                std::cin >> ai.matchTime;
-
-            else if (cmd == "MAX_MEMORY")
-                std::cin >> ai.maxMemory;
+                std::cin >> AI.matchTime;
 
             else if (cmd == "TIME_LEFT")
-                std::cin >> ai.leftTime;
+                std::cin >> AI.leftTime;
 
             else if (cmd == "RULE")
             {
                 std::cin >> num;
-
                 if (BOARD_SIDE > 15 && num != FREESTYLE)
                 {
                     std::cout << "ERROR unsupported rule for this board size" << std::endl;
                     goto top;
                 }
-
-                bd.set_rule(Rule(num));
+                Bd.set_rule(Rule(num));
             }
         }
 
@@ -153,13 +199,13 @@ top:
 
         else if (cmd == "RESTART")
         {
-            bd.reset();
+            Bd.reset();
             std::cout << "OK" << std::endl;
         }
 
         else if (cmd == "TAKEBACK")
         {
-            bd.undo_move();
+            Bd.undo_move();
             std::cout << "OK" << std::endl;
         }
 #ifndef NDEBUG
@@ -169,25 +215,26 @@ top:
 
         else if (cmd == "RST")
         {
-            bd.reset();
-            std::cout << bd << std::endl;
+            Bd.reset();
+            std::cout << Bd << std::endl;
         }
 
         else if (cmd == "D")
         {
             std::cin >> cmd;
-            bd.do_move(cmd);
-            std::cout << bd << std::endl;
+            Bd.do_move(cmd);
+            std::cout << Bd << std::endl;
         }
 
         else if (cmd == "U")
         {
-            bd.undo_move();
-            std::cout << bd << std::endl;
+            Bd.undo_move();
+            std::cout << Bd << std::endl;
         }
 
         else if (cmd == "P")
-            std::cout << bd << std::endl;
+            std::cout << Bd << std::endl;
 #endif
+        mtx.unlock();
     }
 }

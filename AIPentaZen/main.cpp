@@ -10,12 +10,9 @@
 
 #include "protocol.h"
 
-// Declare as a global variable to avoid exceeding stacksize
-Board Bd;
-
 int main()
 {
-    loop(Bd);
+    loop();
 
     return 0;
 }

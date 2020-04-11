@@ -24,26 +24,23 @@
 
 #include "misc.h"
 
-// Search constants
-constexpr bool OUTPUT_MESSAGE       = 1;
-constexpr bool ITERATIVE_MESSAGE    = 0;
-constexpr bool TIME_VARIANT_MESSAGE = 1;
-constexpr int  MIN_ITERATIVE_DEPTH  = 1;
-constexpr int  MAX_ITERATIVE_DEPTH  = 126;
-constexpr int  MAIN_TT_SIZE         = 1u << 24;
-
-// Board size constants
+// Search and board constants
+constexpr bool OUTPUT_MESSAGE      = 1;
+constexpr int  MIN_ITERATIVE_DEPTH = 1;
+constexpr int  MAX_ITERATIVE_DEPTH = 126;
 #ifdef BOARD_SIDE_EQUALS_20
-constexpr int BOARD_SIDE            = 20;
+constexpr int  BOARD_SIDE          = 20;
+constexpr int  MAIN_TT_SIZE        = 1u << 24;
 #endif
 #ifdef BOARD_SIDE_EQUALS_15
-constexpr int BOARD_SIDE            = 15;
+constexpr int  BOARD_SIDE          = 15;
+constexpr int  MAIN_TT_SIZE        = 1u << 25;
 #endif
-constexpr int BOARD_SIDE_BIT        = 5;
-constexpr int BOARD_SIDE_CAPACITY   = 1 << BOARD_SIDE_BIT;
-constexpr int BOARD_BOUNDARY        = 4;
-constexpr int STACK_SIZE            = BOARD_SIDE * BOARD_SIDE + 1;
-constexpr int VECTOR_SIZE           = BOARD_SIDE * 6 - 2;
+constexpr int  BOARD_SIDE_BIT      = 5;
+constexpr int  BOARD_SIDE_CAPACITY = 1 << BOARD_SIDE_BIT;
+constexpr int  BOARD_BOUNDARY      = 4;
+constexpr int  STACK_SIZE          = BOARD_SIDE * BOARD_SIDE + 1;
+constexpr int  VECTOR_SIZE         = BOARD_SIDE * 6 - 2;
 
 typedef int8_t   Int8;
 typedef int16_t  Int16;

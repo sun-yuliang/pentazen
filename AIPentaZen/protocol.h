@@ -12,4 +12,4 @@
 
 #include "board.h"
 
-void loop(Board &bd);
+void loop();
