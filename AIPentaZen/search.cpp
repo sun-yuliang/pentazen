@@ -362,6 +362,8 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool ca
     defendB4 = bd.query(bd.oppoToMove, B4) > 0;
     quietNode = bd.is_quiet();
 
+    ss[ply + 2].killers[0] = ss[ply + 2].killers[1] = MOVE_NONE;
+
     // Transposition table lookup
     if (!bd.contains_null_move())
     {
@@ -379,7 +381,13 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool ca
         &&  tte->depth() >= depth
         && (ttScore >= beta ? (tte->bound() & BOUND_LOWER)
                             : (tte->bound() & BOUND_UPPER)))
+    {
+        // Update killer moves
+        if (ttScore >= beta)
+            ss[ply].update_killers(ttMove);
+
         return ttScore;
+    }
 
     // Skip early pruning if opponent has B4
     if (defendB4)
@@ -432,7 +440,7 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool ca
 
 moves_loop:
 
-    MoveGen mg(&bd, MAIN_TT, ttMove);
+    MoveGen mg(&bd, MAIN_TT, ttMove, ss[ply].killers);
 
     // Loop through all moves until no moves remain or a beta cutoff occurs
     while ((em = mg.next_move()).move)
@@ -528,6 +536,9 @@ moves_loop:
                 else
                 {
                     assert(score >= beta);
+
+                    // Update killer moves
+                    ss[ply].update_killers(bestMove);
                     break;
                 }
             }
@@ -581,7 +592,7 @@ Score Search::vcf(Board &bd, Depth depth, bool rootNode)
     int moveCnt = 0;
     reset_pv(childPv);
 
-    MoveGen mg(&bd, VCF_TT, MOVE_NONE, rootNode);
+    MoveGen mg(&bd, VCF_TT, MOVE_NONE, nullptr, rootNode);
 
     // Loop through all moves until no moves remain or a win move is found
     while ((em = mg.next_move()).move != MOVE_NONE)

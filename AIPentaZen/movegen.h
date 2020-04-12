@@ -35,7 +35,7 @@ public:
     typedef const MoveList<ExtMove>::const_iterator const_iterator;
     typedef MoveList<ExtMove>::size_type size_type;
 
-    MoveGen(Board *bd, Stage stg = MAIN_TT, Move ttm = MOVE_NONE, bool rnode = false);
+    MoveGen(Board *bd, Stage stg = MAIN_TT, Move ttm = MOVE_NONE, Move *karr = nullptr, bool rnode = false);
     MoveGen(const MoveGen &) = delete;
     MoveGen &operator=(const MoveGen &) = delete;
 
@@ -55,8 +55,9 @@ private:
     int picked;
 
     Board *pbd;
-    Move ttMove;
     Stage stage;
+    Move ttMove;
+    Move killers[2];
     bool rootNode;
 
     Score score_of(Move m);

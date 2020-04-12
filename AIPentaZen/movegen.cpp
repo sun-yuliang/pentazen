@@ -10,7 +10,7 @@
 
 #include "movegen.h"
 
-MoveGen::MoveGen(Board *bd, Stage stg, Move ttm, bool rnode)
+MoveGen::MoveGen(Board *bd, Stage stg, Move ttm, Move *karr, bool rnode)
 {
     picked = 0;
     pbd = bd;
@@ -18,18 +18,30 @@ MoveGen::MoveGen(Board *bd, Stage stg, Move ttm, bool rnode)
     rootNode = rnode;
     stage = stg;
     stage += ttm == MOVE_NONE;
+
+    if (karr != nullptr)
+    {
+        killers[0] = karr[0];
+        killers[1] = karr[1];
+    }
 }
 
 // Return the heuristic score for move picking
 Score MoveGen::score_of(Move m)
 {
+    Score score = pbd->see_of(m);
     bool near[4];
 
     for (auto i = 0; i != 4; ++i)
         near[i] = pbd->pieceCnt >= i + 1 ? distance_between(m, pbd->last_move(i + 1)) <= 4 : true;
 
-    return !(near[0] + near[1] + near[2] + near[3]) ? pbd->see_of(m) / 4
-         : !(near[0] + near[1])                     ? pbd->see_of(m) / 2 : pbd->see_of(m);
+    // Distant penalty
+    score /= !(near[0] + near[1] + near[2] + near[3]) ? 4 : !(near[0] + near[1]) ? 2 : 1;
+
+    // Killer move bonus
+    score += (m == killers[0] || m == killers[1]) ? KILLER_BONUS : SCORE_ZERO;
+
+    return score;
 }
 
 // MoveGen::Generate<WLD> generates one move to win or lose with its actual score.

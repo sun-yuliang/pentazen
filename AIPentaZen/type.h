@@ -118,8 +118,9 @@ enum Score : Int16 {
     SCORE_NONE      = 32002,
     SCORE_WIN_THRE  = SCORE_WIN - STACK_SIZE,
 
-    DEFEND_F3_BONUS = 1024,
     SEE_THRESHOLD   = 12,
+    DEFEND_F3_BONUS = 1024,
+    KILLER_BONUS    = 1024,
 
     B4Score = 377,      B4SeeScore = 2048,
     F3Score = 377,      F3SeeScore = 2048,
