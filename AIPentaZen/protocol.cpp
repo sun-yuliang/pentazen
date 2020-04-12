@@ -17,9 +17,9 @@
 #include "tt.h"
 
 // Global variables
+TranspositionTable TT(MAIN_TT_SIZE);
 Board Bd;
 Search AI;
-TranspositionTable TT(MAIN_TT_SIZE);
 
 namespace {
 
@@ -77,8 +77,8 @@ top:
         if (cmd == "YXSTOP")
             AI.terminate = true;
 
-        while (AI.yxprotocol && searching)
-            std::this_thread::yield();
+        if (searching)
+            continue;
 
         mtx.lock();
 

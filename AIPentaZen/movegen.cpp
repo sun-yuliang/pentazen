@@ -15,6 +15,7 @@ MoveGen::MoveGen(Board *bd, Stage stg, Move ttm, bool rnode)
     picked = 0;
     pbd = bd;
     ttMove = ttm != MOVE_NONE && pbd->mListStack[pbd->pieceCnt].contains(ttm) ? ttm : MOVE_NONE;
+    rootNode = rnode;
     stage = stg;
     stage += ttm == MOVE_NONE;
 }
@@ -27,8 +28,8 @@ Score MoveGen::score_of(Move m)
     for (auto i = 0; i != 4; ++i)
         near[i] = pbd->pieceCnt >= i + 1 ? distance_between(m, pbd->last_move(i + 1)) <= 4 : true;
 
-    return !near[0] && !near[1] && !near[2] && !near[3] ? pbd->see_of(m) / 4
-         : !near[0] && !near[1]                         ? pbd->see_of(m) / 2 : pbd->see_of(m);
+    return !(near[0] + near[1] + near[2] + near[3]) ? pbd->see_of(m) / 4
+         : !(near[0] + near[1])                     ? pbd->see_of(m) / 2 : pbd->see_of(m);
 }
 
 // MoveGen::Generate<WLD> generates one move to win or lose with its actual score.

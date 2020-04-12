@@ -294,7 +294,7 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool ca
         return ply & 1 ? SCORE_WIN : -SCORE_WIN;
 
     // Check timeout
-    if (time.elapsed() > timeLimit)
+    if ((nodeCnt & 1023) == 1023 && time.elapsed() > timeLimit)
         terminate = true;
 
     // Update search stats
