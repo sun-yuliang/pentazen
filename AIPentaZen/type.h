@@ -111,16 +111,16 @@ enum Bound : UInt8 {
 };
 
 enum Score : Int16 {
-    SCORE_ZERO      = 0,
-    SCORE_DRAW      = 0,
-    SCORE_WIN       = 32000,
-    SCORE_INF       = 32001,
-    SCORE_NONE      = 32002,
-    SCORE_WIN_THRE  = SCORE_WIN - STACK_SIZE,
+    SCORE_ZERO       = 0,
+    SCORE_DRAW       = 0,
+    SCORE_WIN        = 32000,
+    SCORE_INF        = 32001,
+    SCORE_NONE       = 32002,
+    SCORE_WIN_THRE   = SCORE_WIN - STACK_SIZE,
 
-    SEE_THRESHOLD   = 12,
-    DEFEND_F3_BONUS = 1024,
-    KILLER_BONUS    = 1024,
+    SEE_THRESHOLD    = 12,
+    DEFEND_F3_BONUS  = 1024,
+    REFUTATION_BONUS = 1536,
 
     B4Score = 377,      B4SeeScore = 2048,
     F3Score = 377,      F3SeeScore = 2048,

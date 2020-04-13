@@ -14,6 +14,8 @@
 
 extern TranspositionTable TT;
 
+NArray<Move, MOVE_CAPACITY> SearchStack::counterMove;
+
 namespace {
 
 int FutilityMoveCount[2][DEPTH_NB];         // [quiet][depth]
@@ -142,6 +144,15 @@ void Search::search_reset(Board &bd)
     update_time_limit(bd);
     time.reset();
     rootBests.clear();
+}
+
+// Update history heuristic info
+void Search::update_history(SearchStack &s, Board &bd, Move m)
+{
+    s.update_killers(m);
+
+    if (bd.pieceCnt >= 1)
+        s.counterMove[bd.last_move(1)] = m;
 }
 
 // Search::search() is the highest level search function. It is called by the
@@ -334,8 +345,7 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool ca
             return score;
 
         // Return static evaluation
-        else
-            return staticScore;
+        return staticScore;
     }
 
     ExtMove em;
@@ -382,9 +392,8 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool ca
         && (ttScore >= beta ? (tte->bound() & BOUND_LOWER)
                             : (tte->bound() & BOUND_UPPER)))
     {
-        // Update killer moves
         if (ttScore >= beta)
-            ss[ply].update_killers(ttMove);
+            update_history(ss[ply], bd, ttMove);
 
         return ttScore;
     }
@@ -440,7 +449,8 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool ca
 
 moves_loop:
 
-    MoveGen mg(&bd, MAIN_TT, ttMove, ss[ply].killers);
+    Move cm = bd.pieceCnt >= 1 ? ss[ply].counterMove[bd.last_move(1)] : MOVE_NONE;
+    MoveGen mg(&bd, MAIN_TT, ttMove, ss[ply].killers, cm);
 
     // Loop through all moves until no moves remain or a beta cutoff occurs
     while ((em = mg.next_move()).move)
@@ -536,9 +546,7 @@ moves_loop:
                 else
                 {
                     assert(score >= beta);
-
-                    // Update killer moves
-                    ss[ply].update_killers(bestMove);
+                    update_history(ss[ply], bd, bestMove);
                     break;
                 }
             }
@@ -592,7 +600,7 @@ Score Search::vcf(Board &bd, Depth depth, bool rootNode)
     int moveCnt = 0;
     reset_pv(childPv);
 
-    MoveGen mg(&bd, VCF_TT, MOVE_NONE, nullptr, rootNode);
+    MoveGen mg(&bd, VCF_TT, MOVE_NONE, nullptr, MOVE_NONE, rootNode);
 
     // Loop through all moves until no moves remain or a win move is found
     while ((em = mg.next_move()).move != MOVE_NONE)

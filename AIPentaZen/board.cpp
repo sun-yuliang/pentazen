@@ -30,9 +30,9 @@
 
 extern TranspositionTable TT;
 
-NArray<int,   MOVE_CAPACITY,    DIRECTION_NB>  Board::indexOfTable;
-NArray<int,   MOVE_CAPACITY,    DIRECTION_NB>  Board::indexOnTable;
-NArray<Score, 16384>                           Board::seeTable;
+NArray<int,   MOVE_CAPACITY,    DIRECTION_NB> Board::indexOfTable;
+NArray<int,   MOVE_CAPACITY,    DIRECTION_NB> Board::indexOnTable;
+NArray<Score, 16384>                          Board::seeTable;
 
 namespace {
 

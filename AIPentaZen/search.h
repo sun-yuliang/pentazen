@@ -20,10 +20,14 @@ typedef NArray<Move, STACK_SIZE> Pv;
 // shallower to deeper in the tree during the search
 struct SearchStack {
 
-    SearchStack() : pv(nullptr), killers{MOVE_NONE, MOVE_NONE} { }
+    SearchStack() : pv(nullptr), killers{MOVE_NONE, MOVE_NONE}
+    {
+        counterMove.fill(MOVE_NONE);
+    }
 
     Pv *pv;
     Move killers[2];
+    static NArray<Move, MOVE_CAPACITY> counterMove;
 
     void update_killers(Move m)
     {
@@ -86,6 +90,7 @@ private:
     void update_time_limit(Board &bd);
     void alphabeta_reset();
     void search_reset(Board &bd);
+    void update_history(SearchStack &ss, Board &bd, Move move);
     void print_message();
 
     // Search functions

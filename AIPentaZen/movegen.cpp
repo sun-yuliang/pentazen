@@ -10,12 +10,14 @@
 
 #include "movegen.h"
 
-MoveGen::MoveGen(Board *bd, Stage stg, Move ttm, Move *karr, bool rnode)
+MoveGen::MoveGen(Board *bd, Stage stg, Move ttm, Move *karr, Move cm, bool rnode)
 {
     picked = 0;
     pbd = bd;
     ttMove = ttm != MOVE_NONE && pbd->mListStack[pbd->pieceCnt].contains(ttm) ? ttm : MOVE_NONE;
+    counterMove = cm;
     rootNode = rnode;
+
     stage = stg;
     stage += ttm == MOVE_NONE;
 
@@ -38,9 +40,9 @@ Score MoveGen::score_of(Move m)
     // Distant penalty
     score /= !(near[0] + near[1] + near[2] + near[3]) ? 4 : !(near[0] + near[1]) ? 2 : 1;
 
-    // Killer move bonus
-    score += (m == killers[0] || m == killers[1]) ? KILLER_BONUS : SCORE_ZERO;
-
+    // Killer and counter move bonus
+    score += (m == killers[0] || m == killers[1] || m == counterMove) ? REFUTATION_BONUS : SCORE_ZERO;
+    
     return score;
 }
 
