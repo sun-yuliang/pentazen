@@ -99,7 +99,7 @@ Search::Search()
     for (auto d = 1; d != DEPTH_NB; ++d)
         for (auto mc = 1; mc != MOVE_SIZE; ++mc)
         {
-            double r = log(d) * log(mc) / 2;
+            double r = log(d) * log(mc) / 2.5;
 
             Reduction[NonPV][d][mc] = Depth(int(round(r)));
             Reduction[PV][d][mc] = std::max(Reduction[NonPV][d][mc] - 1, DEPTH_ZERO);
@@ -130,7 +130,6 @@ void Search::alphabeta_reset()
 {
     ply = DEPTH_ZERO;
     reset_pv(rootPv);
-    terminate = false;
     ss[0].pv = &rootPv;
 }
 
@@ -144,6 +143,7 @@ void Search::search_reset(Board &bd)
     update_time_limit(bd);
     time.reset();
     rootBests.clear();
+    terminate = false;
 }
 
 // Update history heuristic info
@@ -259,7 +259,7 @@ void Search::iterative(Board &bd)
     while (true)
     {
         alphabeta_reset();
-        score = alphabeta<PV>(bd, -SCORE_INF, SCORE_INF, depth, false);
+        score = alphabeta<PV>(bd, -SCORE_INF, SCORE_INF, depth, false, false);
         rem.init(score, depth, rootPv);
 
         // Have not fully searched any child of the root node. Abort and stop.
@@ -298,7 +298,7 @@ void Search::iterative(Board &bd)
 
 // Search::alphabeta() is the search function for both PV and non-PV nodes
 template <NodeType NT>
-Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool cautious)
+Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool cutNode, bool cautious)
 {
     // Check terminate
     if (terminate)
@@ -411,7 +411,7 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool ca
     // Razoring
     if (   depth <= 4 * ONE_PLY
         && staticScore <= alpha - razor_margin(depth))
-        return alphabeta<NT>(bd, alpha, beta, DEPTH_ZERO, cautious);
+        return alphabeta<NT>(bd, alpha, beta, DEPTH_ZERO, cutNode, cautious);
 
     // Extended Futility pruning
     if (   !rootNode
@@ -428,7 +428,7 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool ca
         &&  staticScore >= beta)
     {
         bd.do_null_move();
-        Score nullScore = -alphabeta<NonPV>(bd, -beta, -beta + 1, depth / 2, cautious);
+        Score nullScore = -alphabeta<NonPV>(bd, -beta, -beta + 1, depth / 2, !cutNode, cautious);
         bd.undo_null_move();
 
         if (nullScore >= beta)
@@ -440,7 +440,7 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool ca
         && !bd.contains_null_move()
         &&  depth >= 7 * ONE_PLY)
     {
-        alphabeta<NT>(bd, alpha, beta, depth / 2, cautious);
+        alphabeta<NT>(bd, alpha, beta, depth / 2, cutNode, cautious);
 
         ttHit = TT.probe(tte, bd.key);
         ttMove = ttHit ? tte->move() : MOVE_NONE;
@@ -486,9 +486,19 @@ moves_loop:
         // LMR Search. Moves will be re-searched at full depth if fail high.
         if (depth >= 3 * ONE_PLY && moveCnt > 1)
         {
-            Depth d = std::max(newDepth - std::max(Reduction[PvNode][depth][moveCnt], DEPTH_ZERO), ONE_PLY);
+            Depth r = Reduction[PvNode][depth][moveCnt];
+/*
+            // Decrease reduction for exact PV nodes
+            if (PvNode && ttHit && tte->bound() == BOUND_EXACT)
+                r -= ONE_PLY;
 
-            score = -alphabeta<NonPV>(bd, -alpha - 1, -alpha, d, cautious);
+            // Increase reduction for cut nodes
+            if (cutNode)
+                r += 2 * ONE_PLY;
+*/
+            Depth d = std::max(newDepth - std::max(r, DEPTH_ZERO), ONE_PLY);
+
+            score = -alphabeta<NonPV>(bd, -alpha - 1, -alpha, d, true, cautious);
 
             doFullDepthSearch = score > alpha && d != newDepth;
         }
@@ -497,24 +507,24 @@ moves_loop:
 
         // Full depth search when LMR is skipped or fails high
         if (doFullDepthSearch)
-            score = -alphabeta<NonPV>(bd, -alpha - 1, -alpha, newDepth, cautious);
+            score = -alphabeta<NonPV>(bd, -alpha - 1, -alpha, newDepth, !cutNode, cautious);
 
         // For PV nodes only, do a full PV search on the first move or after a fail
         // high (in the latter case search only if score < beta), otherwise let the
         // parent node fail low with score <= alpha and try another move.
         if (PvNode && (moveCnt == 1 || (score > alpha && (rootNode || score < beta))))
-            score = -alphabeta<PV>(bd, -beta, -alpha, newDepth, cautious);
+            score = -alphabeta<PV>(bd, -beta, -alpha, newDepth, false, cautious);
 
         // Do verification search if we find a win move
         if (    PvNode
             && !cautious
             &&  score > SCORE_WIN_THRE)
         {
-            Score s = -alphabeta<PV>(bd, -SCORE_WIN_THRE, -SCORE_WIN_THRE + 1, newDepth, true);
+            Score s = -alphabeta<PV>(bd, -SCORE_WIN_THRE, -SCORE_WIN_THRE + 1, newDepth, false, true);
 
             // If fails low, do cautious re-search
             if (s < SCORE_WIN_THRE)
-                score = -alphabeta<PV>(bd, -beta, -alpha, newDepth, true);
+                score = -alphabeta<PV>(bd, -beta, -alpha, newDepth, false, true);
         }
 
         bd.undo_move();

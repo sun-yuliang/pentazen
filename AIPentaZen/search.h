@@ -96,7 +96,7 @@ private:
     // Search functions
     void iterative(Board &bd);
     template <NodeType>
-    Score alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool cautious);
+    Score alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool cutNode, bool cautious);
     template <NodeType>
     Score vcf(Board &bd, Depth depth, bool rootNode);
 };

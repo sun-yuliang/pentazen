@@ -122,13 +122,13 @@ enum Score : Int16 {
     DEFEND_F3_BONUS  = 1024,
     REFUTATION_BONUS = 1536,
 
-    B4Score = 377,      B4SeeScore = 2048,
-    F3Score = 377,      F3SeeScore = 2048,
+    B4Score = 364,      B4SeeScore = 2048,
+    F3Score = 364,      F3SeeScore = 2048,
     B3Score = 102,      B3SeeScore = 256,
     F2Score = 102,      F2SeeScore = 256,
     B2Score = 21,       B2SeeScore = 16,
-    F1Score = 22,       F1SeeScore = 16,
-    B1Score = 3,        B1SeeScore = 1
+    F1Score = 23,       F1SeeScore = 16,
+    B1Score = 4,        B1SeeScore = 1
 };
 
 enum Depth : Int8 {

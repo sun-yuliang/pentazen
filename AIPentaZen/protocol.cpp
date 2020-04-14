@@ -74,21 +74,12 @@ top:
         std::cin >> cmd;
         to_upper(cmd);
 
-        if (cmd == "YXSTOP")
-            AI.terminate = true;
-
         if (searching)
-            continue;
+            AI.terminate = true;
 
         mtx.lock();
 
-        if (cmd == "YXSHOWINFO")
-        {
-            std::cout << std::string("MESSAGE ") + VERSION << std::endl;
-            AI.yxprotocol = true;
-        }
-
-        else if (cmd == "START")
+        if (cmd == "START")
         {
             std::cin >> num;
             if (num != BOARD_SIDE)
@@ -99,6 +90,9 @@ top:
             Bd.reset();
             std::cout << "OK" << std::endl;
         }
+
+        else if (cmd == "YXHASHCLEAR")
+            TT.clear();
 
         else if (cmd == "TURN")
         {
@@ -158,9 +152,6 @@ top:
             }
         }
 
-        else if (cmd == "YXHASHCLEAR")
-            TT.clear();
-
         else if (cmd == "INFO")
         {
             // Do not check input range. GUI should ensure that.
@@ -193,6 +184,12 @@ top:
 
         else if (cmd == "ABOUT")
             std::cout << "name=\"PentaZen\", version=\"0.3.0\", author=\"Yuliang Sun\", country=\"China\"" << std::endl;
+
+        else if (cmd == "YXSHOWINFO")
+        {
+            std::cout << std::string("MESSAGE ") + VERSION << std::endl;
+            AI.yxprotocol = true;
+        }
 
         else if (cmd == "RECTSTART")
             std::cout << "ERROR rectangular board is not supported" << std::endl;
