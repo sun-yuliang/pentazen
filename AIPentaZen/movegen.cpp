@@ -10,14 +10,12 @@
 
 #include "movegen.h"
 
-MoveGen::MoveGen(Board *bd, Stage stg, Move ttm, Move *karr, Move cm, bool rnode)
+MoveGen::MoveGen(Board *bd, Stage stg, Move ttm, bool rnode, Move *karr, Move cm)
 {
     picked = 0;
     pbd = bd;
     ttMove = ttm != MOVE_NONE && pbd->mListStack[pbd->pieceCnt].contains(ttm) ? ttm : MOVE_NONE;
-    counterMove = cm;
     rootNode = rnode;
-
     stage = stg;
     stage += ttm == MOVE_NONE;
 
@@ -26,6 +24,7 @@ MoveGen::MoveGen(Board *bd, Stage stg, Move ttm, Move *karr, Move cm, bool rnode
         killers[0] = karr[0];
         killers[1] = karr[1];
     }
+    counterMove = cm;
 }
 
 // Return the heuristic score for move picking
@@ -42,7 +41,7 @@ Score MoveGen::score_of(Move m)
 
     // Killer and counter move bonus
     score += (m == killers[0] || m == killers[1] || m == counterMove) ? REFUTATION_BONUS : SCORE_ZERO;
-    
+
     return score;
 }
 
@@ -154,18 +153,19 @@ template <> ExtMove MoveGen::generate<ALL>()
 }
 
 // MoveGen::generate<MAIN> generates all possible moves using different ways
-// automatically. Call this function when wld is uncertain.
+// automatically, with their heuristic score. Call this function when wld is
+// uncertain.
 template <> ExtMove MoveGen::generate<MAIN>()
 {
     if (pbd->query(pbd->oppoToMove, B4) > 0)
         generate<DEFEND_B4>();
-    
+
     else if (pbd->query(pbd->oppoToMove, F3) > 0)
         generate<DEFEND_F3>();
 
     else
         generate<ALL>();
-    
+
     assert(size() > 0);
 
     return *begin();
@@ -177,7 +177,7 @@ template <> ExtMove MoveGen::generate<TT_MOVE>()
     // tt move here is legal
     if (ttMove)
         movelist.insert(ttMove);
-    
+
     return *begin();
 }
 

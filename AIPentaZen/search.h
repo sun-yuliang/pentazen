@@ -14,20 +14,18 @@
 
 enum NodeType { NonPV, PV };
 
-typedef NArray<Move, STACK_SIZE> Pv;
+typedef NArray<Move, STACK_SIZE>    Pv;
+typedef NArray<Move, MOVE_CAPACITY> CounterMoveArray;
 
 // Stack struct keeps track of the information we need to remember from nodes
 // shallower to deeper in the tree during the search
 struct SearchStack {
 
-    SearchStack() : pv(nullptr), killers{MOVE_NONE, MOVE_NONE}
-    {
-        counterMove.fill(MOVE_NONE);
-    }
+    SearchStack() : pv(nullptr), killers{MOVE_NONE, MOVE_NONE} { counterMove.fill(MOVE_NONE); }
 
     Pv *pv;
     Move killers[2];
-    static NArray<Move, MOVE_CAPACITY> counterMove;
+    static CounterMoveArray counterMove;
 
     void update_killers(Move m)
     {
@@ -71,6 +69,7 @@ public:
     bool terminate;
     bool yxprotocol = false;
 
+    void reset();
     Move search(Board &bd);
 
 private:

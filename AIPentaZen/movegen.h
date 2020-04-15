@@ -38,9 +38,10 @@ public:
     MoveGen(Board *bd,
             Stage  stg   = MAIN_TT,
             Move   ttm   = MOVE_NONE,
+            bool   rnode = false,
             Move  *karr  = nullptr,
-            Move   cm    = MOVE_NONE,
-            bool   rnode = false);
+            Move   cm    = MOVE_NONE);
+
     MoveGen(const MoveGen &) = delete;
     MoveGen &operator=(const MoveGen &) = delete;
 
@@ -62,9 +63,9 @@ private:
     Board *pbd;
     Stage stage;
     Move ttMove;
+    bool rootNode;
     Move killers[2];
     Move counterMove;
-    bool rootNode;
 
     Score score_of(Move m);
 };

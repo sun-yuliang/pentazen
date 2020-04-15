@@ -14,7 +14,7 @@
 
 extern TranspositionTable TT;
 
-NArray<Move, MOVE_CAPACITY> SearchStack::counterMove;
+CounterMoveArray SearchStack::counterMove;
 
 namespace {
 
@@ -87,7 +87,7 @@ void update_pv(Pv *pv, Move m0, Move m1, const Pv *childPv)
 
 } // namespace
 
-// Initialize various lookup tables
+// Initialize lookup tables
 Search::Search()
 {
     for (auto i = 0; i != DEPTH_NB; ++i)
@@ -104,6 +104,17 @@ Search::Search()
             Reduction[NonPV][d][mc] = Depth(int(round(r)));
             Reduction[PV][d][mc] = std::max(Reduction[NonPV][d][mc] - 1, DEPTH_ZERO);
         }
+}
+
+// Reset history tables
+void Search::reset()
+{
+    for (auto &i : ss)
+    {
+        i.pv = nullptr;
+        i.killers[0] = i.killers[1] = MOVE_NONE;
+    }
+    SearchStack::counterMove.fill(MOVE_NONE);
 }
 
 // Calculate the following search time limit
@@ -147,12 +158,12 @@ void Search::search_reset(Board &bd)
 }
 
 // Update history heuristic info
-void Search::update_history(SearchStack &s, Board &bd, Move m)
+void Search::update_history(SearchStack &s, Board &bd, Move move)
 {
-    s.update_killers(m);
+    s.update_killers(move);
 
     if (bd.pieceCnt >= 1)
-        s.counterMove[bd.last_move(1)] = m;
+        s.counterMove[bd.last_move(1)] = move;
 }
 
 // Search::search() is the highest level search function. It is called by the
@@ -450,7 +461,7 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool cu
 moves_loop:
 
     Move cm = bd.pieceCnt >= 1 ? ss[ply].counterMove[bd.last_move(1)] : MOVE_NONE;
-    MoveGen mg(&bd, MAIN_TT, ttMove, ss[ply].killers, cm);
+    MoveGen mg(&bd, MAIN_TT, ttMove, false, ss[ply].killers, cm);
 
     // Loop through all moves until no moves remain or a beta cutoff occurs
     while ((em = mg.next_move()).move)
@@ -610,7 +621,7 @@ Score Search::vcf(Board &bd, Depth depth, bool rootNode)
     int moveCnt = 0;
     reset_pv(childPv);
 
-    MoveGen mg(&bd, VCF_TT, MOVE_NONE, nullptr, MOVE_NONE, rootNode);
+    MoveGen mg(&bd, VCF_TT, MOVE_NONE, rootNode);
 
     // Loop through all moves until no moves remain or a win move is found
     while ((em = mg.next_move()).move != MOVE_NONE)

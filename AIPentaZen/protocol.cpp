@@ -81,13 +81,18 @@ top:
 
         if (cmd == "START")
         {
+            if (!AI.yxprotocol)
+                std::cout << std::string("MESSAGE ") + VERSION << std::endl;
+
             std::cin >> num;
             if (num != BOARD_SIDE)
             {
                 std::cout << "ERROR unsupported size" << std::endl;
                 goto top;
             }
+
             Bd.reset();
+            AI.reset();
             std::cout << "OK" << std::endl;
         }
 
@@ -102,6 +107,7 @@ top:
                 std::cout << "ERROR invalid input" << std::endl;
                 goto top;
             }
+
             Bd.do_move(move);
             search_mt();
         }
@@ -124,10 +130,12 @@ top:
                     std::cout << "ERROR invalid input" << std::endl;
                     goto top;
                 }
+
                 Bd.do_move(move);
                 std::cin >> cmd;
                 to_upper(cmd);
             }
+
             search_mt();
         }
 
@@ -146,6 +154,7 @@ top:
                     std::cout << "ERROR invalid input" << std::endl;
                     goto top;
                 }
+
                 Bd.do_move(move);
                 std::cin >> cmd;
                 to_upper(cmd);
@@ -197,6 +206,7 @@ top:
         else if (cmd == "RESTART")
         {
             Bd.reset();
+            AI.reset();
             std::cout << "OK" << std::endl;
         }
 
