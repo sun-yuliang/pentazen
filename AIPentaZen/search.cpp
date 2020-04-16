@@ -119,19 +119,28 @@ void Search::reset()
 
 TimePoint Search::time_for_turn(Board &bd)
 {
-    double gamePct = 1.0 - bd.pieceCnt / double(MOVE_SIZE);
+    double gamePct = bd.pieceCnt / double(MOVE_SIZE);
 
-    return std::max(std::min(TimePoint(leftTime / std::max(round(24 * gamePct), 7.0)), turnTime) - 50, TimePoint(10));
+    TimePoint t = leftTime > matchTime * 0.1 ? leftTime / std::max(24 * (1 - gamePct), 7.0)
+                                             : leftTime / ((MOVE_SIZE - bd.pieceCnt) / 2 + 10);
+
+    return std::max(std::min(t, turnTime) - 50, TimePoint(20));
 }
 
 TimePoint Search::time_for_turn_max(Board &bd)
 {
-    return std::max(std::min(TimePoint(leftTime / 7.0), turnTime) - 50, TimePoint(10));
+    TimePoint t = leftTime > matchTime * 0.1 ? leftTime / 7.0
+                                             : leftTime / ((MOVE_SIZE - bd.pieceCnt) / 2 + 10);
+
+    return std::max(std::min(t, turnTime) - 50, TimePoint(20));
 }
 
 TimePoint Search::time_for_turn_min(Board &bd)
 {
-    return std::max(std::min(TimePoint(leftTime / 120.0), turnTime) - 50, TimePoint(10));
+    TimePoint t = leftTime > matchTime * 0.1 ? leftTime / 120.0
+                                             : leftTime / ((MOVE_SIZE - bd.pieceCnt) / 2 + 10);
+
+    return std::max(std::min(t, turnTime) - 50, TimePoint(20));
 }
 
 // Reset alphabeta search data and stacks. Call this function before each 
