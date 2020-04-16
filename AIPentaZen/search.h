@@ -81,12 +81,14 @@ private:
     // High level search data and stats
     Depth plyMax;
     UInt64 nodeCnt;
-    TimePoint timeLimit;
     TimeMeter time;
+    TimePoint timeLimit;
     std::vector<RootExtMove> rootBests;
 
     // Helpers
-    void update_time_limit(Board &bd);
+    TimePoint time_for_turn(Board &bd);
+    TimePoint time_for_turn_max(Board &bd);
+    TimePoint time_for_turn_min(Board &bd);
     void alphabeta_reset();
     void search_reset(Board &bd);
     void update_history(SearchStack &ss, Board &bd, Move move);

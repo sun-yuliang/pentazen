@@ -117,22 +117,21 @@ void Search::reset()
     SearchStack::counterMove.fill(MOVE_NONE);
 }
 
-// Calculate the following search time limit
-void Search::update_time_limit(Board &bd)
+TimePoint Search::time_for_turn(Board &bd)
 {
-    timeLimit = std::min(matchTime / 60, turnTime) - 50;
-/*
-    if (leftTime > matchTime * 0.4)
-        timeLimit = matchTime / 14;
+    double gamePct = 1.0 - bd.pieceCnt / double(MOVE_SIZE);
 
-    else if (leftTime > matchTime * 0.1)
-        timeLimit = matchTime / 53;
+    return std::max(std::min(TimePoint(leftTime / std::max(round(24 * gamePct), 7.0)), turnTime) - 50, TimePoint(10));
+}
 
-    else
-        timeLimit = leftTime / ((MOVE_SIZE - bd.pieceCnt) / 2 + 10);
+TimePoint Search::time_for_turn_max(Board &bd)
+{
+    return std::max(std::min(TimePoint(leftTime / 7.0), turnTime) - 50, TimePoint(10));
+}
 
-    timeLimit = std::min(timeLimit, turnTime) - 50;
-*/
+TimePoint Search::time_for_turn_min(Board &bd)
+{
+    return std::max(std::min(TimePoint(leftTime / 120.0), turnTime) - 50, TimePoint(10));
 }
 
 // Reset alphabeta search data and stacks. Call this function before each 
@@ -151,8 +150,8 @@ void Search::search_reset(Board &bd)
     alphabeta_reset();
     plyMax = DEPTH_ZERO;
     nodeCnt = 0;
-    update_time_limit(bd);
     time.reset();
+    timeLimit = time_for_turn(bd);
     rootBests.clear();
     terminate = false;
 }
@@ -263,9 +262,9 @@ void Search::iterative(Board &bd)
 {
     RootExtMove rem;
     Score score;
-    Depth depth = DEPTH_ITERATIVE_MIN;
-    bool stopSearch = false;
-    bool validResult = true;
+    Depth depth = DEPTH_ITERATIVE_MIN, lastBestDepth = DEPTH_ZERO;
+    double timeIncrease;
+    bool bestMoveChanges = false, stopSearch = false, validResult = true;
 
     while (true)
     {
@@ -277,10 +276,9 @@ void Search::iterative(Board &bd)
         if (terminate && is_empty(rootPv))
             validResult = false;
 
-        // Have exceeded the time limit, not enough time remaining for the next
-        // search, or have found the winning or losing move. Stop the iteration.
+        // Stop the iteration if we have exceeded the time limit or have found the
+        // winning or losing move.
         if (    terminate
-            ||  time.elapsed() > timeLimit * 0.5
             || (abs(rem.score) > SCORE_WIN_THRE && (!yxprotocol || depth >= int(SCORE_WIN - abs(rem.score)))))
             stopSearch = true;
 
@@ -289,13 +287,47 @@ void Search::iterative(Board &bd)
         {
             assert(is_ok(rem.pv[0]));
             assert(is_ok(rem.score));
+
+            // Update when best move changes
+            if (rootBests.empty() || rem.pv[0] != rootBests.crbegin()->pv[0])
+            {
+                lastBestDepth = depth;
+
+                if (depth >= 7 * ONE_PLY)
+                    bestMoveChanges = true;
+            }
+
+            // Save the result
             rootBests.emplace_back(rem);
         }
 
         if (!stopSearch && depth < DEPTH_ITERATIVE_MAX)
         {
+            timeIncrease = 1.0;
+
+            // If the best move is stable over several iterations, reduce time accordingly
+            for (auto i : {3, 4, 5})
+                if (depth >= 12 * ONE_PLY && depth > lastBestDepth * i)
+                    timeIncrease *= 0.8;
+
+            // If the best move changes, increase time
+            if (bestMoveChanges)
+            {
+                timeIncrease *= 1.25;
+                bestMoveChanges = false;
+            }
+
+            // Update time limit
+            timeLimit = std::max(std::min(TimePoint(timeLimit * timeIncrease), time_for_turn_max(bd)), time_for_turn_min(bd));
+
+            // Print message for every iteration
             if (yxprotocol)
                 print_message();
+
+            // Break if we do not have enough time for the next iteration
+            if (time.elapsed() > timeLimit * 0.7)
+                break;
+
             ++depth;
         }
         else

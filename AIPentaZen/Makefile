@@ -9,7 +9,7 @@ OBJS = $(SRCS:.cpp=.o)
 TARGETS = pbrain-PentaZen.exe
 
 # CFLAGS = -g -Wall -std=c++11
-CFLAGS = -O3 -std=c++11
+CFLAGS = -O3 -std=c++11 -static
 
 %.o: %.cpp
 	$(CC) $(CFLAGS) -o $@ -c $<
