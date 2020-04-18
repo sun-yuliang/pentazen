@@ -119,28 +119,17 @@ void Search::reset()
 
 TimePoint Search::time_for_turn(Board &bd)
 {
-    double gamePct = bd.pieceCnt / double(MOVE_SIZE);
-
-    TimePoint t = leftTime > matchTime * 0.1 ? leftTime / std::max(24 * (1 - gamePct), 7.0)
-                                             : leftTime / ((MOVE_SIZE - bd.pieceCnt) / 2 + 10);
-
-    return std::max(std::min(t, turnTime) - 50, TimePoint(20));
+    return std::min(leftTime / 7, turnTime) - 50;
 }
 
 TimePoint Search::time_for_turn_max(Board &bd)
 {
-    TimePoint t = leftTime > matchTime * 0.1 ? leftTime / 7.0
-                                             : leftTime / ((MOVE_SIZE - bd.pieceCnt) / 2 + 10);
-
-    return std::max(std::min(t, turnTime) - 50, TimePoint(20));
+    return std::min(leftTime / 7, turnTime) - 50;
 }
 
 TimePoint Search::time_for_turn_min(Board &bd)
 {
-    TimePoint t = leftTime > matchTime * 0.1 ? leftTime / 120.0
-                                             : leftTime / ((MOVE_SIZE - bd.pieceCnt) / 2 + 10);
-
-    return std::max(std::min(t, turnTime) - 50, TimePoint(20));
+    return std::min(leftTime / 60, turnTime) - 50;
 }
 
 // Reset alphabeta search data and stacks. Call this function before each 
@@ -272,8 +261,8 @@ void Search::iterative(Board &bd)
     RootExtMove rem;
     Score score;
     Depth depth = DEPTH_ITERATIVE_MIN, lastBestDepth = DEPTH_ZERO;
-    double timeIncrease;
-    bool bestMoveChanges = false, stopSearch = false, validResult = true;
+    double timeIncrease = 1.0;
+    bool bestMoveChanges = false, validResult = true, stopSearch = false;
 
     while (true)
     {
@@ -302,7 +291,7 @@ void Search::iterative(Board &bd)
             {
                 lastBestDepth = depth;
 
-                if (depth >= 7 * ONE_PLY)
+                if (depth >= 11 * ONE_PLY)
                     bestMoveChanges = true;
             }
 
@@ -312,29 +301,35 @@ void Search::iterative(Board &bd)
 
         if (!stopSearch && depth < DEPTH_ITERATIVE_MAX)
         {
-            timeIncrease = 1.0;
-
             // If the best move is stable over several iterations, reduce time accordingly
-            for (auto i : {3, 4, 5})
-                if (depth >= 12 * ONE_PLY && depth > lastBestDepth * i)
-                    timeIncrease *= 0.8;
+            if (depth >= 15 * ONE_PLY && depth > lastBestDepth * 5)
+                timeIncrease *= 0.8;
 
-            // If the best move changes, increase time
+            // If the best move changes, increase time to default
             if (bestMoveChanges)
             {
-                timeIncrease *= 1.25;
+                timeIncrease *= 100;
                 bestMoveChanges = false;
             }
 
+            // If the best move remains, reduce time gradually
+            else if (depth >= 11 * ONE_PLY)
+                timeIncrease *= 0.98;
+
+            TimePoint tmax = time_for_turn_max(bd);
+            TimePoint tmin = time_for_turn_min(bd);
+
             // Update time limit
-            timeLimit = std::max(std::min(TimePoint(timeLimit * timeIncrease), time_for_turn_max(bd)), time_for_turn_min(bd));
+            timeLimit *= timeIncrease;
+            timeLimit = timeLimit > tmax ? tmax
+                      : timeLimit < tmin ? tmin : timeLimit;
 
             // Print message for every iteration
             if (yxprotocol)
                 print_message();
 
             // Break if we do not have enough time for the next iteration
-            if (time.elapsed() > timeLimit * 0.7)
+            if (time.elapsed() > timeLimit * 0.6)
                 break;
 
             ++depth;
