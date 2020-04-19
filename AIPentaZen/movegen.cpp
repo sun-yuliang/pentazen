@@ -181,6 +181,7 @@ template <> ExtMove MoveGen::generate<TT_MOVE>()
     return *begin();
 }
 
+// MoveGen::generate<VCF_ROOT> generates moves for VCF search root node
 template <> ExtMove MoveGen::generate<VCF_ROOT>()
 {
     // If opponent has B4
@@ -207,6 +208,7 @@ template <> ExtMove MoveGen::generate<VCF_ROOT>()
     return *begin();
 }
 
+// MoveGen::generate<VCF_ROOT> generates moves for VCF search child node
 template <> ExtMove MoveGen::generate<VCF_CHILD>()
 {
     Move m;

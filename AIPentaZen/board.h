@@ -36,7 +36,7 @@ struct NArray : public std::array<NArray<T, Sizes...>, Size> {
 };
 
 template <typename T, int Size>
-struct NArray<T, Size> : public std::array<T, Size> {};
+struct NArray<T, Size> : public std::array<T, Size> { };
 
 // Interval struct stores a begin and an end index with some basic functions,
 // working like iterators
@@ -65,9 +65,9 @@ struct F3Pack {
     Piece piece;
     Move move;
     Direction direction;
-    int vind;
     Move F4a[F4a_SIZE];
     Move F3d[F3d_SIZE];
+    int vind;
 
     F3Pack(Piece p, Move m, Direction d, int ind);
     bool valid(const Board &bd) const;
@@ -138,7 +138,7 @@ public:
     bool contains_null_move() const;
 
 private:
-    // Helper tables
+    // Helper lookup tables
     static NArray<int,   MOVE_CAPACITY,    DIRECTION_NB>  indexOfTable;
     static NArray<int,   MOVE_CAPACITY,    DIRECTION_NB>  indexOnTable;
     static NArray<Score, 16384>                           seeTable;
@@ -169,7 +169,7 @@ private:
     void line_update(Piece p, Move m, Direction d, const Interval &itv);
     void F3Packs_update();
 
-    // Array data members
+    // Multi-dimensional array members
     NArray <Move,           MOVE_SIZE>                                             pieceList;
     NArray <Piece,          MOVE_CAPACITY>                                         board;
     NArray <Int16,          PIECE_NB,     MATERIAL_NB>                             materialInc;

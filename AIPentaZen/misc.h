@@ -22,7 +22,7 @@ inline TimePoint now()
           (std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 
-// Time meter class for measuring time
+// TimeMeter class for time control
 class TimeMeter {
 
 public:
@@ -47,7 +47,6 @@ private:
 // - Internal state is a single 64-bit integer
 // - Period is 2^64 - 1
 // - Speed: 1.60 ns/call (Core i7 @3.40GHz)
-//
 class PRNG {
 
     uint64_t s;
@@ -60,8 +59,4 @@ class PRNG {
 public:
     PRNG(uint64_t seed) : s(seed) { assert(seed); }
     template <typename T> T rand() { return T(rand64()); }
-
-    // Special generator used to fast init magic numbers.
-    // Output values only have 1/8th of their bits set on average.
-    template <typename T> T sparse_rand() { return T(rand64() & rand64() & rand64()); }
 };

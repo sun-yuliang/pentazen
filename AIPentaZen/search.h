@@ -101,3 +101,18 @@ private:
     template <NodeType>
     Score vcf(Board &bd, Depth depth, bool rootNode);
 };
+
+inline TimePoint Search::time_for_turn(Board &bd)
+{
+    return std::min(leftTime / 7, turnTime) - 50;
+}
+
+inline TimePoint Search::time_for_turn_max(Board &bd)
+{
+    return std::min(leftTime / 7, turnTime) - 50;
+}
+
+inline TimePoint Search::time_for_turn_min(Board &bd)
+{
+    return std::min(leftTime / 60, turnTime) - 50;
+}

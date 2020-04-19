@@ -106,30 +106,16 @@ Search::Search()
         }
 }
 
-// Reset history tables
 void Search::reset()
 {
+    TT.clear();
+
     for (auto &i : ss)
     {
         i.pv = nullptr;
         i.killers[0] = i.killers[1] = MOVE_NONE;
     }
     SearchStack::counterMove.fill(MOVE_NONE);
-}
-
-TimePoint Search::time_for_turn(Board &bd)
-{
-    return std::min(leftTime / 7, turnTime) - 50;
-}
-
-TimePoint Search::time_for_turn_max(Board &bd)
-{
-    return std::min(leftTime / 7, turnTime) - 50;
-}
-
-TimePoint Search::time_for_turn_min(Board &bd)
-{
-    return std::min(leftTime / 60, turnTime) - 50;
 }
 
 // Reset alphabeta search data and stacks. Call this function before each 
@@ -207,6 +193,7 @@ Move Search::search(Board &bd)
         }
     }
 
+    // Check if we could skip searching
     if (skipSearch)
     {
         rootBests.emplace_back(rem);
@@ -216,38 +203,6 @@ Move Search::search(Board &bd)
 
     // Start searching!
     iterative(bd);
-
-#if 0
-    // Branch number and see stats
-    int cnt = 1;
-
-    while ((em = mg.next_move()).move != rootBests.crbegin()->pv[0])
-        ++cnt;
-
-    if (bd.is_quiet())
-    {
-        std::cout << "MESSAGE bnq " << cnt << std::endl;
-        std::cout << "MESSAGE seeq " << em.score << std::endl;
-    }
-    else
-    {
-        std::cout << "MESSAGE bnnq " << cnt << std::endl;
-        std::cout << "MESSAGE seenq " << em.score << std::endl;
-    }
-
-    // Futility and razoring margin stats
-    Score s = rootBests.crbegin()->score;
-    Score ev = bd.evaluate();
-
-    if (   -SCORE_WIN_THRE < s && s < SCORE_WIN_THRE
-        && -SCORE_WIN_THRE < ev && ev < SCORE_WIN_THRE)
-    {
-        if (bd.is_quiet())
-            std::cout << "MESSAGE fuq " << abs(ev - s) << std::endl;
-        else
-            std::cout << "MESSAGE funq " << abs(ev - s) << std::endl;
-    }
-#endif
 
     return rootBests.crbegin()->pv[0];
 }
@@ -262,7 +217,7 @@ void Search::iterative(Board &bd)
     Score score;
     Depth depth = DEPTH_ITERATIVE_MIN, lastBestDepth = DEPTH_ZERO;
     double timeIncrease = 1.0;
-    bool bestMoveChanges = false, validResult = true, stopSearch = false;
+    bool validResult = true, stopSearch = false, bestMoveChanges = false;
 
     while (true)
     {
@@ -275,7 +230,7 @@ void Search::iterative(Board &bd)
             validResult = false;
 
         // Stop the iteration if we have exceeded the time limit or have found the
-        // winning or losing move.
+        // win or lose move
         if (    terminate
             || (abs(rem.score) > SCORE_WIN_THRE && (!yxprotocol || depth >= int(SCORE_WIN - abs(rem.score)))))
             stopSearch = true;
@@ -286,7 +241,7 @@ void Search::iterative(Board &bd)
             assert(is_ok(rem.pv[0]));
             assert(is_ok(rem.score));
 
-            // Update when best move changes
+            // Record if best move changes
             if (rootBests.empty() || rem.pv[0] != rootBests.crbegin()->pv[0])
             {
                 lastBestDepth = depth;
@@ -418,7 +373,6 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool cu
     ttHit = false;
     defendB4 = bd.query(bd.oppoToMove, B4) > 0;
     quietNode = bd.is_quiet();
-
     ss[ply + 2].killers[0] = ss[ply + 2].killers[1] = MOVE_NONE;
 
     // Transposition table lookup
@@ -462,7 +416,7 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool cu
 
     // Extended Futility pruning
     if (   !rootNode
-        &&  depth < 7 * ONE_PLY
+        &&  depth <= 6 * ONE_PLY
         &&  staticScore - futility_margin(depth) >= beta
         &&  staticScore < SCORE_WIN_THRE)
         return staticScore;

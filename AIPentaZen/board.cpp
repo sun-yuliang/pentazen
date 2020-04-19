@@ -28,8 +28,6 @@
 
 #include "maintable_15r.h"
 
-extern TranspositionTable TT;
-
 NArray<int,   MOVE_CAPACITY,    DIRECTION_NB> Board::indexOfTable;
 NArray<int,   MOVE_CAPACITY,    DIRECTION_NB> Board::indexOnTable;
 NArray<Score, 16384>                          Board::seeTable;
@@ -150,13 +148,14 @@ template <> void F3Pack::update<RENJU>(const Board &bd)
         if (bd.is_empty(m))
         {
             if (   ind1 < F3Pack::F4a_SIZE 
+                && bd.query<US, INC>(piece, m, C6) == 0
                 && bd.query<US, INC>(piece, m, F4) == 1
                 && bd.query<US, INC>(piece, m, B4) == 0
                 && bd.query<US, INC>(piece, m, F3) <= 1)
                 F4a[ind1++] = m;
 
             if (   ind2 < F3Pack::F3d_SIZE
-                && bd.query<OPP, DEC>(~piece, m, F3))
+                && bd.query<OPP, DEC>(~piece, m, F3) > 0)
                 F3d[ind2++] = m;
         }
 }
@@ -221,7 +220,7 @@ void Board::line_update<INC>(Piece p, Move m, Direction d, const Interval &itv)
     }
 
     // Get main table entry pointer
-    const UInt32 *ptr = (rule == FREESTYLE || (rule == RENJU && p == WHITE))
+    const UInt32 *ptr =  (rule == FREESTYLE || (rule == RENJU && p == WHITE))
                         ? MainTable_f[query_vectorBoard(p, iof, itv) + (1 << itv.length()) - 1]
                         : MainTable_r[query_vectorBoard(p, iof, itv) + (1 << itv.length()) - 1];
 
@@ -293,7 +292,7 @@ void Board::line_update<DEC>(Piece p, Move m, Direction d, const Interval &itv)
         return;
     
     // Get main table entry pointer
-    const UInt32 *ptr = (rule == FREESTYLE || (rule == RENJU && p == WHITE))
+    const UInt32 *ptr =  (rule == FREESTYLE || (rule == RENJU && p == WHITE))
                         ? MainTable_f[tmp + (1 << itv.length()) - 1]
                         : MainTable_r[tmp + (1 << itv.length()) - 1];
 
@@ -595,9 +594,6 @@ void Board::reset()
             for (Move m = Move(0); m != MOVE_CAPACITY; ++m)
                 if (is_ok(m))
                     line_update<INC>(p, m, ~d, interval[p][index_of(m, ~d)][index_on(m, ~d)]);
-
-    // Reset transposition table
-    TT.clear();
 }
 
 // Print the board for test and debug.
