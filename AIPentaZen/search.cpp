@@ -393,6 +393,7 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool cu
         && (ttScore >= beta ? (tte->bound() & BOUND_LOWER)
                             : (tte->bound() & BOUND_UPPER)))
     {
+        // Update history heuristic info
         if (ttScore >= beta)
             update_history(ss[ply], bd, ttMove);
 
@@ -557,12 +558,15 @@ moves_loop:
                 else
                 {
                     assert(score >= beta);
-                    update_history(ss[ply], bd, bestMove);
                     break;
                 }
             }
         }
     }
+
+    // Update history heuristic info
+    if (bestMove)
+        update_history(ss[ply], bd, bestMove);
 
     // Save results in TT
     if (!bd.contains_null_move())

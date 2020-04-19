@@ -104,15 +104,15 @@ private:
 
 inline TimePoint Search::time_for_turn(Board &bd)
 {
-    return std::min(leftTime / 7, turnTime) - 50;
+    return std::max(std::min((leftTime - 1000) / 7, turnTime) - 50, TimePoint(10));
 }
 
 inline TimePoint Search::time_for_turn_max(Board &bd)
 {
-    return std::min(leftTime / 7, turnTime) - 50;
+    return std::max(std::min((leftTime - 1000) / 7, turnTime) - 50, TimePoint(10));
 }
 
 inline TimePoint Search::time_for_turn_min(Board &bd)
 {
-    return std::min(leftTime / 60, turnTime) - 50;
+    return std::max(std::min((leftTime - 1000) / 60, turnTime) - 50, TimePoint(10));
 }
