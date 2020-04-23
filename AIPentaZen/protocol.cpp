@@ -192,7 +192,7 @@ top:
             break;
 
         else if (cmd == "ABOUT")
-            std::cout << "name=\"PentaZen\", version=\"0.3.1\", author=\"Yuliang Sun\", country=\"China\"" << std::endl;
+            std::cout << "name=\"PentaZen\", version=\"0.3.2\", author=\"Yuliang Sun\", country=\"China\"" << std::endl;
 
         else if (cmd == "YXSHOWINFO")
         {
