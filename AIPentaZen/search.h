@@ -21,11 +21,11 @@ typedef NArray<Move, MOVE_CAPACITY> CounterMoveArray;
 // shallower to deeper in the tree during the search
 struct SearchStack {
 
-    SearchStack() : pv(nullptr), killers{MOVE_NONE, MOVE_NONE} { counterMove.fill(MOVE_NONE); }
-
     Pv *pv;
     Move killers[2];
     static CounterMoveArray counterMove;
+
+    SearchStack() : pv(nullptr), killers{MOVE_NONE, MOVE_NONE} { counterMove.fill(MOVE_NONE); }
 
     void update_killers(Move m)
     {
@@ -40,17 +40,18 @@ struct SearchStack {
 // RootExtMove struct is a score-depth-pv triple for root nodes.
 struct RootExtMove {
 
+    Score score;
+    Depth depth;
+    Pv pv;
+
     RootExtMove() : score(SCORE_NONE), depth(DEPTH_ZERO) { pv[0] = MOVE_NONE; }
+
     void init(Score s, Depth d, const Pv &p)
     {
         score = s;
         depth = d;
         pv = p;
     }
-
-    Score score;
-    Depth depth;
-    Pv pv;
 };
 
 // Search class is a wrapper for all search related functions and data
@@ -86,13 +87,15 @@ private:
     std::vector<RootExtMove> rootBests;
 
     // Helpers
-    TimePoint time_for_turn(Board &bd);
-    TimePoint time_for_turn_max(Board &bd);
-    TimePoint time_for_turn_min(Board &bd);
     void alphabeta_reset();
     void search_reset(Board &bd);
     void update_history(SearchStack &ss, Board &bd, Move move);
     void print_message();
+
+    // Time management functions
+    TimePoint time_for_turn(Board &bd);
+    TimePoint time_for_turn_max(Board &bd);
+    TimePoint time_for_turn_min(Board &bd);
 
     // Search functions
     void iterative(Board &bd);

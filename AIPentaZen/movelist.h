@@ -49,8 +49,7 @@ private:
     UInt64 bitboard[BITBOARD_SIZE];
 };
 
-// MoveList class is a templated class storing Moves or ExtMoves. T can only
-// be these two types. 
+// MoveList class is a templated class storing Moves or ExtMoves.
 template <typename T>
 class MoveList {
 

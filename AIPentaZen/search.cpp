@@ -340,7 +340,7 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool cu
     // Return when depth reaches zero or ply reaches max depth
     if (depth <= DEPTH_ZERO || ply >= DEPTH_MAX)
     {
-        // Try VCF
+        // Try VCF to beat beta
         if (    staticScore < beta    
             &&  bd.query(bd.sideToMove, B3) > 0
             && (score = vcf<NT>(bd, ply, true)) > SCORE_WIN_THRE)
@@ -582,6 +582,7 @@ moves_loop:
     return bestScore;
 }
 
+// VCF search function
 template <NodeType NT>
 Score Search::vcf(Board &bd, Depth depth, bool rootNode)
 {

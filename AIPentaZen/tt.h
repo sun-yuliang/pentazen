@@ -28,7 +28,7 @@ public:
     Bound bound() const { return bound_tt; }
     Depth depth() const { return depth_tt; }
 
-    void save(Key k, Move m, Score sc, Bound b, Depth d)
+    void save(ZobristKey k, Move m, Score sc, Bound b, Depth d)
     {
         if (d > depth_tt || (d == depth_tt && (b == BOUND_EXACT || bound_tt != BOUND_EXACT)))
         {

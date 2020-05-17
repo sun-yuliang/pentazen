@@ -58,7 +58,7 @@ private:
 // F3Pack class wraps up the necessary information of one F3
 struct F3Pack {
 
-    // Set so because more than one F3 in a line is not considered
+    // More than one F3 in a line is not considered
     static constexpr int F4a_SIZE = 2;
     static constexpr int F3d_SIZE = 3;
 
@@ -97,7 +97,7 @@ inline bool operator==(const F3Pack &lhs, const F3Pack &rhs)
 }
 
 // Board class is the most important class, storing all necessary information
-// for board operations in searching and game playing.
+// for board operations in searching and game playing
 class Board {
 
     friend std::ostream &operator<<(std::ostream &os, Board &bd);

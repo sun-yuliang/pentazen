@@ -34,7 +34,7 @@ NArray<Score, 16384>                          Board::seeTable;
 
 namespace {
 
-UInt64 Zobrist[PIECE_NB][MOVE_CAPACITY];
+ZobristKey Zobrists[PIECE_NB][MOVE_CAPACITY];
 
 constexpr Score ScoreHelper[MATERIAL_NB] = {
     SCORE_ZERO, SCORE_ZERO, SCORE_ZERO, B4Score, F3Score, 
@@ -182,8 +182,8 @@ Board::Board()
 
         for (auto m = B4; m <= B1; ++m)
         {
-            // Neglect B4d and F3d score because we do not use see value to
-            // generate or pick those moves
+            // Neglect B4 and F3 defending score because we do not use see value to
+            // generate or pick these moves
             if (m == B4 || m == F3)
                 continue;
 
@@ -192,15 +192,15 @@ Board::Board()
         }
     }
 
-    // Generate Zobrist table
+    // Generate Zobrists table
     PRNG rng(1070372);
     for (auto i = 0; i != PIECE_NB; ++i)
         for (auto j = 0; j != MOVE_CAPACITY; ++j)
-            Zobrist[i][j] = rng.rand<UInt64>();
+            Zobrists[i][j] = rng.rand<UInt64>();
 
     // Initialize a rule
     rule = FREESTYLE;
-    
+
     // Reset the board
     reset();
 }
@@ -243,37 +243,40 @@ void Board::line_update<INC>(Piece p, Move m, Direction d, const Interval &itv)
     }
 
     // The rest elements contain see info. Copy them to the relevant see array
-    // elements. If new F3 is formed and does not exist in F3 stack yet, insert
-    // relevant moves into pack.
+    // elements. If new F3 is formed and does not exist in F3 stack yet, construct
+    // the pack and save it in F3Stack.
     if (formF3 && std::find(F3Stack[pieceCnt].begin(), F3Stack[pieceCnt].end(), pack) == F3Stack[pieceCnt].end())
     {
         for (auto i = itv.begin(); i != itv.end(); ++i)
         {
+            // Construct F3 pack
             if ((*ptr & (1u << 2)) && ind1 < F3Pack::F4a_SIZE)
                 pack.F4a[ind1++] = m + D[d] * (i - ion);
 
             if ((*ptr & (1u << 25)) && ind2 < F3Pack::F3d_SIZE)
                 pack.F3d[ind2++] = m + D[d] * (i - ion);
             
-            // Save B4d move
+            // Save move defending B4
             if (*ptr & (1u << 24))
                 B4dStack[pieceCnt] = m + D[d] * (i - ion);
 
+            // Update see array
             see[p][iof][i] = *ptr++;
         }
 
-        // Insert pack
+        // Save F3 pack
         F3Stack[pieceCnt].emplace_back(pack);
     }
 
-    // No F3 forms, copy only
+    // No F3 forms
     else
         for (auto i = itv.begin(); i != itv.end(); ++i)
         {
-            // Save B4d move
+            // Save move defending B4
             if (*ptr & (1u << 24))
                 B4dStack[pieceCnt] = m + D[d] * (i - ion);
 
+            // Update see array
             see[p][iof][i] = *ptr++;
         }
 }
@@ -318,6 +321,7 @@ void Board::F3Packs_update()
         // Update each F3 pack
         rule == RENJU && it->piece == BLACK ? it->update<RENJU>(*this)
                                             : it->update<FREESTYLE>(*this);
+
         // Erase if not valid after update
         if (!it->valid(*this))
             it = F3Stack[pieceCnt].erase(it);
@@ -336,13 +340,13 @@ void Board::F3Packs_update()
 
 void Board::update_material_see(Move m)
 {
-    // Clear materialInc, make material, score, F3 and B4d stack grow
+    // Reset materialInc. Make material array, score array, F3 stack and B4d stack grow.
     materialInc.fill(0);
     material[pieceCnt] = material[pieceCnt - 1];
     score[pieceCnt] = score[pieceCnt - 1];
     F3Stack[pieceCnt] = F3Stack[pieceCnt - 1];
     B4dStack[pieceCnt] = B4dStack[pieceCnt - 1];
-    
+
     // Save related see array elements in see stack for restoring
     for (auto p = Piece(0); p != PIECE_NB; ++p)
         for (auto d = Direction(0); d != DIRECTION_NB; ++d)
@@ -359,7 +363,7 @@ void Board::update_material_see(Move m)
     int iof, ion;
     Interval tmpitv;
 
-    // Add new info on four directions
+    // Update line info on four directions
     for (auto d = Direction(0); d != DIRECTION_NB; ++d)
     {
         iof = index_of(m, d);
@@ -383,9 +387,9 @@ void Board::update_material_see(Move m)
     F3Packs_update();
 }
 
+// Copy the backup info in seeStack to the related see elements
 void Board::restore_see(Move m)
 {
-    // Copy the backup in seeStack to the related see elements
     for (auto p = Piece(0); p != PIECE_NB; ++p)
         for (auto d = Direction(0); d != DIRECTION_NB; ++d)
             see[p][index_of(m, d)] = seeStack[pieceCnt][p][d];
@@ -457,7 +461,7 @@ void Board::do_move(Move m)
     update_material_see(m);
     update_interval(m);
     update_movelist(m);
-    key ^= Zobrist[sideToMove][m];
+    key ^= Zobrists[sideToMove][m];
     sideToMove = ~sideToMove;
     oppoToMove = ~oppoToMove;
 }
@@ -484,7 +488,7 @@ void Board::undo_move()
     restore_vectorBoard(m);
     restore_interval(m);
     materialInc.fill(0);
-    key ^= Zobrist[sideToMove][m];
+    key ^= Zobrists[sideToMove][m];
 }
 
 void Board::undo_null_move()
@@ -496,8 +500,8 @@ void Board::undo_null_move()
     nullMoveIndex = -1;
 }
 
-// Return the winning/losing/drawing piece if the game is already over. Else
-// return PIECE_NONE.
+// Return the winning/losing/drawing piece if the game is already over. Return
+// PIECE_NONE if the game should continue.
 Piece Board::check_wld_already() const
 {
     if (query(BLACK, C5) > 0)
@@ -519,7 +523,8 @@ Piece Board::check_wld_already() const
 }
 
 // Return the winning/losing/drawing piece or PIECE_NONE by quiescence check.
-// Move is the wld move and offset is the remaining move number to wld.
+// If the return value is not PIECE_NONE, offset will be updated as the move
+// number to game over.
 Piece Board::check_wld(int &offset) const
 {
     Piece p = check_wld_already();
@@ -587,8 +592,8 @@ void Board::reset()
                     interval[p][index_of(m, d)][index_on(m, d)].set_end(distance_between(start_of(m, d), end_of(m, d)) + 1);
                 }
 
-    // Initialize see array. This array must be initialized because it
-    // is non-empty even though there is no piece on the board.
+    // Initialize see array. This array must be initialized because it is non-empty
+    // even though there is no piece on the board.
     for (auto p = Piece(0); p != PIECE_NB; ++p)
         for (auto d = Direction(0); d != DIRECTION_NB; ++d)
             for (Move m = Move(0); m != MOVE_CAPACITY; ++m)
@@ -658,7 +663,7 @@ std::ostream &operator<<(std::ostream &os, Board &bd)
     }
 #endif
 
-#if 1
+#if 0
     // Display F3 packs
     for (auto &i : bd.F3Stack[bd.pieceCnt]) 
     {

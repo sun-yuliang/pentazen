@@ -50,10 +50,10 @@ typedef uint8_t  UInt8;
 typedef uint16_t UInt16;
 typedef uint32_t UInt32;
 typedef uint64_t UInt64;
-typedef UInt64   Key;
+typedef UInt64   ZobristKey;
 
-static_assert(MIN_ITERATIVE_DEPTH <= MAX_ITERATIVE_DEPTH, "max iterative depth should be larger than min iterative depth");
-static_assert(MAX_ITERATIVE_DEPTH <= 126, "max iterative depth should not exceed our limit");
+static_assert(MIN_ITERATIVE_DEPTH <= MAX_ITERATIVE_DEPTH, "min iterative depth is too large");
+static_assert(MAX_ITERATIVE_DEPTH <= 126, "max iterative depth is too large");
 static_assert(sizeof(int) == sizeof(Int32), "int should be 32 bits");
 
 enum Rule {
