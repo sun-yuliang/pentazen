@@ -107,15 +107,24 @@ private:
 
 inline TimePoint Search::time_for_turn(Board &bd)
 {
-    return std::max(std::min((leftTime - 10000) / 7, turnTime) - 50, TimePoint(50));
+    return leftTime > matchTime * 0.1 ? std::min(matchTime / 60, turnTime) - 50
+                                      : leftTime / ((MOVE_SIZE - bd.pieceCnt) / 2 + 10);
+
+    // return std::max(std::min((leftTime - 10000) / 7, turnTime) - 50, TimePoint(50));
 }
 
 inline TimePoint Search::time_for_turn_max(Board &bd)
 {
-    return std::max(std::min((leftTime - 10000) / 7, turnTime) - 50, TimePoint(50));
+    return leftTime > matchTime * 0.1 ? std::min(matchTime / 60, turnTime) - 50
+                                      : leftTime / ((MOVE_SIZE - bd.pieceCnt) / 2 + 10);
+
+    // return std::max(std::min((leftTime - 10000) / 7, turnTime) - 50, TimePoint(50));
 }
 
 inline TimePoint Search::time_for_turn_min(Board &bd)
 {
-    return std::max(std::min((leftTime - 10000) / 60, turnTime) - 50, TimePoint(50));
+    return leftTime > matchTime * 0.1 ? std::min(matchTime / 60, turnTime) - 50
+                                      : leftTime / ((MOVE_SIZE - bd.pieceCnt) / 2 + 10);
+
+    // return std::max(std::min((leftTime - 10000) / 60, turnTime) - 50, TimePoint(50));
 }

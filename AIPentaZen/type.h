@@ -11,7 +11,7 @@
 #pragma once
 
 #define NDEBUG
-#define VERSION "PentaZen 0.3.2.0 by Sun Yuliang"
+#define VERSION "PentaZen 0.3.2.1 by Sun Yuliang"
 
 #define BOARD_SIDE_EQUALS_15
 // #define BOARD_SIDE_EQUALS_20
@@ -103,13 +103,6 @@ enum Material {
     MATERIAL_NONE = 15
 };
 
-enum Bound : UInt8 {
-    BOUND_NONE  = 0,
-    BOUND_UPPER = 1,
-    BOUND_LOWER = 2,
-    BOUND_EXACT = BOUND_UPPER | BOUND_LOWER,
-};
-
 enum Score : Int16 {
     SCORE_ZERO       = 0,
     SCORE_DRAW       = 0,
@@ -129,6 +122,13 @@ enum Score : Int16 {
     B2Score = 21,       B2SeeScore = 16,
     F1Score = 23,       F1SeeScore = 16,
     B1Score = 4,        B1SeeScore = 1
+};
+
+enum Bound : UInt8 {
+    BOUND_NONE  = 0,
+    BOUND_UPPER = 1,
+    BOUND_LOWER = 2,
+    BOUND_EXACT = BOUND_UPPER | BOUND_LOWER,
 };
 
 enum Depth : Int8 {

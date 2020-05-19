@@ -53,14 +53,14 @@ inline Score score_from_tt(Score sc, Depth ply)
          : sc < -SCORE_WIN_THRE ? sc + ply : sc;
 }
 
-// Update pv by adding current move only
+// Update PV by adding current move only
 void update_pv(Pv *pv, Move m)
 {
     (*pv)[0] = m;
     (*pv)[1] = MOVE_NONE;
 }
 
-// Update pv by adding current move and appending child pv
+// Update PV by adding current move and appending child PV
 void update_pv(Pv *pv, Move m, const Pv *childPv)
 {
     auto i = 0;
@@ -72,7 +72,7 @@ void update_pv(Pv *pv, Move m, const Pv *childPv)
     (*pv)[i] = MOVE_NONE;
 }
 
-// Update pv by adding two moves and appending child pv
+// Update PV by adding two moves and appending child PV
 void update_pv(Pv *pv, Move m0, Move m1, const Pv *childPv)
 {
     auto i = 0;
@@ -385,9 +385,21 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool cu
                 : ttHit                          ? score_from_tt(tte->score(), ply) : SCORE_NONE;
     }
 
-    // Check for an early TT cutoff at non-PV nodes
+    // TT cutoff: win move
     if (   !PvNode
-        && !cautious
+        &&  ttHit
+        &&  ttScore > SCORE_WIN_THRE
+        &&  tte->bound() & BOUND_LOWER)
+    {
+        // Update history heuristic info
+        if (ttScore >= beta)
+            update_history(ss[ply], bd, ttMove);
+
+        return ttScore;
+    }
+
+    // TT cutoff: fail high move
+    if (   !PvNode
         &&  ttHit
         &&  tte->depth() >= depth
         && (ttScore >= beta ? (tte->bound() & BOUND_LOWER)
@@ -517,7 +529,8 @@ moves_loop:
         if (PvNode && (moveCnt == 1 || (score > alpha && (rootNode || score < beta))))
             score = -alphabeta<PV>(bd, -beta, -alpha, newDepth, false, cautious);
 
-        // Do verification search if we find a win move
+        // Do verification search if we find a win move. Fake wins may occur though
+        // most of them are eliminated.
         if (    PvNode
             && !cautious
             &&  score > SCORE_WIN_THRE)
@@ -536,7 +549,7 @@ moves_loop:
         if (terminate)
             return bestScore;
 
-        // Alpha-beta pruning and pv update
+        // Alpha-beta pruning and PV update
         if (score > bestScore)
         {
             bestScore = score;
@@ -545,7 +558,7 @@ moves_loop:
             {
                 bestMove = em.move;
 
-                // Do not update pv when fails high at root node. This may happen
+                // Do not update PV when fails high at root node. This may happen
                 // when aspiration windows are applied
                 if (PvNode && (!rootNode || score < beta))
                 {

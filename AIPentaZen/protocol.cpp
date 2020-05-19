@@ -68,6 +68,9 @@ void loop()
     int num, r, f;
     char comma;
 
+    std::cout << std::string("MESSAGE ") + VERSION << std::endl;
+    AI.reset();
+
     while (true)
     {
 top:
@@ -81,9 +84,6 @@ top:
 
         if (cmd == "START")
         {
-            if (!AI.yxprotocol)
-                std::cout << std::string("MESSAGE ") + VERSION << std::endl;
-
             std::cin >> num;
             if (num != BOARD_SIDE)
             {
@@ -92,7 +92,6 @@ top:
             }
 
             Bd.reset();
-            AI.reset();
             std::cout << "OK" << std::endl;
         }
 
@@ -195,10 +194,7 @@ top:
             std::cout << "name=\"PentaZen\", version=\"0.3.2\", author=\"Yuliang Sun\", country=\"China\"" << std::endl;
 
         else if (cmd == "YXSHOWINFO")
-        {
-            std::cout << std::string("MESSAGE ") + VERSION << std::endl;
             AI.yxprotocol = true;
-        }
 
         else if (cmd == "RECTSTART")
             std::cout << "ERROR rectangular board is not supported" << std::endl;
@@ -217,9 +213,6 @@ top:
         }
 #ifndef NDEBUG
         // Board test commands
-        else if (cmd == "EXIT")
-            break;
-
         else if (cmd == "RST")
         {
             Bd.reset();
