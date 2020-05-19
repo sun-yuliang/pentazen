@@ -153,6 +153,8 @@ void Search::update_history(SearchStack &s, Board &bd, Move move)
 // protocol functions to return a best move for the current board.
 Move Search::search(Board &bd)
 {
+    assert(bd.check_wld_already() == PIECE_NONE);
+
     MoveGen mg(&bd);
     RootExtMove rem;
     ExtMove em;
@@ -252,6 +254,10 @@ void Search::iterative(Board &bd)
 
             // Save the result
             rootBests.emplace_back(rem);
+
+            // Show the best move. Do this for refreshing.
+            if (yxprotocol)
+                std::cout << "MESSAGE REALTIME BEST " << rank_of(rem.pv[0]) << "," << file_of(rem.pv[0]) << std::endl;
         }
 
         if (!stopSearch && depth < DEPTH_ITERATIVE_MAX)
@@ -483,17 +489,16 @@ moves_loop:
                 break;
         }
 
-        extension = DEPTH_ZERO;
-
-        // Extend if opponent has B4
-        if (defendB4)
-            extension = ONE_PLY;
+        // Show real time analysis
+        if (yxprotocol && rootNode && time.elapsed() > 100)
+            std::cout << "MESSAGE REALTIME POS " << rank_of(em.move) << "," << file_of(em.move) << std::endl;
 
         // Calculate new depth for this move
-        newDepth = depth - ONE_PLY + extension;
+        newDepth = depth - (defendB4 ? DEPTH_ZERO : ONE_PLY);
 
         assert(newDepth >= DEPTH_ZERO);
 
+        // Make the move
         ss[++ply].pv = &childPv;
         bd.do_move(em.move);
 
@@ -542,6 +547,7 @@ moves_loop:
                 score = -alphabeta<PV>(bd, -beta, -alpha, newDepth, false, true);
         }
 
+        // Un-make the move
         bd.undo_move();
         --ply;
 
@@ -575,6 +581,15 @@ moves_loop:
                 }
             }
         }
+
+        // Show real time analysis
+        if (yxprotocol && rootNode && time.elapsed() > 100)
+        {
+            std::cout << "MESSAGE REALTIME DONE " << rank_of(em.move) << "," << file_of(em.move) << std::endl;
+
+            if (is_ok(bestMove))
+                std::cout << "MESSAGE REALTIME BEST " << rank_of(bestMove) << "," << file_of(bestMove) << std::endl;
+        }
     }
 
     // Update history heuristic info
@@ -589,6 +604,10 @@ moves_loop:
 
         tte->save(bd.key, bestMove, score_to_tt(bestScore, ply), bound, depth);
     }
+
+    // Clear real time analysis
+    if (yxprotocol && rootNode)
+        std::cout << "MESSAGE REALTIME R" << std::endl;
 
     assert(is_ok(bestScore));
 

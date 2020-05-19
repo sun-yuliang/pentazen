@@ -559,6 +559,24 @@ Piece Board::check_wld(int &offset) const
     return PIECE_NONE;
 }
 
+// Return true if the move is foul
+bool Board::is_foul(Move m)
+{
+    bool ret;
+
+    if (sideToMove != BLACK)
+        do_null_move();
+
+    do_move(m);
+    ret = query_inc(BLACK, F3) >= 2 || query_inc(BLACK, F4) + query_inc(BLACK, B4) >= 2 || query_inc(BLACK, C6) > 0 ? true : false;
+    undo_move();
+
+    if (sideToMove != BLACK)
+        undo_null_move();
+
+    return ret;
+}
+
 // Reset the board to empty status. The reset order is critical.
 void Board::reset()
 {

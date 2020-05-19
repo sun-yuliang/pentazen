@@ -133,6 +133,7 @@ public:
     Score evaluate() const;
     bool is_quiet() const;
     bool is_quiet(Move m) const;
+    bool is_foul(Move m);
     Piece check_wld_already() const;
     Piece check_wld(int &offset) const;
     bool contains_null_move() const;

@@ -82,6 +82,7 @@ top:
 
         mtx.lock();
 
+        // Piskvork commands
         if (cmd == "START")
         {
             std::cin >> num;
@@ -94,9 +95,6 @@ top:
             Bd.reset();
             std::cout << "OK" << std::endl;
         }
-
-        else if (cmd == "YXHASHCLEAR")
-            TT.clear();
 
         else if (cmd == "TURN")
         {
@@ -138,28 +136,6 @@ top:
             search_mt();
         }
 
-        else if (cmd == "YXBOARD")
-        {
-            std::cin >> cmd;
-            to_upper(cmd);
-
-            while (cmd != "DONE")
-            {
-                ss.clear();
-                ss << cmd;
-                ss >> r >> comma >> f >> comma >> num;
-                if (!is_ok(move = make_move(r, f)))
-                {
-                    std::cout << "ERROR invalid input" << std::endl;
-                    goto top;
-                }
-
-                Bd.do_move(move);
-                std::cin >> cmd;
-                to_upper(cmd);
-            }
-        }
-
         else if (cmd == "INFO")
         {
             // Do not check input range. GUI should ensure that.
@@ -193,9 +169,6 @@ top:
         else if (cmd == "ABOUT")
             std::cout << "name=\"PentaZen\", version=\"0.3.2\", author=\"Yuliang Sun\", country=\"China\"" << std::endl;
 
-        else if (cmd == "YXSHOWINFO")
-            AI.yxprotocol = true;
-
         else if (cmd == "RECTSTART")
             std::cout << "ERROR rectangular board is not supported" << std::endl;
 
@@ -211,6 +184,47 @@ top:
             Bd.undo_move();
             std::cout << "OK" << std::endl;
         }
+
+        // Yixin board commands
+        else if (cmd == "YXBOARD")
+        {
+            std::cin >> cmd;
+            to_upper(cmd);
+
+            while (cmd != "DONE")
+            {
+                ss.clear();
+                ss << cmd;
+                ss >> r >> comma >> f >> comma >> num;
+                if (!is_ok(move = make_move(r, f)))
+                {
+                    std::cout << "ERROR invalid input" << std::endl;
+                    goto top;
+                }
+
+                Bd.do_move(move);
+                std::cin >> cmd;
+                to_upper(cmd);
+            }
+        }
+
+        else if (cmd == "YXSHOWFORBID")
+        {
+            std::cout << "FORBID ";
+
+            for (auto m = Move(0); m != MOVE_CAPACITY; ++m)
+                if (Bd.is_empty(m) && Bd.is_foul(m))
+                    std::cout << (rank_of(m) < 10 ? "0" : "") << rank_of(m) << (file_of(m) < 10 ? "0" : "") << file_of(m);
+
+            std::cout << "." << std::endl;
+        }
+
+        else if (cmd == "YXHASHCLEAR")
+            TT.clear();
+
+        else if (cmd == "YXSHOWINFO")
+            AI.yxprotocol = true;
+
 #ifndef NDEBUG
         // Board test commands
         else if (cmd == "RST")
