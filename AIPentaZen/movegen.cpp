@@ -15,9 +15,8 @@ MoveGen::MoveGen(Board *bd, Stage stg, Move ttm, bool rnode, Move *karr, Move cm
     picked = 0;
     pbd = bd;
     ttMove = ttm != MOVE_NONE && pbd->mListStack[pbd->pieceCnt].contains(ttm) ? ttm : MOVE_NONE;
+    stage = stg + (ttMove == MOVE_NONE);
     rootNode = rnode;
-    stage = stg;
-    stage += ttm == MOVE_NONE;
 
     if (karr != nullptr)
     {
@@ -118,6 +117,8 @@ template <> ExtMove MoveGen::generate<DEFEND_B4>()
 
     movelist.insert(pbd->defend_B4());
 
+    assert(size() > 0);
+
     return *begin();
 }
 
@@ -174,9 +175,9 @@ template <> ExtMove MoveGen::generate<MAIN>()
 // MoveGen::generate<TT_MOVE> adds one legal tt move to the movelist
 template <> ExtMove MoveGen::generate<TT_MOVE>()
 {
-    // tt move here is legal
-    if (ttMove)
-        movelist.insert(ttMove);
+    movelist.insert(ttMove);
+
+    assert(size() > 0);
 
     return *begin();
 }
@@ -258,7 +259,11 @@ top:
         generate<TT_MOVE>();
         ++picked;
         ++stage;
-        return *movelist.begin();
+
+        assert(is_ok(begin()->move));
+        assert(pbd->mListStack[pbd->pieceCnt].contains(begin()->move));
+
+        return *begin();
 
     case MAIN_INIT:
         generate<MAIN>();
@@ -288,6 +293,9 @@ top:
         // Swap the picked move ahead
         movelist.swap(current(), bestIt);
         ++picked;
+
+        assert(is_ok(bestEm.move));
+        assert(pbd->mListStack[pbd->pieceCnt].contains(bestEm.move));
 
         return bestEm;
 

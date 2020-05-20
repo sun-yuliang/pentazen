@@ -359,7 +359,7 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool cu
     ExtMove em;
     Move bestMove, ttMove;
     Score bestScore, ttScore; 
-    Depth extension, newDepth;
+    Depth newDepth;
     Pv childPv;
     TTEntry *tte;
     int moveCnt;
@@ -607,7 +607,7 @@ moves_loop:
 
     // Clear real time analysis
     if (yxprotocol && rootNode)
-        std::cout << "MESSAGE REALTIME R" << std::endl;
+        std::cout << "MESSAGE REALTIME REFRESH" << std::endl;
 
     assert(is_ok(bestScore));
 
