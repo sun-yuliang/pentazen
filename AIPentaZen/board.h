@@ -103,14 +103,13 @@ class Board {
     friend std::ostream &operator<<(std::ostream &os, Board &bd);
     friend struct F3Pack;
     friend class MoveGen;
-    friend class Search;
 
 public:
     Board();
     Board(const Board &) = delete;
     Board &operator=(const Board &) = delete;
 
-    // Doing and undoing moves
+    // Do and undo move functions
     void do_move(Move m);
     void do_move(int r, int f);
     void do_move(const std::string &s);
@@ -118,7 +117,7 @@ public:
     void undo_move();
     void undo_null_move();
 
-    // other functions
+    // Other functions
     void reset();
     bool empty() const;
     bool is_empty(Move m) const;
@@ -138,12 +137,7 @@ public:
     Piece check_wld(int &offset) const;
     bool contains_null_move() const;
 
-private:
-    // Helper lookup tables
-    static NArray<int,   MOVE_CAPACITY,    DIRECTION_NB>  indexOfTable;
-    static NArray<int,   MOVE_CAPACITY,    DIRECTION_NB>  indexOnTable;
-    static NArray<Score, 16384>                           seeTable;
-
+public:
     // Data members
     Rule rule;
     int pieceCnt;
@@ -151,6 +145,12 @@ private:
     Piece oppoToMove;
     UInt64 key;
     int nullMoveIndex;
+
+private:
+    // Helper tables
+    static NArray<int,   MOVE_CAPACITY,    DIRECTION_NB>  indexOfTable;
+    static NArray<int,   MOVE_CAPACITY,    DIRECTION_NB>  indexOnTable;
+    static NArray<Score, 16384>                           seeTable;
 
     // High level helpers
     int index_of(Move m, Direction d) const;

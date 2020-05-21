@@ -14,12 +14,12 @@
 
 #include "protocol.h"
 #include "search.h"
+#include "thread.h"
 #include "tt.h"
 
 // Global variables
 TranspositionTable TT(MAIN_TT_SIZE);
-Board Bd;
-Search AI;
+MainThread AI;
 
 namespace {
 
@@ -36,12 +36,12 @@ void to_upper(std::string &str)
 // Search wrapper for single thread
 void search_st()
 {
-    if (Bd.check_wld_already() == PIECE_NONE)
+    if (AI.bd.check_wld_already() == PIECE_NONE)
     {
         searching = true;
-        Move move = AI.search(Bd);
-        Bd.do_move(move);
-        std::cout << rank_of(move) << "," << file_of(move) << std::endl;
+        AI.search();
+        AI.bd.do_move(AI.bestMove);
+        std::cout << rank_of(AI.bestMove) << "," << file_of(AI.bestMove) << std::endl;
         searching = false;
     }
 }
@@ -69,7 +69,8 @@ void loop()
     char comma;
 
     std::cout << std::string("MESSAGE ") + VERSION << std::endl;
-    AI.reset();
+    search_init();
+    search_clear();
 
     while (true)
     {
@@ -78,7 +79,7 @@ top:
         to_upper(cmd);
 
         if (searching)
-            AI.terminate = true;
+            AI.stopSearch = true;
 
         mtx.lock();
 
@@ -92,7 +93,7 @@ top:
                 goto top;
             }
 
-            Bd.reset();
+            AI.bd.reset();
             std::cout << "OK" << std::endl;
         }
 
@@ -105,7 +106,7 @@ top:
                 goto top;
             }
 
-            Bd.do_move(move);
+            AI.bd.do_move(move);
             search_mt();
         }
 
@@ -128,7 +129,7 @@ top:
                     goto top;
                 }
 
-                Bd.do_move(move);
+                AI.bd.do_move(move);
                 std::cin >> cmd;
                 to_upper(cmd);
             }
@@ -159,7 +160,7 @@ top:
                     std::cout << "ERROR unsupported rule for this board size" << std::endl;
                     goto top;
                 }
-                Bd.set_rule(Rule(num));
+                AI.bd.set_rule(Rule(num));
             }
         }
 
@@ -174,14 +175,14 @@ top:
 
         else if (cmd == "RESTART")
         {
-            Bd.reset();
-            AI.reset();
+            search_clear();
+            AI.bd.reset();
             std::cout << "OK" << std::endl;
         }
 
         else if (cmd == "TAKEBACK")
         {
-            Bd.undo_move();
+            AI.bd.undo_move();
             std::cout << "OK" << std::endl;
         }
 
@@ -202,7 +203,7 @@ top:
                     goto top;
                 }
 
-                Bd.do_move(move);
+                AI.bd.do_move(move);
                 std::cin >> cmd;
                 to_upper(cmd);
             }
@@ -213,14 +214,14 @@ top:
             std::cout << "FORBID ";
 
             for (auto m = Move(0); m != MOVE_CAPACITY; ++m)
-                if (Bd.is_empty(m) && Bd.is_foul(m))
+                if (AI.bd.is_empty(m) && AI.bd.is_foul(m))
                     std::cout << (rank_of(m) < 10 ? "0" : "") << rank_of(m) << (file_of(m) < 10 ? "0" : "") << file_of(m);
 
             std::cout << "." << std::endl;
         }
 
         else if (cmd == "YXHASHCLEAR")
-            TT.clear();
+            search_clear();
 
         else if (cmd == "YXSHOWINFO")
             AI.yxprotocol = true;
@@ -229,25 +230,25 @@ top:
         // Board test commands
         else if (cmd == "RST")
         {
-            Bd.reset();
-            std::cout << Bd << std::endl;
+            AI.bd.reset();
+            std::cout << AI.bd << std::endl;
         }
 
         else if (cmd == "D")
         {
             std::cin >> cmd;
-            Bd.do_move(cmd);
-            std::cout << Bd << std::endl;
+            AI.bd.do_move(cmd);
+            std::cout << AI.bd << std::endl;
         }
 
         else if (cmd == "U")
         {
-            Bd.undo_move();
-            std::cout << Bd << std::endl;
+            AI.bd.undo_move();
+            std::cout << AI.bd << std::endl;
         }
 
         else if (cmd == "P")
-            std::cout << Bd << std::endl;
+            std::cout << AI.bd << std::endl;
 #endif
         mtx.unlock();
     }

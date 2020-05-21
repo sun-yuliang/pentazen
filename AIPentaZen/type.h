@@ -11,7 +11,7 @@
 #pragma once
 
 #define NDEBUG
-#define VERSION "PentaZen 0.3.2.1 by Sun Yuliang"
+#define VERSION "PentaZen 0.3.2.2 by Sun Yuliang"
 
 #define BOARD_SIDE_EQUALS_15
 // #define BOARD_SIDE_EQUALS_20

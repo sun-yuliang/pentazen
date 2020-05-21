@@ -15,17 +15,15 @@
 enum NodeType { NonPV, PV };
 
 typedef NArray<Move, STACK_SIZE>    Pv;
-typedef NArray<Move, MOVE_CAPACITY> CounterMoveArray;
+typedef NArray<Move, MOVE_CAPACITY> CounterMoveHist;
 
-// Stack struct keeps track of the information we need to remember from nodes
-// shallower to deeper in the tree during the search
-struct SearchStack {
+// SearchStackElement records information in the search tree
+struct SearchStackElement {
 
     Pv *pv;
     Move killers[2];
-    static CounterMoveArray counterMove;
 
-    SearchStack() : pv(nullptr), killers{MOVE_NONE, MOVE_NONE} { counterMove.fill(MOVE_NONE); }
+    SearchStackElement() : pv(nullptr), killers{MOVE_NONE, MOVE_NONE} { }
 
     void update_killers(Move m)
     {
@@ -37,6 +35,8 @@ struct SearchStack {
     }
 };
 
+typedef NArray<SearchStackElement, STACK_SIZE> SearchStack;
+
 // RootExtMove struct is a score-depth-pv triple for root nodes.
 struct RootExtMove {
 
@@ -46,7 +46,7 @@ struct RootExtMove {
 
     RootExtMove() : score(SCORE_NONE), depth(DEPTH_ZERO) { pv[0] = MOVE_NONE; }
 
-    void init(Score s, Depth d, const Pv &p)
+    void set(Score s, Depth d, const Pv &p)
     {
         score = s;
         depth = d;
@@ -54,77 +54,6 @@ struct RootExtMove {
     }
 };
 
-// Search class is a wrapper for all search related functions and data
-class Search {
+void search_init();
 
-public:
-    Search();
-    Search(const Search &) = delete;
-    Search &operator=(const Search &) = delete;
-
-    // Limit info from GUI
-    TimePoint turnTime = 2147483647;
-    TimePoint matchTime = 2147483647;
-    TimePoint leftTime = 2147483647;
-
-    bool terminate;
-    bool yxprotocol = false;
-
-    void reset();
-    Move search(Board &bd);
-
-private:
-    // Alphabeta search data and stacks
-    Depth ply;
-    Pv rootPv;
-    NArray<SearchStack, STACK_SIZE> ss;
-
-    // High level search data and stats
-    Depth plyMax;
-    UInt64 nodeCnt;
-    TimeMeter time;
-    TimePoint timeLimit;
-    std::vector<RootExtMove> rootBests;
-
-    // Helpers
-    void alphabeta_reset();
-    void search_reset(Board &bd);
-    void update_history(SearchStack &ss, Board &bd, Move move);
-    void print_message();
-
-    // Time management functions
-    TimePoint time_for_turn(Board &bd);
-    TimePoint time_for_turn_max(Board &bd);
-    TimePoint time_for_turn_min(Board &bd);
-
-    // Search functions
-    void iterative(Board &bd);
-    template <NodeType>
-    Score alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool cutNode, bool cautious);
-    template <NodeType>
-    Score vcf(Board &bd, Depth depth, bool rootNode);
-};
-
-inline TimePoint Search::time_for_turn(Board &bd)
-{
-    return leftTime > matchTime * 0.1 ? std::min(matchTime / 60, turnTime) - 50
-                                      : leftTime / ((MOVE_SIZE - bd.pieceCnt) / 2 + 10);
-
-    // return std::max(std::min((leftTime - 10000) / 7, turnTime) - 50, TimePoint(50));
-}
-
-inline TimePoint Search::time_for_turn_max(Board &bd)
-{
-    return leftTime > matchTime * 0.1 ? std::min(matchTime / 60, turnTime) - 50
-                                      : leftTime / ((MOVE_SIZE - bd.pieceCnt) / 2 + 10);
-
-    // return std::max(std::min((leftTime - 10000) / 7, turnTime) - 50, TimePoint(50));
-}
-
-inline TimePoint Search::time_for_turn_min(Board &bd)
-{
-    return leftTime > matchTime * 0.1 ? std::min(matchTime / 60, turnTime) - 50
-                                      : leftTime / ((MOVE_SIZE - bd.pieceCnt) / 2 + 10);
-
-    // return std::max(std::min((leftTime - 10000) / 60, turnTime) - 50, TimePoint(50));
-}
+void search_clear();

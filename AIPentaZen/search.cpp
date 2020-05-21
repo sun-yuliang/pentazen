@@ -10,11 +10,10 @@
 
 #include "movegen.h"
 #include "search.h"
+#include "thread.h"
 #include "tt.h"
 
 extern TranspositionTable TT;
-
-CounterMoveArray SearchStack::counterMove;
 
 namespace {
 
@@ -53,14 +52,14 @@ inline Score score_from_tt(Score sc, Depth ply)
          : sc < -SCORE_WIN_THRE ? sc + ply : sc;
 }
 
-// Update PV by adding current move only
+// Update pv by adding current move only
 void update_pv(Pv *pv, Move m)
 {
     (*pv)[0] = m;
     (*pv)[1] = MOVE_NONE;
 }
 
-// Update PV by adding current move and appending child PV
+// Update pv by adding current move and appending child pv
 void update_pv(Pv *pv, Move m, const Pv *childPv)
 {
     auto i = 0;
@@ -72,7 +71,7 @@ void update_pv(Pv *pv, Move m, const Pv *childPv)
     (*pv)[i] = MOVE_NONE;
 }
 
-// Update PV by adding two moves and appending child PV
+// Update pv by adding two moves and appending child pv
 void update_pv(Pv *pv, Move m0, Move m1, const Pv *childPv)
 {
     auto i = 0;
@@ -87,8 +86,8 @@ void update_pv(Pv *pv, Move m0, Move m1, const Pv *childPv)
 
 } // namespace
 
-// Initialize lookup tables
-Search::Search()
+// Initialize lookup tables. Call at startup.
+void search_init()
 {
     for (auto i = 0; i != DEPTH_NB; ++i)
     {
@@ -106,52 +105,35 @@ Search::Search()
         }
 }
 
-void Search::reset()
+// Clear history of all threads. Usually call before a new game
+void search_clear()
 {
     TT.clear();
-
-    for (auto &i : ss)
-    {
-        i.pv = nullptr;
-        i.killers[0] = i.killers[1] = MOVE_NONE;
-    }
-    SearchStack::counterMove.fill(MOVE_NONE);
 }
 
-// Reset alphabeta search data and stacks. Call this function before each 
-// iteration in Search::iterative().
-void Search::alphabeta_reset()
+// Reset alphabeta search data and stacks. Call before each iteration.
+void Thread::reset_alphabeta()
 {
     ply = DEPTH_ZERO;
     reset_pv(rootPv);
     ss[0].pv = &rootPv;
 }
 
-// Reset high level search data and stats. Call this function at the beginning
-// of Search::search().
-void Search::search_reset(Board &bd)
+// Reset high level search data and stats. Call before the whole search.
+void Thread::reset_search()
 {
-    alphabeta_reset();
+    reset_alphabeta();
     plyMax = DEPTH_ZERO;
     nodeCnt = 0;
     time.reset();
-    timeLimit = time_for_turn(bd);
+    timeLimit = time_for_turn();
     rootBests.clear();
-    terminate = false;
+    stopSearch = false;
 }
 
-// Update history heuristic info
-void Search::update_history(SearchStack &s, Board &bd, Move move)
-{
-    s.update_killers(move);
-
-    if (bd.pieceCnt >= 1)
-        s.counterMove[bd.last_move(1)] = move;
-}
-
-// Search::search() is the highest level search function. It is called by the
-// protocol functions to return a best move for the current board.
-Move Search::search(Board &bd)
+// MainThread::search() is called by the main thread to search from the root
+// position and update the best move
+void MainThread::search()
 {
     assert(bd.check_wld_already() == PIECE_NONE);
 
@@ -161,7 +143,7 @@ Move Search::search(Board &bd)
     int offset;
     bool skipSearch = false;
 
-    search_reset(bd);
+    reset_search();
 
     // Make the first move
     if (!skipSearch && bd.empty())
@@ -200,42 +182,43 @@ Move Search::search(Board &bd)
     {
         rootBests.emplace_back(rem);
         print_message();
-        return rootBests.crbegin()->pv[0];
+    }
+    else
+    {
+        // Start searching
+        Thread::search();
     }
 
-    // Start searching!
-    iterative(bd);
-
-    return rootBests.crbegin()->pv[0];
+    // Update the best move
+    bestMove = rootBests.back().pv[0];
 }
 
-// Search::iterative() contains iterative deepening loop. It calls the alphabeta
-// search repeatedly with increasing depth. The starting and ending depth is set
-// by DEPTH_ITERATIVE_MIN and DEPTH_ITERATIVE_MAX. If the starting depth is too
-// large and the time limit is not enough, we will not get any valid move.
-void Search::iterative(Board &bd)
+// Thread::search() is the main iterative deepening loop. It calls alphabeta()
+// repeatedly with increasing depth until the designated thinking time has been
+// consumed, or the maximum search depth is reached.
+void Thread::search()
 {
     RootExtMove rem;
     Score score;
     Depth depth = DEPTH_ITERATIVE_MIN, lastBestDepth = DEPTH_ZERO;
     double timeIncrease = 1.0;
-    bool validResult = true, stopSearch = false, bestMoveChanges = false;
+    bool validResult = true, breakSearch = false, bestMoveChanges = false;
 
     while (true)
     {
-        alphabeta_reset();
-        score = alphabeta<PV>(bd, -SCORE_INF, SCORE_INF, depth, false, false);
-        rem.init(score, depth, rootPv);
+        reset_alphabeta();
+        score = alphabeta<PV>(-SCORE_INF, SCORE_INF, depth, false);
+        rem.set(score, depth, rootPv);
 
         // Have not fully searched any child of the root node. Abort and stop.
-        if (terminate && is_empty(rootPv))
+        if (stopSearch && is_empty(rootPv))
             validResult = false;
 
         // Stop the iteration if we have exceeded the time limit or have found the
         // win or lose move
-        if (    terminate
+        if (    stopSearch
             || (abs(rem.score) > SCORE_WIN_THRE && (!yxprotocol || depth >= int(SCORE_WIN - abs(rem.score)))))
-            stopSearch = true;
+            breakSearch = true;
 
         // Entries in rootBests should be valid and meaningful
         if (validResult)
@@ -244,7 +227,7 @@ void Search::iterative(Board &bd)
             assert(is_ok(rem.score));
 
             // Record if best move changes
-            if (rootBests.empty() || rem.pv[0] != rootBests.crbegin()->pv[0])
+            if (rootBests.empty() || rem.pv[0] != rootBests.back().pv[0])
             {
                 lastBestDepth = depth;
 
@@ -260,7 +243,7 @@ void Search::iterative(Board &bd)
                 std::cout << "MESSAGE REALTIME BEST " << rank_of(rem.pv[0]) << "," << file_of(rem.pv[0]) << std::endl;
         }
 
-        if (!stopSearch && depth < DEPTH_ITERATIVE_MAX)
+        if (!breakSearch && depth < DEPTH_ITERATIVE_MAX)
         {
             // If the best move is stable over several iterations, reduce time accordingly
             if (depth >= 15 * ONE_PLY && depth > lastBestDepth * 5)
@@ -277,15 +260,15 @@ void Search::iterative(Board &bd)
             else if (depth >= 11 * ONE_PLY)
                 timeIncrease *= 0.98;
 
-            TimePoint tmax = time_for_turn_max(bd);
-            TimePoint tmin = time_for_turn_min(bd);
+            TimePoint tmax = time_for_turn_max();
+            TimePoint tmin = time_for_turn_min();
 
             // Update time limit
             timeLimit *= timeIncrease;
             timeLimit = timeLimit > tmax ? tmax
                       : timeLimit < tmin ? tmin : timeLimit;
 
-            // Print message for every iteration
+            // Print every iteration message in yixin board
             if (yxprotocol)
                 print_message();
 
@@ -304,17 +287,16 @@ void Search::iterative(Board &bd)
     assert(rootBests.size() > 0);
 }
 
-// Search::alphabeta() is the search function for both PV and non-PV nodes
-template <NodeType NT>
-Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool cutNode, bool cautious)
+// Thread::alphabeta() is the search function for both pv and non-pv nodes
+template <NodeType NT> Score Thread::alphabeta(Score alpha, Score beta, Depth depth, bool cautious)
 {
-    // Check terminate
-    if (terminate)
+    // Check stop search
+    if (stopSearch)
         return ply & 1 ? SCORE_WIN : -SCORE_WIN;
 
     // Check timeout
     if ((nodeCnt & 1023) == 1023 && time.elapsed() > timeLimit)
-        terminate = true;
+        stopSearch = true;
 
     // Update search stats
     plyMax = std::max(ply, plyMax);
@@ -349,7 +331,7 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool cu
         // Try VCF to beat beta
         if (    staticScore < beta    
             &&  bd.query(bd.sideToMove, B3) > 0
-            && (score = vcf<NT>(bd, ply, true)) > SCORE_WIN_THRE)
+            && (score = vcf<NT>(ply, true)) > SCORE_WIN_THRE)
             return score;
 
         // Return static evaluation
@@ -385,9 +367,9 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool cu
     if (!bd.contains_null_move())
     {
         ttHit = TT.probe(tte, bd.key);
-        ttMove = rootNode && !rootBests.empty() ? rootBests.crbegin()->pv[0]
+        ttMove = rootNode && !rootBests.empty() ? rootBests.back().pv[0]
                : ttHit                          ? tte->move() : MOVE_NONE;
-        ttScore = rootNode && !rootBests.empty() ? rootBests.crbegin()->score
+        ttScore = rootNode && !rootBests.empty() ? rootBests.back().score
                 : ttHit                          ? score_from_tt(tte->score(), ply) : SCORE_NONE;
     }
 
@@ -399,7 +381,7 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool cu
     {
         // Update history heuristic info
         if (ttScore >= beta)
-            update_history(ss[ply], bd, ttMove);
+            update_history(ttMove);
 
         return ttScore;
     }
@@ -413,7 +395,7 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool cu
     {
         // Update history heuristic info
         if (ttScore >= beta)
-            update_history(ss[ply], bd, ttMove);
+            update_history(ttMove);
 
         return ttScore;
     }
@@ -431,7 +413,7 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool cu
     // Razoring
     if (   depth <= 4 * ONE_PLY
         && staticScore <= alpha - razor_margin(depth))
-        return alphabeta<NT>(bd, alpha, beta, DEPTH_ZERO, cutNode, cautious);
+        return alphabeta<NT>(alpha, beta, DEPTH_ZERO, cautious);
 
     // Extended Futility pruning
     if (   !rootNode
@@ -448,7 +430,7 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool cu
         &&  staticScore >= beta)
     {
         bd.do_null_move();
-        Score nullScore = -alphabeta<NonPV>(bd, -beta, -beta + 1, depth / 2, !cutNode, cautious);
+        Score nullScore = -alphabeta<NonPV>(-beta, -beta + 1, depth / 2, cautious);
         bd.undo_null_move();
 
         if (nullScore >= beta)
@@ -460,7 +442,7 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool cu
         && !bd.contains_null_move()
         &&  depth >= 7 * ONE_PLY)
     {
-        alphabeta<NT>(bd, alpha, beta, depth / 2, cutNode, cautious);
+        alphabeta<NT>(alpha, beta, depth / 2, cautious);
 
         ttHit = TT.probe(tte, bd.key);
         ttMove = ttHit ? tte->move() : MOVE_NONE;
@@ -469,7 +451,7 @@ Score Search::alphabeta(Board &bd, Score alpha, Score beta, Depth depth, bool cu
 
 moves_loop:
 
-    Move cm = bd.pieceCnt >= 1 ? ss[ply].counterMove[bd.last_move(1)] : MOVE_NONE;
+    Move cm = bd.pieceCnt >= 1 ? counterMove[bd.last_move(1)] : MOVE_NONE;
     MoveGen mg(&bd, MAIN_TT, ttMove, false, ss[ply].killers, cm);
 
     // Loop through all moves until no moves remain or a beta cutoff occurs
@@ -505,19 +487,9 @@ moves_loop:
         // LMR Search. Moves will be re-searched at full depth if fail high.
         if (depth >= 3 * ONE_PLY && moveCnt > 1)
         {
-            Depth r = Reduction[PvNode][depth][moveCnt];
-/*
-            // Decrease reduction for exact PV nodes
-            if (PvNode && ttHit && tte->bound() == BOUND_EXACT)
-                r -= ONE_PLY;
+            Depth d = std::max(newDepth - std::max(Reduction[PvNode][depth][moveCnt], DEPTH_ZERO), ONE_PLY);
 
-            // Increase reduction for cut nodes
-            if (cutNode)
-                r += 2 * ONE_PLY;
-*/
-            Depth d = std::max(newDepth - std::max(r, DEPTH_ZERO), ONE_PLY);
-
-            score = -alphabeta<NonPV>(bd, -alpha - 1, -alpha, d, true, cautious);
+            score = -alphabeta<NonPV>(-alpha - 1, -alpha, d, cautious);
 
             doFullDepthSearch = score > alpha && d != newDepth;
         }
@@ -526,13 +498,13 @@ moves_loop:
 
         // Full depth search when LMR is skipped or fails high
         if (doFullDepthSearch)
-            score = -alphabeta<NonPV>(bd, -alpha - 1, -alpha, newDepth, !cutNode, cautious);
+            score = -alphabeta<NonPV>(-alpha - 1, -alpha, newDepth, cautious);
 
-        // For PV nodes only, do a full PV search on the first move or after a fail
+        // For pv nodes only, do a full pv search on the first move or after a fail
         // high (in the latter case search only if score < beta), otherwise let the
         // parent node fail low with score <= alpha and try another move.
         if (PvNode && (moveCnt == 1 || (score > alpha && (rootNode || score < beta))))
-            score = -alphabeta<PV>(bd, -beta, -alpha, newDepth, false, cautious);
+            score = -alphabeta<PV>(-beta, -alpha, newDepth, cautious);
 
         // Do verification search if we find a win move. Fake wins may occur though
         // most of them are eliminated.
@@ -540,22 +512,22 @@ moves_loop:
             && !cautious
             &&  score > SCORE_WIN_THRE)
         {
-            Score s = -alphabeta<PV>(bd, -SCORE_WIN_THRE, -SCORE_WIN_THRE + 1, newDepth, false, true);
+            Score s = -alphabeta<PV>(-SCORE_WIN_THRE, -SCORE_WIN_THRE + 1, newDepth, true);
 
             // If fails low, do cautious re-search
             if (s < SCORE_WIN_THRE)
-                score = -alphabeta<PV>(bd, -beta, -alpha, newDepth, false, true);
+                score = -alphabeta<PV>(-beta, -alpha, newDepth, true);
         }
 
         // Un-make the move
         bd.undo_move();
         --ply;
 
-        // If terminate is set, return without updating anything
-        if (terminate)
+        // If stop search is set, return without updating anything
+        if (stopSearch)
             return bestScore;
 
-        // Alpha-beta pruning and PV update
+        // Alpha-beta pruning and pv update
         if (score > bestScore)
         {
             bestScore = score;
@@ -564,7 +536,7 @@ moves_loop:
             {
                 bestMove = em.move;
 
-                // Do not update PV when fails high at root node. This may happen
+                // Do not update pv when fails high at root node. This may happen
                 // when aspiration windows are applied
                 if (PvNode && (!rootNode || score < beta))
                 {
@@ -594,7 +566,7 @@ moves_loop:
 
     // Update history heuristic info
     if (bestMove)
-        update_history(ss[ply], bd, bestMove);
+        update_history(bestMove);
 
     // Save results in TT
     if (!bd.contains_null_move())
@@ -614,9 +586,8 @@ moves_loop:
     return bestScore;
 }
 
-// VCF search function
-template <NodeType NT>
-Score Search::vcf(Board &bd, Depth depth, bool rootNode)
+// Thread::vcf() is the vcf search function
+template <NodeType NT> Score Thread::vcf(Depth depth, bool rootNode)
 {
     const bool PvNode = NT == PV;
     Piece piece;
@@ -686,7 +657,7 @@ Score Search::vcf(Board &bd, Depth depth, bool rootNode)
 
         bd.do_move(b4d = bd.defend_B4());
 
-        score = vcf<NT>(bd, depth - 2, false);
+        score = vcf<NT>(depth - 2, false);
 
         bd.undo_move();
         bd.undo_move();
@@ -710,14 +681,14 @@ Score Search::vcf(Board &bd, Depth depth, bool rootNode)
     return bestScore;
 }
 
-void Search::print_message()
+void Thread::print_message()
 {
     if (!OUTPUT_MESSAGE)
         return;
 
     assert(!rootBests.empty());
 
-    RootExtMove rem = *rootBests.crbegin();
+    RootExtMove &rem = rootBests.back();
 
     assert(is_ok(rem.pv[0]));
     assert(is_ok(rem.score));
