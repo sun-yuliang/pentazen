@@ -49,6 +49,7 @@ public:
     TimePoint turnTimeMin;
 
     // Others
+    int thread_num = 1;
     bool terminate;
     bool yxprotocol;
 

@@ -35,7 +35,9 @@ void loop()
 
     // Startup
     std::cout << std::string("MESSAGE ") + VERSION << std::endl;
-    Threads.set_thread_num(1);
+    std::cout << "MESSAGE INFO MAX_THREAD_NUM 12" << std::endl;
+
+    Threads.set_thread_num(Time.thread_num);
     search_init();
 
     while (true)
@@ -57,7 +59,7 @@ top:
                 goto top;
             }
 
-            Threads.bd()->reset();
+            Threads.reset();
             std::cout << "OK" << std::endl;
         }
 
@@ -70,7 +72,7 @@ top:
                 goto top;
             }
 
-            Threads.bd()->do_move(move);
+            Threads.do_move(move);
             Threads.think_and_move();
         }
 
@@ -93,7 +95,7 @@ top:
                     goto top;
                 }
 
-                Threads.bd()->do_move(move);
+                Threads.do_move(move);
                 std::cin >> cmd;
                 to_upper(cmd);
             }
@@ -124,8 +126,13 @@ top:
                     std::cout << "ERROR unsupported rule for this board size" << std::endl;
                     goto top;
                 }
+                Threads.set_rule(Rule(num));
+            }
 
-                Threads.bd()->set_rule(Rule(num));
+            else if (cmd == "THREAD_NUM")
+            {
+                std::cin >> Time.thread_num;
+                Threads.set_thread_num(Time.thread_num);
             }
         }
 
@@ -140,13 +147,13 @@ top:
 
         else if (cmd == "RESTART")
         {
-            Threads.bd()->reset();
+            Threads.reset();
             std::cout << "OK" << std::endl;
         }
 
         else if (cmd == "TAKEBACK")
         {
-            Threads.bd()->undo_move();
+            Threads.undo_move();
             std::cout << "OK" << std::endl;
         }
 
@@ -167,7 +174,7 @@ top:
                     goto top;
                 }
 
-                Threads.bd()->do_move(move);
+                Threads.do_move(move);
                 std::cin >> cmd;
                 to_upper(cmd);
             }
@@ -178,7 +185,7 @@ top:
             std::cout << "FORBID ";
 
             for (auto m = Move(0); m != MOVE_CAPACITY; ++m)
-                if (Threads.bd()->is_empty(m) && Threads.bd()->is_foul(m))
+                if (Threads.main()->bd.is_empty(m) && Threads.main()->bd.is_foul(m))
                     std::cout << (rank_of(m) < 10 ? "0" : "") << rank_of(m) << (file_of(m) < 10 ? "0" : "") << file_of(m);
 
             std::cout << "." << std::endl;
@@ -194,27 +201,25 @@ top:
         // Board test commands
         else if (cmd == "RST")
         {
-            Threads.bd()->reset();
-            std::cout << *Threads.bd() << std::endl;
+            Threads.reset();
+            std::cout << Threads.main()->bd << std::endl;
         }
 
         else if (cmd == "D")
         {
             std::cin >> cmd;
-            Threads.bd()->do_move(cmd);
-            std::cout << *Threads.bd() << std::endl;
+            Threads.do_move(cmd);
+            std::cout << Threads.main()->bd << std::endl;
         }
 
         else if (cmd == "U")
         {
-            Threads.bd()->undo_move();
-            std::cout << *Threads.bd() << std::endl;
+            Threads.undo_move();
+            std::cout << Threads.main()->bd << std::endl;
         }
 
         else if (cmd == "P")
-            std::cout << *Threads.bd() << std::endl;
+            std::cout << Threads.main()->bd << std::endl;
 #endif
     }
-
-    Threads.set_thread_num(0);
 }

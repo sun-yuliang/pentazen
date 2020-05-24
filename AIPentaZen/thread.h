@@ -41,7 +41,7 @@ struct Thread {
 
     // Search data and stacks
     Board bd;
-    Depth ply;
+    Depth ply, itDepth;
     Pv rootPv;
     SearchStack ss;
     CounterMoveHist counterMove;
@@ -63,11 +63,17 @@ struct MainThread : public Thread {
 // ThreadPool struct stores thread classes with some basic functions
 struct ThreadPool : public std::vector<Thread*> {
 
+    ~ThreadPool();
+    MainThread *main() const { return static_cast<MainThread*>(front()); }
+
     void set_thread_num(size_t n);
     void think_and_move();
 
-    MainThread *main() const { return static_cast<MainThread*>(front()); }
-    Board *bd() const { return &(main()->bd); }
+    void reset();
+    void set_rule(Rule r);
+    void do_move(const std::string &str);
+    void do_move(Move m);
+    void undo_move();
 };
 
 extern ThreadPool Threads;

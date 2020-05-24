@@ -23,8 +23,6 @@ Thread::Thread(size_t n)
 // Thread destructor destroys the existing thread
 Thread::~Thread()
 {
-    assert(!searching);
-
     if (threadPtr != nullptr)
     {
         threadPtr->join();
@@ -46,6 +44,7 @@ void Thread::start_searching()
 
     // Create a new thread to search
     searching = true;
+    reset_search();
     threadPtr = new std::thread(&Thread::search, this);
 }
 
@@ -67,6 +66,12 @@ void Thread::update_history(Move m)
 
     if (bd.pieceCnt >= 1)
         counterMove[bd.last_move(1)] = m;
+}
+
+// ThreadPool destructor
+ThreadPool::~ThreadPool()
+{
+    set_thread_num(0);
 }
 
 // ThreadPool::set_thread_num() creates/destroys thread classes to meet the
@@ -95,4 +100,34 @@ void ThreadPool::think_and_move()
     assert(size() > 0);
 
     main()->start_searching();
+}
+
+void ThreadPool::reset()
+{
+    for (Thread *th : *this)
+        th->bd.reset();
+}
+
+void ThreadPool::set_rule(Rule r)
+{
+    for (Thread *th : *this)
+        th->bd.set_rule(r);
+}
+
+void ThreadPool::do_move(const std::string &str)
+{
+    for (Thread *th : *this)
+        th->bd.do_move(str);
+}
+
+void ThreadPool::do_move(Move m)
+{
+    for (Thread *th : *this)
+        th->bd.do_move(m);
+}
+
+void ThreadPool::undo_move()
+{
+    for (Thread *th : *this)
+        th->bd.undo_move();
 }

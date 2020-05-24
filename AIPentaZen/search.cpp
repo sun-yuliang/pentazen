@@ -15,6 +15,10 @@
 
 namespace {
 
+// Sizes and phases of the skip-blocks, used for distributing search depths across the threads
+constexpr int SkipSize[20]  = { 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4 };
+constexpr int SkipPhase[20] = { 0, 1, 0, 1, 2, 3, 0, 1, 2, 3, 4, 5, 0, 1, 2, 3, 4, 5, 6, 7 };
+
 int FutilityMoveCount[2][DEPTH_NB];         // [quiet][depth]
 Depth Reduction[2][DEPTH_NB][MOVE_SIZE];    // [pv][depth][moveCnt]
 
@@ -119,6 +123,7 @@ void Thread::reset_search()
     Time.update_turn_time();
 
     reset_alphabeta();
+    itDepth = Depth(MIN_ITERATIVE_DEPTH);
     plyMax = DEPTH_ZERO;
     nodeCnt = 0;
     rootBests.clear();
@@ -135,8 +140,6 @@ void MainThread::search()
     ExtMove em;
     int offset;
     bool skipSearch = false;
-
-    reset_search();
 
     // Make the first move
     if (!skipSearch && bd.empty())
@@ -178,6 +181,11 @@ void MainThread::search()
     }
     else
     {
+        // Start other threads
+        for (Thread *th : Threads)
+            if (th != this)
+                th->start_searching();
+
         // Start searching
         Thread::search();
     }
@@ -196,16 +204,27 @@ void Thread::search()
 {
     RootExtMove rem;
     Score score;
-    Depth depth = DEPTH_ITERATIVE_MIN, lastBestDepth = DEPTH_ZERO;
+    Depth lastBestDepth = DEPTH_ZERO;
     MainThread *mainThread = (this == Threads.main() ? Threads.main() : nullptr);
     double timeIncrease = 1.0;
     bool validResult = true, breakSearch = false, bestMoveChanges = false;
 
     while (true)
     {
+        // Distribute search depths across the helper threads
+        if (!mainThread)
+        {
+            int i = (id - 1) % 20;
+            if (((itDepth + SkipPhase[i]) / SkipSize[i]) % 2)
+            {
+                ++itDepth;
+                continue;
+            }
+        }
+
         reset_alphabeta();
-        score = alphabeta<PV>(-SCORE_INF, SCORE_INF, depth, false);
-        rem.set(score, depth, rootPv);
+        score = alphabeta<PV>(-SCORE_INF, SCORE_INF, itDepth, false);
+        rem.set(score, itDepth, rootPv);
 
         // Have not fully searched any child of the root node. Abort and stop.
         if (Time.terminate && is_empty(rootPv))
@@ -214,7 +233,7 @@ void Thread::search()
         // Stop the iteration if we have exceeded the time limit or have found the
         // win or lose move
         if (    Time.terminate
-            || (abs(rem.score) > SCORE_WIN_THRE && (!Time.yxprotocol || depth >= int(SCORE_WIN - abs(rem.score)))))
+            || (abs(rem.score) > SCORE_WIN_THRE && (!Time.yxprotocol || itDepth >= int(SCORE_WIN - abs(rem.score)))))
             breakSearch = true;
 
         // Entries in rootBests should be valid and meaningful
@@ -226,9 +245,9 @@ void Thread::search()
             // Record if best move changes
             if (rootBests.empty() || rem.pv[0] != rootBests.back().pv[0])
             {
-                lastBestDepth = depth;
+                lastBestDepth = itDepth;
 
-                if (depth >= 11 * ONE_PLY)
+                if (itDepth >= 11 * ONE_PLY)
                     bestMoveChanges = true;
             }
 
@@ -236,16 +255,16 @@ void Thread::search()
             rootBests.emplace_back(rem);
 
             // Show the best move. Do this for refreshing.
-            if (Time.yxprotocol)
+            if (Time.yxprotocol && mainThread)
                 std::cout << "MESSAGE REALTIME BEST " << rank_of(rem.pv[0]) << "," << file_of(rem.pv[0]) << std::endl;
         }
 
-        if (!breakSearch && depth < DEPTH_ITERATIVE_MAX)
+        if (!breakSearch && itDepth < DEPTH_ITERATIVE_MAX)
         {
             if (mainThread)
             {
                 // If the best move is stable over several iterations, reduce time accordingly
-                if (depth >= 15 * ONE_PLY && depth > lastBestDepth * 5)
+                if (itDepth >= 15 * ONE_PLY && itDepth > lastBestDepth * 5)
                     timeIncrease *= 0.8;
 
                 // If the best move changes, increase time to default
@@ -256,7 +275,7 @@ void Thread::search()
                 }
 
                 // If the best move remains, reduce time gradually
-                else if (depth >= 11 * ONE_PLY)
+                else if (itDepth >= 11 * ONE_PLY)
                     timeIncrease *= 0.98;
 
                 // Update turn time
@@ -273,7 +292,7 @@ void Thread::search()
             if (Time.elapsed() > Time.turnTime * 0.6)
                 break;
 
-            ++depth;
+            ++itDepth;
         }
         else
             break;
@@ -281,9 +300,9 @@ void Thread::search()
 
     assert(rootBests.size() > 0);
 
-    print_message();
-
-    if (!mainThread)
+    if (mainThread)
+        print_message();
+    else
         searching = false;
 }
 
@@ -470,11 +489,11 @@ moves_loop:
                 &&   em.score < SEE_THRESHOLD)
                 break;
         }
-
+/*
         // Show real time analysis
         if (Time.yxprotocol && Time.elapsed() > 100 && rootNode)
             std::cout << "MESSAGE REALTIME POS " << rank_of(em.move) << "," << file_of(em.move) << std::endl;
-
+*/
         // Calculate new depth for this move
         newDepth = depth - (defendB4 ? DEPTH_ZERO : ONE_PLY);
 
@@ -553,7 +572,7 @@ moves_loop:
                 }
             }
         }
-
+/*
         // Show real time analysis
         if (Time.yxprotocol && Time.elapsed() > 100 && rootNode)
         {
@@ -562,6 +581,7 @@ moves_loop:
             if (is_ok(bestMove))
                 std::cout << "MESSAGE REALTIME BEST " << rank_of(bestMove) << "," << file_of(bestMove) << std::endl;
         }
+*/
     }
 
     // Update history heuristic info
@@ -576,11 +596,11 @@ moves_loop:
 
         tte->save(bd.zkey, bestMove, score_to_tt(bestScore, ply), bound, depth);
     }
-
+/*
     // Clear real time analysis
     if (Time.yxprotocol && rootNode)
         std::cout << "MESSAGE REALTIME REFRESH" << std::endl;
-
+*/
     assert(is_ok(bestScore));
 
     return bestScore;
@@ -689,6 +709,7 @@ void Thread::print_message()
     assert(!rootBests.empty());
 
     RootExtMove &rem = rootBests.back();
+    UInt64 n = 0;
 
     assert(is_ok(rem.pv[0]));
     assert(is_ok(rem.score));
@@ -700,14 +721,17 @@ void Thread::print_message()
     : rem.score < -SCORE_WIN_THRE ? std::cout << " sc " << "-V" << SCORE_WIN + rem.score
                                   : std::cout << " sc " << rem.score;
 
-      nodeCnt >= 1000000000000 ? std::cout << " nd " << (nodeCnt + 1) / 1000000000000 << "t"
-    : nodeCnt >= 1000000000    ? std::cout << " nd " << (nodeCnt + 1) / 1000000000 << "g"
-    : nodeCnt >= 1000000       ? std::cout << " nd " << (nodeCnt + 1) / 1000000 << "m"
-    : nodeCnt >= 1000          ? std::cout << " nd " << (nodeCnt + 1) / 1000 << "k"
-                               : std::cout << " nd " <<  nodeCnt + 1;
+    for (Thread *th : Threads)
+        n += th->nodeCnt;
+
+      n >= 1000000000000 ? std::cout << " nd " << (n + 1) / 1000000000000 << "t"
+    : n >= 1000000000    ? std::cout << " nd " << (n + 1) / 1000000000 << "g"
+    : n >= 1000000       ? std::cout << " nd " << (n + 1) / 1000000 << "m"
+    : n >= 1000          ? std::cout << " nd " << (n + 1) / 1000 << "k"
+                         : std::cout << " nd " <<  n + 1;
 
     std::cout << " tm " << Time.elapsed() + 1;
-    std::cout << " sp " << (nodeCnt + 1) / (Time.elapsed() + 1);  // add one to ensure positive
+    std::cout << " sp " << (n + 1) / (Time.elapsed() + 1);  // add one to ensure positive
 
     if (Time.yxprotocol && !is_empty(rem.pv))
     {

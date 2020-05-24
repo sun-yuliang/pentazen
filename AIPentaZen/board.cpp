@@ -621,11 +621,10 @@ void Board::reset()
 // Set the board from another one
 void Board::set(Board& bd)
 {
-    if (bd.empty())
-        reset();
-    else
-        for (auto i = 0; i != bd.pieceCnt; ++i)
-            do_move(bd.pieceList[i]);
+    reset();
+
+    for (auto i = 0; i != bd.pieceCnt; ++i)
+        do_move(bd.pieceList[i]);
 }
 
 // Print the board for test and debug.
