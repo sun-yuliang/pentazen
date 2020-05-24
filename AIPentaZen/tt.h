@@ -13,72 +13,47 @@
 #include "type.h"
 
 // TTEntry struct is the 8-byte transposition table entry, defined as below:
-// key          16 bit
+// zkey         16 bit
 // move         16 bit
 // score        16 bit
 // bound type   8 bit
 // depth        8 bit
 struct TTEntry {
-    
-    friend class TranspositionTable;
 
 public:
-    Move move() const { return move_tt; }
+    UInt16 zkey() const { return zkey_tt; }
+    Move   move() const { return move_tt; }
     Score score() const { return score_tt; }
     Bound bound() const { return bound_tt; }
     Depth depth() const { return depth_tt; }
 
-    void save(ZobristKey k, Move m, Score sc, Bound b, Depth d)
-    {
-        if (d > depth_tt || (d == depth_tt && (b == BOUND_EXACT || bound_tt != BOUND_EXACT)))
-        {
-            key_tt = static_cast<UInt16>(k >> 48);
-            move_tt = m;
-            score_tt = sc;
-            bound_tt = b;
-            depth_tt = d;
-        }
-    }
+    void save(ZobristKey k, Move m, Score sc, Bound b, Depth d);
 
 private:
-    UInt16 key_tt;
+    UInt16 zkey_tt;
     Move move_tt;
     Score score_tt;
     Bound bound_tt;
     Depth depth_tt;
 };
 
-static_assert(sizeof(TTEntry) == 8, "TTEntry size incorrect");
+static_assert(sizeof(TTEntry) == 8, "TT entry should be 8 bytes");
 
 // A Transposition Table consists a power of 2 number of TTEntry. Each non-empty
-// entry contains information of exactly one position. Our TTEntry size is 8 bytes,
-// which can perfectly divide the cache line size.
+// entry contains information of one position. Our TTEntry size could perfectly
+// divide the cache line size.
 class TranspositionTable {
 
 public:
-    TranspositionTable(UInt64 size)
-    {
-        ttSize = size;
-        mem = (TTEntry*)malloc(ttSize * sizeof(TTEntry));
-        clear();
-    }
+    TranspositionTable(UInt64 size);
+    ~TranspositionTable();
 
-    ~TranspositionTable() { free(mem); }
-    TranspositionTable(const TranspositionTable&) = delete;
-    TranspositionTable &operator=(const TranspositionTable&) = delete;
-
-    void clear() { memset(mem, 0, ttSize * sizeof(TTEntry)); }
-
-    bool probe(TTEntry *&tte, const UInt64 key) const
-    {
-        tte = const_cast<TTEntry*>(&mem[key & (ttSize - 1)]);
-
-        assert(tte != nullptr);
-
-        return tte->key_tt == key >> 48 ? true : false;
-    }
+    void clear();
+    bool probe(TTEntry *&tte, const UInt64 zkey) const;
 
 private:
     TTEntry *mem;
     UInt64 ttSize;
 };
+
+extern TranspositionTable TT;

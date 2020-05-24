@@ -10,41 +10,34 @@
 
 #pragma once
 
+#include <thread>
+
 #include "board.h"
 #include "search.h"
 
-// Thread class keeps together all the thread-related stuff, mostly search-related.
-class Thread {
+// Thread struct keeps together all thread and search related stuff
+struct Thread {
 
-public:
-    Thread() { }
-    virtual void search();
-
-    void reset_alphabeta();
-    void reset_search();
+    Thread(size_t n);
+    virtual ~Thread();
+    void start_searching();
 
     void clear_history();
     void update_history(Move m);
 
+    void reset_alphabeta();
+    void reset_search();
+
+    virtual void search();
     template <NodeType NT> Score alphabeta(Score alpha, Score beta, Depth depth, bool cautious);
     template <NodeType NT> Score vcf(Depth depth, bool rootNode);
 
     void print_message();
 
-    // Time limits from GUI
-    TimePoint turnTime = 2147483647;
-    TimePoint matchTime = 2147483647;
-    TimePoint leftTime = 2147483647;
-
-    // Time limits for one search
-    TimePoint time_for_turn();
-    TimePoint time_for_turn_max();
-    TimePoint time_for_turn_min();
-
-    // Time control variables
-    TimePoint timeLimit;
-    TimeMeter time;
-    bool stopSearch;
+    // Thread stuff
+    std::thread *threadPtr;
+    size_t id;
+    bool searching;
 
     // Search data and stacks
     Board bd;
@@ -57,15 +50,24 @@ public:
     Depth plyMax;
     UInt64 nodeCnt;
     std::vector<RootExtMove> rootBests;
-
-    // Others
-    bool yxprotocol = false;
 };
 
-// MainThread is a derived class specific for main thread
-class MainThread : public Thread {
+// MainThread is a derived struct specific for main thread
+struct MainThread : public Thread {
 
-public:
+    using Thread::Thread;
+
     void search() override;
-    Move bestMove;
 };
+
+// ThreadPool struct stores thread classes with some basic functions
+struct ThreadPool : public std::vector<Thread*> {
+
+    void set_thread_num(size_t n);
+    void think_and_move();
+
+    MainThread *main() const { return static_cast<MainThread*>(front()); }
+    Board *bd() const { return &(main()->bd); }
+};
+
+extern ThreadPool Threads;

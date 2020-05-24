@@ -13,8 +13,6 @@
 #include "thread.h"
 #include "tt.h"
 
-extern TranspositionTable TT;
-
 namespace {
 
 int FutilityMoveCount[2][DEPTH_NB];         // [quiet][depth]
@@ -105,13 +103,7 @@ void search_init()
         }
 }
 
-// Clear history of all threads. Usually call before a new game
-void search_clear()
-{
-    TT.clear();
-}
-
-// Reset alphabeta search data and stacks. Call before each iteration.
+// Thread::reset_alphabeta() should be called before each alphabeta iteration
 void Thread::reset_alphabeta()
 {
     ply = DEPTH_ZERO;
@@ -119,20 +111,21 @@ void Thread::reset_alphabeta()
     ss[0].pv = &rootPv;
 }
 
-// Reset high level search data and stats. Call before the whole search.
+// Thread::reset_search() should be called before the whole search
 void Thread::reset_search()
 {
+    Time.reset();
+    Time.terminate = false;
+    Time.update_turn_time();
+
     reset_alphabeta();
     plyMax = DEPTH_ZERO;
     nodeCnt = 0;
-    time.reset();
-    timeLimit = time_for_turn();
     rootBests.clear();
-    stopSearch = false;
 }
 
 // MainThread::search() is called by the main thread to search from the root
-// position and update the best move
+// position and output the result to GUI
 void MainThread::search()
 {
     assert(bd.check_wld_already() == PIECE_NONE);
@@ -189,8 +182,11 @@ void MainThread::search()
         Thread::search();
     }
 
-    // Update the best move
-    bestMove = rootBests.back().pv[0];
+    // Output the result
+    bd.do_move(rootBests.back().pv[0]);
+    std::cout << rank_of(rootBests.back().pv[0]) << "," << file_of(rootBests.back().pv[0]) << std::endl;
+
+    searching = false;
 }
 
 // Thread::search() is the main iterative deepening loop. It calls alphabeta()
@@ -201,6 +197,7 @@ void Thread::search()
     RootExtMove rem;
     Score score;
     Depth depth = DEPTH_ITERATIVE_MIN, lastBestDepth = DEPTH_ZERO;
+    MainThread *mainThread = (this == Threads.main() ? Threads.main() : nullptr);
     double timeIncrease = 1.0;
     bool validResult = true, breakSearch = false, bestMoveChanges = false;
 
@@ -211,13 +208,13 @@ void Thread::search()
         rem.set(score, depth, rootPv);
 
         // Have not fully searched any child of the root node. Abort and stop.
-        if (stopSearch && is_empty(rootPv))
+        if (Time.terminate && is_empty(rootPv))
             validResult = false;
 
         // Stop the iteration if we have exceeded the time limit or have found the
         // win or lose move
-        if (    stopSearch
-            || (abs(rem.score) > SCORE_WIN_THRE && (!yxprotocol || depth >= int(SCORE_WIN - abs(rem.score)))))
+        if (    Time.terminate
+            || (abs(rem.score) > SCORE_WIN_THRE && (!Time.yxprotocol || depth >= int(SCORE_WIN - abs(rem.score)))))
             breakSearch = true;
 
         // Entries in rootBests should be valid and meaningful
@@ -239,41 +236,41 @@ void Thread::search()
             rootBests.emplace_back(rem);
 
             // Show the best move. Do this for refreshing.
-            if (yxprotocol)
+            if (Time.yxprotocol)
                 std::cout << "MESSAGE REALTIME BEST " << rank_of(rem.pv[0]) << "," << file_of(rem.pv[0]) << std::endl;
         }
 
         if (!breakSearch && depth < DEPTH_ITERATIVE_MAX)
         {
-            // If the best move is stable over several iterations, reduce time accordingly
-            if (depth >= 15 * ONE_PLY && depth > lastBestDepth * 5)
-                timeIncrease *= 0.8;
-
-            // If the best move changes, increase time to default
-            if (bestMoveChanges)
+            if (mainThread)
             {
-                timeIncrease *= 100;
-                bestMoveChanges = false;
+                // If the best move is stable over several iterations, reduce time accordingly
+                if (depth >= 15 * ONE_PLY && depth > lastBestDepth * 5)
+                    timeIncrease *= 0.8;
+
+                // If the best move changes, increase time to default
+                if (bestMoveChanges)
+                {
+                    timeIncrease *= 100;
+                    bestMoveChanges = false;
+                }
+
+                // If the best move remains, reduce time gradually
+                else if (depth >= 11 * ONE_PLY)
+                    timeIncrease *= 0.98;
+
+                // Update turn time
+                Time.turnTime *= timeIncrease;
+                Time.turnTime = Time.turnTime > Time.turnTimeMax ? Time.turnTimeMax
+                              : Time.turnTime < Time.turnTimeMin ? Time.turnTimeMin : Time.turnTime;
+
+                // Print every iteration message in yixin board
+                if (Time.yxprotocol)
+                    print_message();
             }
 
-            // If the best move remains, reduce time gradually
-            else if (depth >= 11 * ONE_PLY)
-                timeIncrease *= 0.98;
-
-            TimePoint tmax = time_for_turn_max();
-            TimePoint tmin = time_for_turn_min();
-
-            // Update time limit
-            timeLimit *= timeIncrease;
-            timeLimit = timeLimit > tmax ? tmax
-                      : timeLimit < tmin ? tmin : timeLimit;
-
-            // Print every iteration message in yixin board
-            if (yxprotocol)
-                print_message();
-
             // Break if we do not have enough time for the next iteration
-            if (time.elapsed() > timeLimit * 0.6)
+            if (Time.elapsed() > Time.turnTime * 0.6)
                 break;
 
             ++depth;
@@ -282,21 +279,24 @@ void Thread::search()
             break;
     }
 
+    assert(rootBests.size() > 0);
+
     print_message();
 
-    assert(rootBests.size() > 0);
+    if (!mainThread)
+        searching = false;
 }
 
 // Thread::alphabeta() is the search function for both pv and non-pv nodes
 template <NodeType NT> Score Thread::alphabeta(Score alpha, Score beta, Depth depth, bool cautious)
 {
     // Check stop search
-    if (stopSearch)
+    if (Time.terminate)
         return ply & 1 ? SCORE_WIN : -SCORE_WIN;
 
     // Check timeout
-    if ((nodeCnt & 1023) == 1023 && time.elapsed() > timeLimit)
-        stopSearch = true;
+    if ((nodeCnt & 1023) == 1023 && Time.elapsed() > Time.turnTime)
+        Time.terminate = true;
 
     // Update search stats
     plyMax = std::max(ply, plyMax);
@@ -366,7 +366,7 @@ template <NodeType NT> Score Thread::alphabeta(Score alpha, Score beta, Depth de
     // Transposition table lookup
     if (!bd.contains_null_move())
     {
-        ttHit = TT.probe(tte, bd.key);
+        ttHit = TT.probe(tte, bd.zkey);
         ttMove = rootNode && !rootBests.empty() ? rootBests.back().pv[0]
                : ttHit                          ? tte->move() : MOVE_NONE;
         ttScore = rootNode && !rootBests.empty() ? rootBests.back().score
@@ -444,7 +444,7 @@ template <NodeType NT> Score Thread::alphabeta(Score alpha, Score beta, Depth de
     {
         alphabeta<NT>(alpha, beta, depth / 2, cautious);
 
-        ttHit = TT.probe(tte, bd.key);
+        ttHit = TT.probe(tte, bd.zkey);
         ttMove = ttHit ? tte->move() : MOVE_NONE;
         ttScore = ttHit ? score_from_tt(tte->score(), ply) : SCORE_NONE;
     }
@@ -472,7 +472,7 @@ moves_loop:
         }
 
         // Show real time analysis
-        if (yxprotocol && rootNode && time.elapsed() > 100)
+        if (Time.yxprotocol && Time.elapsed() > 100 && rootNode)
             std::cout << "MESSAGE REALTIME POS " << rank_of(em.move) << "," << file_of(em.move) << std::endl;
 
         // Calculate new depth for this move
@@ -524,7 +524,7 @@ moves_loop:
         --ply;
 
         // If stop search is set, return without updating anything
-        if (stopSearch)
+        if (Time.terminate)
             return bestScore;
 
         // Alpha-beta pruning and pv update
@@ -555,7 +555,7 @@ moves_loop:
         }
 
         // Show real time analysis
-        if (yxprotocol && rootNode && time.elapsed() > 100)
+        if (Time.yxprotocol && Time.elapsed() > 100 && rootNode)
         {
             std::cout << "MESSAGE REALTIME DONE " << rank_of(em.move) << "," << file_of(em.move) << std::endl;
 
@@ -574,11 +574,11 @@ moves_loop:
         Bound bound = bestScore >= beta  ? BOUND_LOWER
                     : PvNode && bestMove ? BOUND_EXACT : BOUND_UPPER;
 
-        tte->save(bd.key, bestMove, score_to_tt(bestScore, ply), bound, depth);
+        tte->save(bd.zkey, bestMove, score_to_tt(bestScore, ply), bound, depth);
     }
 
     // Clear real time analysis
-    if (yxprotocol && rootNode)
+    if (Time.yxprotocol && rootNode)
         std::cout << "MESSAGE REALTIME REFRESH" << std::endl;
 
     assert(is_ok(bestScore));
@@ -706,10 +706,10 @@ void Thread::print_message()
     : nodeCnt >= 1000          ? std::cout << " nd " << (nodeCnt + 1) / 1000 << "k"
                                : std::cout << " nd " <<  nodeCnt + 1;
 
-    std::cout << " tm " << time.elapsed() + 1;
-    std::cout << " sp " << (nodeCnt + 1) / (time.elapsed() + 1);  // add one to ensure positive
+    std::cout << " tm " << Time.elapsed() + 1;
+    std::cout << " sp " << (nodeCnt + 1) / (Time.elapsed() + 1);  // add one to ensure positive
 
-    if (yxprotocol && !is_empty(rem.pv))
+    if (Time.yxprotocol && !is_empty(rem.pv))
     {
         std::cout << " pv";
         for (auto i = 0; rem.pv[i]; ++i)

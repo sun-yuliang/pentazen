@@ -119,6 +119,7 @@ public:
 
     // Other functions
     void reset();
+    void set(Board &bd);
     bool empty() const;
     bool is_empty(Move m) const;
     void set_rule(Rule r);
@@ -143,7 +144,7 @@ public:
     int pieceCnt;
     Piece sideToMove;
     Piece oppoToMove;
-    UInt64 key;
+    UInt64 zkey;
     int nullMoveIndex;
 
 private:

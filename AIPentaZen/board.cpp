@@ -12,7 +12,6 @@
 #include <string>
 
 #include "board.h"
-#include "tt.h"
 
 #ifndef NDEBUG
 #include "movegen.h"
@@ -461,7 +460,7 @@ void Board::do_move(Move m)
     update_material_see(m);
     update_interval(m);
     update_movelist(m);
-    key ^= Zobrists[sideToMove][m];
+    zkey ^= Zobrists[sideToMove][m];
     sideToMove = ~sideToMove;
     oppoToMove = ~oppoToMove;
 }
@@ -488,7 +487,7 @@ void Board::undo_move()
     restore_vectorBoard(m);
     restore_interval(m);
     materialInc.fill(0);
-    key ^= Zobrists[sideToMove][m];
+    zkey ^= Zobrists[sideToMove][m];
 }
 
 void Board::undo_null_move()
@@ -584,7 +583,7 @@ void Board::reset()
     pieceCnt = 0;
     sideToMove = BLACK;
     oppoToMove = ~sideToMove;
-    key = 0u;
+    zkey = 0u;
     nullMoveIndex = -1;
 
     // Fill these arrays with zeros
@@ -617,6 +616,16 @@ void Board::reset()
             for (Move m = Move(0); m != MOVE_CAPACITY; ++m)
                 if (is_ok(m))
                     line_update<INC>(p, m, ~d, interval[p][index_of(m, ~d)][index_on(m, ~d)]);
+}
+
+// Set the board from another one
+void Board::set(Board& bd)
+{
+    if (bd.empty())
+        reset();
+    else
+        for (auto i = 0; i != bd.pieceCnt; ++i)
+            do_move(bd.pieceList[i]);
 }
 
 // Print the board for test and debug.

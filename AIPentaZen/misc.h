@@ -10,6 +10,7 @@
 
 #pragma once
 
+#include <cassert>
 #include <chrono>
 
 typedef std::chrono::milliseconds::rep TimePoint;    // a value in ms
@@ -22,20 +23,41 @@ static inline TimePoint now()
           (std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 
-// TimeMeter class for time control
-class TimeMeter {
+// TimeManagement class for time management
+class TimeManagement {
 
 public:
-    TimeMeter() { reset(); }
+    TimeManagement() { reset(); }
+
     void reset() { startTime = now(); }
     TimePoint elapsed() { return now() - startTime; }
+
+    TimePoint turn_time();
+    TimePoint turn_time_max();
+    TimePoint turn_time_min();
+    void update_turn_time();
+
+public:
+    // Time limits from GUI
+    TimePoint timeoutTurn = 2147483647;
+    TimePoint timeoutMatch = 2147483647;
+    TimePoint timeLeft = 2147483647;
+
+    // Time limits for this turn
+    TimePoint turnTime;
+    TimePoint turnTimeMax;
+    TimePoint turnTimeMin;
+
+    // Others
+    bool terminate;
+    bool yxprotocol;
 
 private:
     TimePoint startTime;
 };
 
-// Use Stockfish's pseudo-random number generator.
-//
+extern TimeManagement Time;
+
 // xorshift64star Pseudo-Random Number Generator
 // This class is based on original code written and dedicated
 // to the public domain by Sebastiano Vigna (2014).

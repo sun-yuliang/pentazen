@@ -10,6 +10,4 @@
 
 #pragma once
 
-#include "board.h"
-
 void loop();

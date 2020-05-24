@@ -55,5 +55,3 @@ struct RootExtMove {
 };
 
 void search_init();
-
-void search_clear();

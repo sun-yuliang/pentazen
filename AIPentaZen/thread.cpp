@@ -10,6 +10,45 @@
 
 #include "thread.h"
 
+ThreadPool Threads;
+
+// Thread constructor initializes some thread-related stuff
+Thread::Thread(size_t n)
+{
+    threadPtr = nullptr;
+    id = n;
+    searching = false;
+}
+
+// Thread destructor destroys the existing thread
+Thread::~Thread()
+{
+    assert(!searching);
+
+    if (threadPtr != nullptr)
+    {
+        threadPtr->join();
+        delete threadPtr;
+    }
+}
+
+// Thread::start_searching() maintains a thread to search
+void Thread::start_searching() 
+{
+    assert(!searching);
+
+    // Destroy the existing old thread
+    if (threadPtr != nullptr)
+    {
+        threadPtr->join();
+        delete threadPtr;
+    }
+
+    // Create a new thread to search
+    searching = true;
+    threadPtr = new std::thread(&Thread::search, this);
+}
+
 // Thread::clear_history() clears histories, usually before a new game
 void Thread::clear_history()
 {
@@ -21,7 +60,7 @@ void Thread::clear_history()
     counterMove.fill(MOVE_NONE);
 }
 
-// Thread::update_history() updates history info
+// Thread::update_history() updates histories
 void Thread::update_history(Move m)
 {
     ss[ply].update_killers(m);
@@ -30,26 +69,30 @@ void Thread::update_history(Move m)
         counterMove[bd.last_move(1)] = m;
 }
 
-TimePoint Thread::time_for_turn()
+// ThreadPool::set_thread_num() creates/destroys thread classes to meet the
+// requested thread number
+void ThreadPool::set_thread_num(size_t n)
 {
-    return leftTime > matchTime * 0.1 ? std::min(matchTime / 60, turnTime) - 50
-                                      : leftTime / ((MOVE_SIZE - bd.pieceCnt) / 2 + 10);
+    // Destroy any existing thread class
+    if (size() > 0)
+        while (size() > 0)
+            delete back(), pop_back();
 
-    // return std::max(std::min((leftTime - 10000) / 7, turnTime) - 50, TimePoint(50));
+    // Create new thread classes
+    if (n > 0)
+    {
+        push_back(new MainThread(0));
+
+        while (size() < n)
+            push_back(new Thread(size()));
+    }
 }
 
-TimePoint Thread::time_for_turn_max()
+// ThreadPool::think_and_move() calls the main thread class to create a new
+// thread for search. In main thread search, other threads will be created.
+void ThreadPool::think_and_move()
 {
-    return leftTime > matchTime * 0.1 ? std::min(matchTime / 60, turnTime) - 50
-                                      : leftTime / ((MOVE_SIZE - bd.pieceCnt) / 2 + 10);
+    assert(size() > 0);
 
-    // return std::max(std::min((leftTime - 10000) / 7, turnTime) - 50, TimePoint(50));
-}
-
-TimePoint Thread::time_for_turn_min()
-{
-    return leftTime > matchTime * 0.1 ? std::min(matchTime / 60, turnTime) - 50
-                                      : leftTime / ((MOVE_SIZE - bd.pieceCnt) / 2 + 10);
-
-    // return std::max(std::min((leftTime - 10000) / 60, turnTime) - 50, TimePoint(50));
+    main()->start_searching();
 }
