@@ -78,6 +78,8 @@ ThreadPool::~ThreadPool()
 // requested thread number
 void ThreadPool::set_thread_num(size_t n)
 {
+    Rule r = size() > 0 ? main()->bd.rule : FREESTYLE;  // We have to save this here. Refactor may needed.
+
     // Destroy any existing thread class
     if (size() > 0)
         while (size() > 0)
@@ -91,6 +93,8 @@ void ThreadPool::set_thread_num(size_t n)
         while (size() < n)
             push_back(new Thread(size()));
     }
+
+    set_rule(r);
 }
 
 // ThreadPool::think_and_move() calls the main thread class to create a new

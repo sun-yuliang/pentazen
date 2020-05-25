@@ -141,6 +141,12 @@ void MainThread::search()
     int offset;
     bool skipSearch = false;
 
+    if (bd.check_wld_already() != PIECE_NONE)
+    {
+        std::cout << "0,0" << std::endl;
+        return;
+    }
+
     // Make the first move
     if (!skipSearch && bd.empty())
     {

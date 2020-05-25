@@ -59,3 +59,12 @@ bool TranspositionTable::probe(TTEntry *&tte, const UInt64 zkey) const
 
     return tte->zkey() == zkey >> 48 ? true : false;
 }
+
+// TranspositionTable::resize() sets the size of the transposition table
+void TranspositionTable::resize(UInt64 size)
+{
+    free(mem);
+    ttSize = size;
+    mem = (TTEntry*)malloc(ttSize * sizeof(TTEntry));
+    clear();
+}

@@ -35,6 +35,7 @@ void loop()
 
     // Startup
     std::cout << std::string("MESSAGE ") + VERSION << std::endl;
+    std::cout << "MESSAGE INFO MAX_HASH_SIZE 30" << std::endl;
     std::cout << "MESSAGE INFO MAX_THREAD_NUM 12" << std::endl;
 
     Threads.set_thread_num(Time.thread_num);
@@ -127,6 +128,13 @@ top:
                     goto top;
                 }
                 Threads.set_rule(Rule(num));
+            }
+
+            else if (cmd == "HASH_SIZE")
+            {
+                UInt64 hs;
+                std::cin >> hs;
+                TT.resize(hs);
             }
 
             else if (cmd == "THREAD_NUM")

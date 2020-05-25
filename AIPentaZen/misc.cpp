@@ -16,19 +16,19 @@ TimeManagement Time;
 
 TimePoint TimeManagement::turn_time()
 {
-    return std::min(timeoutMatch / 60, timeoutTurn) - 50;
+    return std::min(timeoutMatch / 100, timeoutTurn) - 50;
     // return std::max(std::min((timeLeft - 10000) / 7, timeoutTurn) - 50, TimePoint(50));
 }
 
 TimePoint TimeManagement::turn_time_max()
 {
-    return std::min(timeoutMatch / 60, timeoutTurn) - 50;
+    return std::min(timeoutMatch / 100, timeoutTurn) - 50;
     // return std::max(std::min((timeLeft - 10000) / 7, timeoutTurn) - 50, TimePoint(50));
 }
 
 TimePoint TimeManagement::turn_time_min()
 {
-    return std::min(timeoutMatch / 60, timeoutTurn) - 50;
+    return std::min(timeoutMatch / 100, timeoutTurn) - 50;
     // return std::max(std::min((timeLeft - 10000) / 60, timeoutTurn) - 50, TimePoint(50));
 }
 

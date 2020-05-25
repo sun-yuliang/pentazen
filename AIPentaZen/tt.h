@@ -50,6 +50,7 @@ public:
 
     void clear();
     bool probe(TTEntry *&tte, const UInt64 zkey) const;
+    void resize(UInt64 size);
 
 private:
     TTEntry *mem;
