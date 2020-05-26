@@ -119,14 +119,14 @@ void Thread::reset_alphabeta()
 void Thread::reset_search()
 {
     Time.reset();
-    Time.terminate = false;
     Time.update_turn_time();
+    Time.terminate = false;
 
-    reset_alphabeta();
     itDepth = Depth(MIN_ITERATIVE_DEPTH);
     plyMax = DEPTH_ZERO;
     nodeCnt = 0;
     rootBests.clear();
+    reset_alphabeta();
 }
 
 // MainThread::search() is called by the main thread to search from the root
@@ -187,6 +187,8 @@ void MainThread::search()
     }
     else
     {
+        TT.new_search();
+
         // Start other threads
         for (Thread *th : Threads)
             if (th != this)
@@ -195,6 +197,8 @@ void MainThread::search()
         // Start searching
         Thread::search();
     }
+
+    Time.terminate = true;
 
     // Output the result
     bd.do_move(rootBests.back().pv[0]);
@@ -391,7 +395,7 @@ template <NodeType NT> Score Thread::alphabeta(Score alpha, Score beta, Depth de
     // Transposition table lookup
     if (!bd.contains_null_move())
     {
-        ttHit = TT.probe(tte, bd.zkey);
+        tte = TT.probe(bd.zkey, ttHit);
         ttMove = rootNode && !rootBests.empty() ? rootBests.back().pv[0]
                : ttHit                          ? tte->move() : MOVE_NONE;
         ttScore = rootNode && !rootBests.empty() ? rootBests.back().score
@@ -469,7 +473,7 @@ template <NodeType NT> Score Thread::alphabeta(Score alpha, Score beta, Depth de
     {
         alphabeta<NT>(alpha, beta, depth / 2, cautious);
 
-        ttHit = TT.probe(tte, bd.zkey);
+        tte = TT.probe(bd.zkey, ttHit);
         ttMove = ttHit ? tte->move() : MOVE_NONE;
         ttScore = ttHit ? score_from_tt(tte->score(), ply) : SCORE_NONE;
     }

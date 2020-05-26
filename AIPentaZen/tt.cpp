@@ -8,63 +8,76 @@
  * PentaZen, a Gomoku/Renju playing engine developed by Sun Yuliang.
  */
 
-#include <memory.h>
-
 #include "tt.h"
 
-TranspositionTable TT(TT_SIZE);
+TranspositionTable TT;
 
 // TTEntry::save() saves a TTEntry
 void TTEntry::save(ZobristKey k, Move m, Score sc, Bound b, Depth d)
 {
-    if (d > depth_tt || (d == depth_tt && (b == BOUND_EXACT || bound_tt != BOUND_EXACT)))
+    // Perserve any existing move for the same position
+    if (m || (k >> 32) != zkey32)
+        move16 = m;
+
+    // Overwrite less valuable entries
+    if (   (k >> 32) != zkey32
+        ||  d > depth8 - 4 * ONE_PLY
+        ||  b == BOUND_EXACT)
     {
-        zkey_tt = static_cast<UInt16>(k >> 48);
-        move_tt = m;
-        score_tt = sc;
-        bound_tt = b;
-        depth_tt = d;
+        zkey32    = (UInt32)(k >> 32);
+        score16   = sc;
+        genBound8 = (Bound)(TT.generation8 | b);
+        depth8    = d;
     }
 }
 
-// TranspositionTable constructor allocates and resets the memory according to the
-// requested size
-TranspositionTable::TranspositionTable(UInt64 size)
+// TranspositionTable::resize() sets the size of the transposition table, which
+// consists of a power of 2 number of clusters
+void TranspositionTable::resize(size_t mb)
 {
-    ttSize = size;
-    mem = (TTEntry*)malloc(ttSize * sizeof(TTEntry));
-    clear();
-}
+    clusterCnt = mb * 1024 * 1024 / sizeof(Cluster);
 
-// TranspositionTable destructor releases the allocated memory
-TranspositionTable::~TranspositionTable()
-{
     free(mem);
-}
+    mem = malloc(clusterCnt * sizeof(Cluster) + CacheLineSize - 1);
 
-// TranspositionTable::clear() resets the allocated memory to zero
-void TranspositionTable::clear()
-{
-    memset(mem, 0, ttSize * sizeof(TTEntry));
+    if (!mem)
+    {
+        std::cout << "MESSAGE failed to allocate " << mb << "mb hash table" << std::endl;
+        return;
+    }
+
+    table = (Cluster*)((uintptr_t(mem) + CacheLineSize - 1) & ~(CacheLineSize - 1));
+    clear();
 }
 
 // TranspositionTable::probe() looks up the current position in the transposition
-// table by zkey. It returns true and updates the TTEntry reference pointer if the
-// position is found. Otherwise, it returns false and leaves the pointer unchanged.
-bool TranspositionTable::probe(TTEntry *&tte, const UInt64 zkey) const
+// table. It returns true and a pointer to the TTEntry if the position is found.
+// Otherwise, it returns false and a pointer to an empty or least valuable TTEntry
+// to be replaced later. The replace value of an entry is calculated as its depth
+// minus 8 times its relative age. TTEntry t1 is considered more valuable than
+// TTEntry t2 if its replace value is greater than that of t2.
+TTEntry *TranspositionTable::probe(const ZobristKey k, bool &found) const
 {
-    tte = const_cast<TTEntry*>(&mem[zkey & (ttSize - 1)]);
+    TTEntry *const tte = first_entry(k);
 
-    assert(tte != nullptr);
+    for (auto i = 0; i < ClusterSize; ++i)
+        if (!tte[i].zkey32 || tte[i].zkey32 == k >> 32)
+        {
+            tte[i].genBound8 = Bound(generation8 | tte[i].bound());
 
-    return tte->zkey() == zkey >> 48 ? true : false;
-}
+            return found = (bool)tte[i].zkey32, &tte[i];
+        }
 
-// TranspositionTable::resize() sets the size of the transposition table
-void TranspositionTable::resize(UInt64 size)
-{
-    free(mem);
-    ttSize = size;
-    mem = (TTEntry*)malloc(ttSize * sizeof(TTEntry));
-    clear();
+    // Find an entry to be replaced according to the replacement strategy
+    TTEntry* replace = tte;
+    for (auto i = 1; i < ClusterSize; ++i)
+        // Due to our packed storage format for generation and its cyclic
+        // nature we add 259 (256 is the modulus plus 3 to keep the lowest
+        // two bound bits from affecting the result) to calculate the entry
+        // age correctly even after generation8 overflows into the next cycle.
+        if (  replace->depth8 - ((259 + generation8 - replace->genBound8) & 0xFC) * 2
+            >   tte[i].depth8 - ((259 + generation8 -   tte[i].genBound8) & 0xFC) * 2)
+            replace = &tte[i];
+
+    return found = false, replace;
 }

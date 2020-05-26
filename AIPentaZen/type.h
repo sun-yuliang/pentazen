@@ -11,7 +11,7 @@
 #pragma once
 
 #define NDEBUG
-#define VERSION "PentaZen 0.3.3.1 by Sun Yuliang"
+#define VERSION "PentaZen 0.3.3.2 by Sun Yuliang"
 
 #define BOARD_SIDE_EQUALS_15
 // #define BOARD_SIDE_EQUALS_20
@@ -29,11 +29,11 @@ constexpr int  MIN_ITERATIVE_DEPTH = 1;
 constexpr int  MAX_ITERATIVE_DEPTH = 126;
 #ifdef BOARD_SIDE_EQUALS_20
 constexpr int  BOARD_SIDE          = 20;
-constexpr int  TT_SIZE             = 1u << 24;
+constexpr int  TT_SIZE             = 128;
 #endif
 #ifdef BOARD_SIDE_EQUALS_15
 constexpr int  BOARD_SIDE          = 15;
-constexpr int  TT_SIZE             = 1u << 25;
+constexpr int  TT_SIZE             = 256;
 #endif
 constexpr int  BOARD_SIDE_BIT      = 5;
 constexpr int  BOARD_SIDE_CAPACITY = 1 << BOARD_SIDE_BIT;
