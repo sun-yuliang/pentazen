@@ -415,10 +415,11 @@ template <NodeType NT> Score Thread::alphabeta(Score alpha, Score beta, Depth de
         return ttScore;
     }
 
-    // TT cutoff: fail high move
+    // TT cutoff: fail high/low move
     if (   !PvNode
         &&  ttHit
         &&  tte->depth() >= depth
+        &&  ttScore != SCORE_NONE   // Possible in case of TT access race
         && (ttScore >= beta ? (tte->bound() & BOUND_LOWER)
                             : (tte->bound() & BOUND_UPPER)))
     {
@@ -434,8 +435,7 @@ template <NodeType NT> Score Thread::alphabeta(Score alpha, Score beta, Depth de
         goto moves_loop;
 
     // Check if the score in TT is more accurate
-    if (   !cautious 
-        &&  ttHit 
+    if (    ttHit 
         && (tte->bound() & (ttScore > staticScore ? BOUND_LOWER : BOUND_UPPER)))
         staticScore = ttScore;
 
@@ -448,7 +448,7 @@ template <NodeType NT> Score Thread::alphabeta(Score alpha, Score beta, Depth de
     if (   !rootNode
         &&  depth <= 6 * ONE_PLY
         &&  staticScore - futility_margin(depth) >= beta
-        &&  staticScore < SCORE_WIN_THRE)
+        &&  staticScore < SCORE_WIN_THRE)   // Do not return not verified wins
         return staticScore;
 
     // Null move pruning
@@ -486,7 +486,7 @@ moves_loop:
     // Loop through all moves until no moves remain or a beta cutoff occurs
     while ((em = mg.next_move()).move)
     {
-        if (!rootNode && !cautious)
+        if (ply >= 2 * ONE_PLY && !cautious)
         {
             // Move count pruning
             if (++moveCnt > FutilityMoveCount[quietNode][depth])
@@ -535,8 +535,7 @@ moves_loop:
         if (PvNode && (moveCnt == 1 || (score > alpha && (rootNode || score < beta))))
             score = -alphabeta<PV>(-beta, -alpha, newDepth, cautious);
 
-        // Do verification search if we find a win move. Fake wins may occur though
-        // most of them are eliminated.
+        // Do verification search if we find a win move
         if (    PvNode
             && !cautious
             &&  score > SCORE_WIN_THRE)
@@ -573,8 +572,11 @@ moves_loop:
                     update_pv(ss[ply].pv, em.move, ss[ply + 1].pv);
                 }
 
+                // Update alpha
                 if (PvNode && score < beta)
                     alpha = score;
+
+                // Fail high
                 else
                 {
                     assert(score >= beta);
@@ -594,7 +596,6 @@ moves_loop:
 */
     }
 
-    // Update history heuristic info
     if (bestMove)
         update_history(bestMove);
 
@@ -660,12 +661,12 @@ template <NodeType NT> Score Thread::vcf(Depth depth, bool rootNode)
         if (!rootNode && moveCnt > 2)
             break;
 
+        // Make the move to form B4
         ply += 2 * ONE_PLY;
         ss[ply].pv = &childPv;
-
         bd.do_move(em.move);
 
-        // Check for win/lose/draw
+        // Check sudden win/lose/draw
         if ((piece = bd.check_wld(offset)) != PIECE_NONE)
         {
             bd.undo_move();
@@ -685,15 +686,17 @@ template <NodeType NT> Score Thread::vcf(Depth depth, bool rootNode)
             }
         }
 
+        // Make the move to defend B4
         bd.do_move(b4d = bd.defend_B4());
 
         score = vcf<NT>(depth - 2, false);
 
+        // Un-make two moves
         bd.undo_move();
         bd.undo_move();
         ply -= 2 * ONE_PLY;
 
-        // Stop the loop once a win move is found
+        // Break once a win move is found
         if (score > SCORE_WIN_THRE)
         {
             bestScore = score;
@@ -711,6 +714,7 @@ template <NodeType NT> Score Thread::vcf(Depth depth, bool rootNode)
     return bestScore;
 }
 
+// Thread::print_message() outputs iterative deepening info
 void Thread::print_message()
 {
     if (!OUTPUT_MESSAGE)

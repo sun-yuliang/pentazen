@@ -35,12 +35,9 @@ void loop()
 
     // Startup
     std::cout << std::string("MESSAGE ") + VERSION << std::endl;
-    std::cout << "MESSAGE INFO MAX_HASH_SIZE 30" << std::endl;
-    std::cout << "MESSAGE INFO MAX_THREAD_NUM 12" << std::endl;
-
-    search_init();
     Threads.set_thread_num(Time.thread_num);
     TT.resize(TT_SIZE);
+    search_init();
 
     while (true)
     {
@@ -204,8 +201,11 @@ top:
             TT.clear();
 
         else if (cmd == "YXSHOWINFO")
+        {
             Time.yxprotocol = true;
-
+            std::cout << "MESSAGE INFO MAX_HASH_SIZE 24" << std::endl;
+            std::cout << "MESSAGE INFO MAX_THREAD_NUM 12" << std::endl;
+        }
 #ifndef NDEBUG
         // Board test commands
         else if (cmd == "RST")
