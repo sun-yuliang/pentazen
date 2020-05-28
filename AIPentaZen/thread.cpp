@@ -44,7 +44,6 @@ void Thread::start_searching()
 
     // Create a new thread to search
     searching = true;
-    reset_search();
     threadPtr = new std::thread(&Thread::search, this);
 }
 
@@ -102,6 +101,10 @@ void ThreadPool::set_thread_num(size_t n)
 void ThreadPool::think_and_move()
 {
     assert(size() > 0);
+
+    // Must reset as early as possible
+    for (Thread *th : Threads)
+        th->reset_search();
 
     main()->start_searching();
 }

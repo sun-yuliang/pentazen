@@ -232,6 +232,23 @@ void Thread::search()
             }
         }
 
+        rem.score = -SCORE_INF;
+
+        // Check other threads for this depth
+        for (Thread *th : Threads)
+            if (!th->rootBests.empty())
+            {
+                RootExtMove tmp = th->rootBests.back();
+
+                // If found, use the highest score one
+                if (tmp.depth >= itDepth && tmp.score > rem.score)
+                    rem.set(tmp.score, itDepth, tmp.pv);
+            }
+
+        // Skip this depth if any other thread has finished it
+        if (rem.score > -SCORE_INF)
+            goto skip_alphabeta;
+
         reset_alphabeta();
         score = alphabeta<PV>(-SCORE_INF, SCORE_INF, itDepth, false);
         rem.set(score, itDepth, rootPv);
@@ -246,6 +263,7 @@ void Thread::search()
             || (abs(rem.score) > SCORE_WIN_THRE && (!Time.yxprotocol || itDepth >= int(SCORE_WIN - abs(rem.score)))))
             breakSearch = true;
 
+skip_alphabeta:
         // Entries in rootBests should be valid and meaningful
         if (validResult)
         {
@@ -264,7 +282,7 @@ void Thread::search()
             // Save the result
             rootBests.emplace_back(rem);
 
-            // Show the best move. Do this for refreshing.
+            // Yixin board real time analysis: best move
             if (Time.yxprotocol && mainThread)
                 std::cout << "MESSAGE REALTIME BEST " << rank_of(rem.pv[0]) << "," << file_of(rem.pv[0]) << std::endl;
         }
@@ -367,6 +385,7 @@ template <NodeType NT> Score Thread::alphabeta(Score alpha, Score beta, Depth de
         return staticScore;
     }
 
+    MainThread *mainThread;
     ExtMove em;
     Move bestMove, ttMove;
     Score bestScore, ttScore; 
@@ -381,6 +400,7 @@ template <NodeType NT> Score Thread::alphabeta(Score alpha, Score beta, Depth de
     assert(DEPTH_ZERO < depth && depth < DEPTH_MAX);
 
     // Initialization
+    mainThread = (this == Threads.main() ? Threads.main() : nullptr);
     bestMove = ttMove = MOVE_NONE;
     bestScore = -SCORE_INF;
     ttScore = SCORE_NONE;
@@ -499,11 +519,11 @@ moves_loop:
                 &&   em.score < SEE_THRESHOLD)
                 break;
         }
-/*
-        // Show real time analysis
-        if (Time.yxprotocol && Time.elapsed() > 100 && rootNode)
+
+        // Yixin Board real time analysis: searching move
+        if (Time.yxprotocol && mainThread && rootNode && Time.elapsed() > 100)
             std::cout << "MESSAGE REALTIME POS " << rank_of(em.move) << "," << file_of(em.move) << std::endl;
-*/
+
         // Calculate new depth for this move
         newDepth = depth - (defendB4 ? DEPTH_ZERO : ONE_PLY);
 
@@ -584,16 +604,15 @@ moves_loop:
                 }
             }
         }
-/*
-        // Show real time analysis
-        if (Time.yxprotocol && Time.elapsed() > 100 && rootNode)
+
+        // Yixin board real time analysis: finished move and best move
+        if (Time.yxprotocol && mainThread && rootNode && Time.elapsed() > 100)
         {
             std::cout << "MESSAGE REALTIME DONE " << rank_of(em.move) << "," << file_of(em.move) << std::endl;
 
             if (is_ok(bestMove))
                 std::cout << "MESSAGE REALTIME BEST " << rank_of(bestMove) << "," << file_of(bestMove) << std::endl;
         }
-*/
     }
 
     if (bestMove)
@@ -607,11 +626,11 @@ moves_loop:
 
         tte->save(bd.zkey, bestMove, score_to_tt(bestScore, ply), bound, depth);
     }
-/*
-    // Clear real time analysis
-    if (Time.yxprotocol && rootNode)
+
+    // Yixin board real time analysis: refresh
+    if (Time.yxprotocol && mainThread && rootNode)
         std::cout << "MESSAGE REALTIME REFRESH" << std::endl;
-*/
+
     assert(is_ok(bestScore));
 
     return bestScore;
