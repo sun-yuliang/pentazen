@@ -118,10 +118,6 @@ void Thread::reset_alphabeta()
 // Thread::reset_search() should be called before the whole search
 void Thread::reset_search()
 {
-    Time.reset();
-    Time.update_turn_time();
-    Time.terminate = false;
-
     itDepth = Depth(MIN_ITERATIVE_DEPTH);
     plyMax = DEPTH_ZERO;
     nodeCnt = 0;
@@ -198,7 +194,7 @@ void MainThread::search()
         Thread::search();
     }
 
-    Time.terminate = true;
+    Threads.terminate = true;
 
     // Output the result
     bd.do_move(rootBests.back().pv[0]);
@@ -232,35 +228,18 @@ void Thread::search()
             }
         }
 
-        rem.score = -SCORE_INF;
-
-        // Check other threads for this depth
-        for (Thread *th : Threads)
-            if (!th->rootBests.empty())
-            {
-                RootExtMove tmp = th->rootBests.back();
-
-                // If found, use the highest score one
-                if (tmp.depth >= itDepth && tmp.score > rem.score)
-                    rem.set(tmp.score, itDepth, tmp.pv);
-            }
-
-        // Skip this depth if any other thread has finished it
-        if (rem.score > -SCORE_INF)
-            goto skip_alphabeta;
-
         reset_alphabeta();
         score = alphabeta<PV>(-SCORE_INF, SCORE_INF, itDepth, false);
         rem.set(score, itDepth, rootPv);
 
         // Have not fully searched any child of the root node. Abort and stop.
-        if (Time.terminate && is_empty(rootPv))
+        if (Threads.terminate && is_empty(rootPv))
             validResult = false;
 
         // Stop the iteration if we have exceeded the time limit or have found the
         // win or lose move
-        if (    Time.terminate
-            || (abs(rem.score) > SCORE_WIN_THRE && (!Time.yxprotocol || itDepth >= int(SCORE_WIN - abs(rem.score)))))
+        if (    Threads.terminate
+            || (abs(rem.score) > SCORE_WIN_THRE && (!Threads.yxprotocol || itDepth >= int(SCORE_WIN - abs(rem.score)))))
             breakSearch = true;
 
 skip_alphabeta:
@@ -283,7 +262,7 @@ skip_alphabeta:
             rootBests.emplace_back(rem);
 
             // Yixin board real time analysis: best move
-            if (Time.yxprotocol && mainThread)
+            if (Threads.yxprotocol && mainThread)
                 std::cout << "MESSAGE REALTIME BEST " << rank_of(rem.pv[0]) << "," << file_of(rem.pv[0]) << std::endl;
         }
 
@@ -307,17 +286,17 @@ skip_alphabeta:
                     timeIncrease *= 0.98;
 
                 // Update turn time
-                Time.turnTime *= timeIncrease;
-                Time.turnTime = Time.turnTime > Time.turnTimeMax ? Time.turnTimeMax
-                              : Time.turnTime < Time.turnTimeMin ? Time.turnTimeMin : Time.turnTime;
+                Threads.turnTime *= timeIncrease;
+                Threads.turnTime = Threads.turnTime > Threads.turnTimeMax ? Threads.turnTimeMax
+                                 : Threads.turnTime < Threads.turnTimeMin ? Threads.turnTimeMin : Threads.turnTime;
 
                 // Print every iteration message in yixin board
-                if (Time.yxprotocol)
+                if (Threads.yxprotocol)
                     print_message();
             }
 
             // Break if we do not have enough time for the next iteration
-            if (Time.elapsed() > Time.turnTime * 0.6)
+            if (Threads.timer.elapsed() > Threads.turnTime * 0.6)
                 break;
 
             ++itDepth;
@@ -338,12 +317,12 @@ skip_alphabeta:
 template <NodeType NT> Score Thread::alphabeta(Score alpha, Score beta, Depth depth, bool cautious)
 {
     // Check stop search
-    if (Time.terminate)
+    if (Threads.terminate)
         return ply & 1 ? SCORE_WIN : -SCORE_WIN;
 
     // Check timeout
-    if ((nodeCnt & 1023) == 1023 && Time.elapsed() > Time.turnTime)
-        Time.terminate = true;
+    if ((nodeCnt & 1023) == 1023 && Threads.timer.elapsed() > Threads.turnTime)
+        Threads.terminate = true;
 
     // Update search stats
     plyMax = std::max(ply, plyMax);
@@ -500,7 +479,7 @@ template <NodeType NT> Score Thread::alphabeta(Score alpha, Score beta, Depth de
 
 moves_loop:
 
-    Move cm = bd.pieceCnt >= 1 ? counterMove[bd.last_move(1)] : MOVE_NONE;
+    Move cm = bd.pieceCnt >= 1 ? counterMoves[bd.last_move(1)] : MOVE_NONE;
     MoveGen mg(&bd, MAIN_TT, ttMove, false, ss[ply].killers, cm);
 
     // Loop through all moves until no moves remain or a beta cutoff occurs
@@ -521,7 +500,7 @@ moves_loop:
         }
 
         // Yixin Board real time analysis: searching move
-        if (Time.yxprotocol && mainThread && rootNode && Time.elapsed() > 100)
+        if (Threads.yxprotocol && mainThread && rootNode && Threads.timer.elapsed() > 100)
             std::cout << "MESSAGE REALTIME POS " << rank_of(em.move) << "," << file_of(em.move) << std::endl;
 
         // Calculate new depth for this move
@@ -572,7 +551,7 @@ moves_loop:
         --ply;
 
         // If stop search is set, return without updating anything
-        if (Time.terminate)
+        if (Threads.terminate)
             return bestScore;
 
         // Alpha-beta pruning and pv update
@@ -606,7 +585,7 @@ moves_loop:
         }
 
         // Yixin board real time analysis: finished move and best move
-        if (Time.yxprotocol && mainThread && rootNode && Time.elapsed() > 100)
+        if (Threads.yxprotocol && mainThread && rootNode && Threads.timer.elapsed() > 100)
         {
             std::cout << "MESSAGE REALTIME DONE " << rank_of(em.move) << "," << file_of(em.move) << std::endl;
 
@@ -628,7 +607,7 @@ moves_loop:
     }
 
     // Yixin board real time analysis: refresh
-    if (Time.yxprotocol && mainThread && rootNode)
+    if (Threads.yxprotocol && mainThread && rootNode)
         std::cout << "MESSAGE REALTIME REFRESH" << std::endl;
 
     assert(is_ok(bestScore));
@@ -763,10 +742,10 @@ void Thread::print_message()
     : n >= 1000          ? std::cout << " nd " << (n + 1) / 1000 << "k"
                          : std::cout << " nd " <<  n + 1;
 
-    std::cout << " tm " << Time.elapsed() + 1;
-    std::cout << " sp " << (n + 1) / (Time.elapsed() + 1);  // add one to ensure positive
+    std::cout << " tm " << Threads.timer.elapsed() + 1;
+    std::cout << " sp " << (n + 1) / (Threads.timer.elapsed() + 1);  // add one to ensure positive
 
-    if (Time.yxprotocol && !is_empty(rem.pv))
+    if (Threads.yxprotocol && !is_empty(rem.pv))
     {
         std::cout << " pv";
         for (auto i = 0; rem.pv[i]; ++i)

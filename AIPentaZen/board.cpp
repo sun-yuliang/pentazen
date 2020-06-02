@@ -12,6 +12,7 @@
 #include <string>
 
 #include "board.h"
+#include "thread.h"
 
 #ifndef NDEBUG
 #include "movegen.h"
@@ -197,9 +198,6 @@ Board::Board()
         for (auto j = 0; j != MOVE_CAPACITY; ++j)
             Zobrists[i][j] = rng.rand<UInt64>();
 
-    // Initialize a rule
-    rule = FREESTYLE;
-
     // Reset the board
     reset();
 }
@@ -219,7 +217,7 @@ void Board::line_update<INC>(Piece p, Move m, Direction d, const Interval &itv)
     }
 
     // Get main table entry pointer
-    const UInt32 *ptr =  (rule == FREESTYLE || (rule == RENJU && p == WHITE))
+    const UInt32 *ptr =  (Threads.rule == FREESTYLE || (Threads.rule == RENJU && p == WHITE))
                         ? MainTable_f[query_vectorBoard(p, iof, itv) + (1 << itv.length()) - 1]
                         : MainTable_r[query_vectorBoard(p, iof, itv) + (1 << itv.length()) - 1];
 
@@ -294,7 +292,7 @@ void Board::line_update<DEC>(Piece p, Move m, Direction d, const Interval &itv)
         return;
     
     // Get main table entry pointer
-    const UInt32 *ptr =  (rule == FREESTYLE || (rule == RENJU && p == WHITE))
+    const UInt32 *ptr =  (Threads.rule == FREESTYLE || (Threads.rule == RENJU && p == WHITE))
                         ? MainTable_f[tmp + (1 << itv.length()) - 1]
                         : MainTable_r[tmp + (1 << itv.length()) - 1];
 
@@ -318,8 +316,8 @@ void Board::F3Packs_update()
     while (it != F3Stack[pieceCnt].end())
     {
         // Update each F3 pack
-        rule == RENJU && it->piece == BLACK ? it->update<RENJU>(*this)
-                                            : it->update<FREESTYLE>(*this);
+        Threads.rule == RENJU && it->piece == BLACK ? it->update<RENJU>(*this)
+                                                    : it->update<FREESTYLE>(*this);
 
         // Erase if not valid after update
         if (!it->valid(*this))
@@ -512,7 +510,9 @@ Piece Board::check_wld_already() const
     if (pieceCnt >= MOVE_SIZE)
         return PIECE_DRAW;
 
-    if (   (rule == RENJU)
+    // A bug exists here: We fail to recognize the cases like forming two F3 and
+    // eliminating one F3 at the same time
+    if (   (Threads.rule == RENJU)
         && (query(BLACK, C6) > 0
         ||  query_inc(BLACK, F4) + query_inc(BLACK, B4) >= 2
         ||  query_inc(BLACK, F3) >= 2))

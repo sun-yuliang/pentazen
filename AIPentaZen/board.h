@@ -42,7 +42,6 @@ struct NArray<T, Size> : public std::array<T, Size> { };
 // working like iterators
 struct Interval {
 
-    Interval() = default;
     void init(int bg, int ed) { begin_p = bg; end_p = ed; }
     int begin() const { return begin_p; }
     int end() const { return end_p; }
@@ -122,9 +121,8 @@ public:
     void set(Board &bd);
     bool empty() const;
     bool is_empty(Move m) const;
-    void set_rule(Rule r);
-    Move defend_B4() const;
     Move last_move(int n) const;
+    Move defend_B4() const;
     int query(Piece p, Material m) const;
     int query_inc(Piece p, Material m) const;
     int query_vcf(Piece p, Move m) const;
@@ -140,7 +138,6 @@ public:
 
 public:
     // Data members
-    Rule rule;
     int pieceCnt;
     Piece sideToMove;
     Piece oppoToMove;
@@ -198,20 +195,15 @@ inline bool Board::is_empty(Move m) const
     return board[m] == EMPTY;
 }
 
-inline void Board::set_rule(Rule r)
+inline Move Board::last_move(int n) const
 {
-    rule = r < 2 ? r : RENJU;
+    assert(pieceCnt >= n);
+    return pieceList[pieceCnt - n];
 }
 
 inline Move Board::defend_B4() const
 {
     return B4dStack[pieceCnt];
-}
-
-inline Move Board::last_move(int n) const
-{
-    assert(pieceCnt >= n);
-    return pieceList[pieceCnt - n];
 }
 
 inline int Board::index_of(Move m, Direction d) const

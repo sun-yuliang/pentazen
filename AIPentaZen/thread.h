@@ -16,17 +16,21 @@
 #include "search.h"
 
 // Thread struct keeps together all thread and search related stuff
-struct Thread {
+class Thread {
 
+public:
     Thread(size_t n);
     virtual ~Thread();
-    void start_searching();
 
     void clear_history();
-    void update_history(Move m);
-
-    void reset_alphabeta();
     void reset_search();
+    void start_searching();
+
+    Board bd;
+
+protected:
+    void update_history(Move m);
+    void reset_alphabeta();
 
     virtual void search();
     template <NodeType NT> Score alphabeta(Score alpha, Score beta, Depth depth, bool cautious);
@@ -40,11 +44,10 @@ struct Thread {
     bool searching;
 
     // Search data and stacks
-    Board bd;
     Depth ply, itDepth;
     Pv rootPv;
     SearchStack ss;
-    CounterMoveHist counterMove;
+    CounterMoveHistory counterMoves;
 
     // Search stats and results
     Depth plyMax;
@@ -53,10 +56,12 @@ struct Thread {
 };
 
 // MainThread is a derived struct specific for main thread
-struct MainThread : public Thread {
+class MainThread : public Thread {
 
+public:
     using Thread::Thread;
 
+private:
     void search() override;
 };
 
@@ -67,13 +72,33 @@ struct ThreadPool : public std::vector<Thread*> {
     MainThread *main() const { return static_cast<MainThread*>(front()); }
 
     void set_thread_num(size_t n);
+    void clear_history();
     void think_and_move();
 
     void reset();
     void set_rule(Rule r);
+    bool is_empty(Move m) const;
+    bool is_foul(Move m) const;
+
     void do_move(const std::string &str);
     void do_move(Move m);
     void undo_move();
+
+    void update_turn_time();
+
+    TimeManagement timer;
+
+    TimePoint timeoutTurn = 2147483647;
+    TimePoint timeoutMatch = 2147483647;
+    TimePoint timeLeft = 2147483647;
+
+    TimePoint turnTime;
+    TimePoint turnTimeMax;
+    TimePoint turnTimeMin;
+
+    Rule rule = FREESTYLE;
+    bool terminate;
+    bool yxprotocol = false;
 };
 
 extern ThreadPool Threads;

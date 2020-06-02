@@ -47,7 +47,6 @@ void Thread::start_searching()
     threadPtr = new std::thread(&Thread::search, this);
 }
 
-// Thread::clear_history() clears histories, usually before a new game
 void Thread::clear_history()
 {
     for (auto &i : ss)
@@ -55,16 +54,15 @@ void Thread::clear_history()
         i.pv = nullptr;
         i.killers[0] = i.killers[1] = MOVE_NONE;
     }
-    counterMove.fill(MOVE_NONE);
+    counterMoves.fill(MOVE_NONE);
 }
 
-// Thread::update_history() updates histories
 void Thread::update_history(Move m)
 {
     ss[ply].update_killers(m);
 
     if (bd.pieceCnt >= 1)
-        counterMove[bd.last_move(1)] = m;
+        counterMoves[bd.last_move(1)] = m;
 }
 
 // ThreadPool destructor
@@ -73,12 +71,18 @@ ThreadPool::~ThreadPool()
     set_thread_num(0);
 }
 
+// Thread::clear_history() clears histories for each thread, usually called
+// with TT clear
+void ThreadPool::clear_history()
+{
+    for (Thread *th : *this)
+        th->clear_history();
+}
+
 // ThreadPool::set_thread_num() creates/destroys thread classes to meet the
 // requested thread number
 void ThreadPool::set_thread_num(size_t n)
 {
-    Rule r = size() > 0 ? main()->bd.rule : FREESTYLE;  // We have to save this here. Refactor may needed.
-
     // Destroy any existing thread class
     if (size() > 0)
         while (size() > 0)
@@ -92,8 +96,6 @@ void ThreadPool::set_thread_num(size_t n)
         while (size() < n)
             push_back(new Thread(size()));
     }
-
-    set_rule(r);
 }
 
 // ThreadPool::think_and_move() calls the main thread class to create a new
@@ -102,8 +104,13 @@ void ThreadPool::think_and_move()
 {
     assert(size() > 0);
 
-    // Must reset as early as possible
-    for (Thread *th : Threads)
+    // Reset time
+    timer.reset();
+    update_turn_time();
+    terminate = false;
+
+    // Reset search for each thread as early as possible
+    for (Thread *th : *this)
         th->reset_search();
 
     main()->start_searching();
@@ -115,10 +122,19 @@ void ThreadPool::reset()
         th->bd.reset();
 }
 
+bool ThreadPool::is_empty(Move m) const
+{
+    return main()->bd.is_empty(m);
+}
+
+bool ThreadPool::is_foul(Move m) const
+{
+    return main()->bd.is_foul(m);
+}
+
 void ThreadPool::set_rule(Rule r)
 {
-    for (Thread *th : *this)
-        th->bd.set_rule(r);
+    rule = r < 2 ? r : RENJU;
 }
 
 void ThreadPool::do_move(const std::string &str)
@@ -137,4 +153,15 @@ void ThreadPool::undo_move()
 {
     for (Thread *th : *this)
         th->bd.undo_move();
+}
+
+void ThreadPool::update_turn_time()
+{
+    turnTime = std::min(timeoutMatch / 100, timeoutTurn) - 50;
+    turnTimeMax = std::min(timeoutMatch / 100, timeoutTurn) - 50;
+    turnTimeMin = std::min(timeoutMatch / 100, timeoutTurn) - 50;
+
+    // turnTime = std::max(std::min((timeLeft - 10000) / 7, timeoutTurn) - 50, TimePoint(50));
+    // turnTimeMax = std::max(std::min((timeLeft - 10000) / 7, timeoutTurn) - 50, TimePoint(50));
+    // turnTimeMin = std::max(std::min((timeLeft - 10000) / 60, timeoutTurn) - 50, TimePoint(50));
 }

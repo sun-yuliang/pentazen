@@ -32,32 +32,9 @@ public:
     void reset() { startTime = now(); }
     TimePoint elapsed() { return now() - startTime; }
 
-    TimePoint turn_time();
-    TimePoint turn_time_max();
-    TimePoint turn_time_min();
-    void update_turn_time();
-
-public:
-    // Time limits from GUI
-    TimePoint timeoutTurn = 2147483647;
-    TimePoint timeoutMatch = 2147483647;
-    TimePoint timeLeft = 2147483647;
-
-    // Time limits for this turn
-    TimePoint turnTime;
-    TimePoint turnTimeMax;
-    TimePoint turnTimeMin;
-
-    // Others
-    int thread_num = 1;
-    bool terminate;
-    bool yxprotocol;
-
 private:
     TimePoint startTime;
 };
-
-extern TimeManagement Time;
 
 // xorshift64star Pseudo-Random Number Generator
 // This class is based on original code written and dedicated

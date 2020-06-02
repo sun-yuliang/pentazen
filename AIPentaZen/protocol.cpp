@@ -35,7 +35,8 @@ void loop()
 
     // Startup
     std::cout << std::string("MESSAGE ") + VERSION << std::endl;
-    Threads.set_thread_num(Time.thread_num);
+    Threads.set_thread_num(1);
+    Threads.clear_history();
     TT.resize(TT_SIZE);
     search_init();
 
@@ -46,7 +47,7 @@ top:
         to_upper(cmd);
 
         // Terminate the search no matter what command is received
-        Time.terminate = true;
+        Threads.terminate = true;
 
         // Piskvork commands
         if (cmd == "START")
@@ -109,13 +110,13 @@ top:
             to_upper(cmd);
 
             if (cmd == "TIMEOUT_TURN")
-                std::cin >> Time.timeoutTurn;
+                std::cin >> Threads.timeoutTurn;
 
             else if (cmd == "TIMEOUT_MATCH")
-                std::cin >> Time.timeoutMatch;
+                std::cin >> Threads.timeoutMatch;
 
             else if (cmd == "TIME_LEFT")
-                std::cin >> Time.timeLeft;
+                std::cin >> Threads.timeLeft;
 
             else if (cmd == "RULE")
             {
@@ -137,8 +138,8 @@ top:
 
             else if (cmd == "THREAD_NUM")
             {
-                std::cin >> Time.thread_num;
-                Threads.set_thread_num(Time.thread_num);
+                std::cin >> num;
+                Threads.set_thread_num(num);
             }
         }
 
@@ -191,18 +192,21 @@ top:
             std::cout << "FORBID ";
 
             for (auto m = Move(0); m != MOVE_CAPACITY; ++m)
-                if (Threads.main()->bd.is_empty(m) && Threads.main()->bd.is_foul(m))
+                if (Threads.is_empty(m) && Threads.is_foul(m))
                     std::cout << (rank_of(m) < 10 ? "0" : "") << rank_of(m) << (file_of(m) < 10 ? "0" : "") << file_of(m);
 
             std::cout << "." << std::endl;
         }
 
         else if (cmd == "YXHASHCLEAR")
+        {
             TT.clear();
+            Threads.clear_history();    // We also clear histories here
+        }
 
         else if (cmd == "YXSHOWINFO")
         {
-            Time.yxprotocol = true;
+            Threads.yxprotocol = true;
             std::cout << "MESSAGE INFO MAX_HASH_SIZE 24" << std::endl;
             std::cout << "MESSAGE INFO MAX_THREAD_NUM 12" << std::endl;
         }

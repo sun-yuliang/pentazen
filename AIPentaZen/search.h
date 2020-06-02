@@ -15,7 +15,7 @@
 enum NodeType { NonPV, PV };
 
 typedef NArray<Move, STACK_SIZE>    Pv;
-typedef NArray<Move, MOVE_CAPACITY> CounterMoveHist;
+typedef NArray<Move, MOVE_CAPACITY> CounterMoveHistory;
 
 // SearchStackElement records information in the search tree
 struct SearchStackElement {
