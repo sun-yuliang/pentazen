@@ -9,6 +9,7 @@
  */
 
 #include "thread.h"
+#include "tt.h"
 
 ThreadPool Threads;
 
@@ -104,7 +105,7 @@ void ThreadPool::think_and_move()
 {
     assert(size() > 0);
 
-    // Reset time
+    // Reset timer and update time limits
     timer.reset();
     update_turn_time();
     terminate = false;
@@ -122,6 +123,18 @@ void ThreadPool::reset()
         th->bd.reset();
 }
 
+void ThreadPool::set_rule(Rule r)
+{
+    // Transposition table records and histories are invalid if rule changes
+    if (rule != r)
+    {
+        TT.clear();
+        clear_history();
+    }
+
+    rule = r < 2 ? r : RENJU;
+}
+
 bool ThreadPool::is_empty(Move m) const
 {
     return main()->bd.is_empty(m);
@@ -130,11 +143,6 @@ bool ThreadPool::is_empty(Move m) const
 bool ThreadPool::is_foul(Move m) const
 {
     return main()->bd.is_foul(m);
-}
-
-void ThreadPool::set_rule(Rule r)
-{
-    rule = r < 2 ? r : RENJU;
 }
 
 void ThreadPool::do_move(const std::string &str)

@@ -27,21 +27,20 @@ public:
     void start_searching();
 
     Board bd;
+    bool searching;
 
 protected:
     void update_history(Move m);
     void reset_alphabeta();
+    void print_message();
 
     virtual void search();
     template <NodeType NT> Score alphabeta(Score alpha, Score beta, Depth depth, bool cautious);
     template <NodeType NT> Score vcf(Depth depth, bool rootNode);
 
-    void print_message();
-
     // Thread stuff
     std::thread *threadPtr;
     size_t id;
-    bool searching;
 
     // Search data and stacks
     Depth ply, itDepth;
@@ -86,8 +85,6 @@ struct ThreadPool : public std::vector<Thread*> {
 
     void update_turn_time();
 
-    TimeManagement timer;
-
     TimePoint timeoutTurn = 2147483647;
     TimePoint timeoutMatch = 2147483647;
     TimePoint timeLeft = 2147483647;
@@ -95,6 +92,8 @@ struct ThreadPool : public std::vector<Thread*> {
     TimePoint turnTime;
     TimePoint turnTimeMax;
     TimePoint turnTimeMin;
+
+    TimeManagement timer;
 
     Rule rule = FREESTYLE;
     bool terminate;

@@ -125,6 +125,52 @@ void Thread::reset_search()
     reset_alphabeta();
 }
 
+// Thread::print_message() outputs iterative deepening info
+void Thread::print_message()
+{
+    if (!OUTPUT_MESSAGE)
+        return;
+
+    assert(!rootBests.empty());
+
+    RootExtMove &rem = rootBests.back();
+    UInt64 n = 0;
+
+    assert(is_ok(rem.pv[0]));
+    assert(is_ok(rem.score));
+    assert(rem.depth > DEPTH_ZERO);
+
+    std::cout << "MESSAGE dep " << rem.depth << "-" << std::max(plyMax, rem.depth);
+
+      rem.score >  SCORE_WIN_THRE ? std::cout << " sc " << "+V" << SCORE_WIN - rem.score
+    : rem.score < -SCORE_WIN_THRE ? std::cout << " sc " << "-V" << SCORE_WIN + rem.score
+                                  : std::cout << " sc " << rem.score;
+
+    for (Thread *th : Threads)
+        n += th->nodeCnt;
+
+      n >= 1000000000000 ? std::cout << " nd " << (n + 1) / 1000000000000 << "t"
+    : n >= 1000000000    ? std::cout << " nd " << (n + 1) / 1000000000 << "g"
+    : n >= 1000000       ? std::cout << " nd " << (n + 1) / 1000000 << "m"
+    : n >= 1000          ? std::cout << " nd " << (n + 1) / 1000 << "k"
+                         : std::cout << " nd " <<  n + 1;
+
+    std::cout << " tm " << Threads.timer.elapsed() + 1;
+    std::cout << " sp " << (n + 1) / (Threads.timer.elapsed() + 1);  // add one to ensure positive
+
+    if (Threads.yxprotocol && !is_empty(rem.pv))
+    {
+        std::cout << " pv";
+        for (auto i = 0; rem.pv[i]; ++i)
+        {
+            assert(is_ok(rem.pv[i]));
+            std::cout << " " << rem.pv[i];
+        }
+    }
+
+    std::cout << std::endl;
+}
+
 // MainThread::search() is called by the main thread to search from the root
 // position and output the result to GUI
 void MainThread::search()
@@ -242,7 +288,6 @@ void Thread::search()
             || (abs(rem.score) > SCORE_WIN_THRE && (!Threads.yxprotocol || itDepth >= int(SCORE_WIN - abs(rem.score)))))
             breakSearch = true;
 
-skip_alphabeta:
         // Entries in rootBests should be valid and meaningful
         if (validResult)
         {
@@ -293,11 +338,14 @@ skip_alphabeta:
                 // Print every iteration message in yixin board
                 if (Threads.yxprotocol)
                     print_message();
-            }
 
-            // Break if we do not have enough time for the next iteration
-            if (Threads.timer.elapsed() > Threads.turnTime * 0.6)
-                break;
+                // Terminate if we do not have enough time for the next iteration
+                if (Threads.timer.elapsed() > Threads.turnTime * 0.6)
+                {
+                    Threads.terminate = true;
+                    break;
+                }
+            }
 
             ++itDepth;
         }
@@ -350,6 +398,7 @@ template <NodeType NT> Score Thread::alphabeta(Score alpha, Score beta, Depth de
 
     // Static evaluation
     Score score, staticScore = bd.evaluate();
+    Depth vcfDepth = Depth(std::min(int(ply) * 2, int(DEPTH_MAX)));
 
     // Return when depth reaches zero or ply reaches max depth
     if (depth <= DEPTH_ZERO || ply >= DEPTH_MAX)
@@ -357,7 +406,7 @@ template <NodeType NT> Score Thread::alphabeta(Score alpha, Score beta, Depth de
         // Try VCF to beat beta
         if (    staticScore < beta    
             &&  bd.query(bd.sideToMove, B3) > 0
-            && (score = vcf<NT>(ply, true)) > SCORE_WIN_THRE)
+            && (score = vcf<NT>(vcfDepth, true)) > SCORE_WIN_THRE)
             return score;
 
         // Return static evaluation
@@ -454,7 +503,7 @@ template <NodeType NT> Score Thread::alphabeta(Score alpha, Score beta, Depth de
     if (   !PvNode
         && !bd.contains_null_move()
         &&  quietNode
-        &&  depth >= 7 * ONE_PLY
+        &&  depth >= 9 * ONE_PLY
         &&  staticScore >= beta)
     {
         bd.do_null_move();
@@ -468,7 +517,7 @@ template <NodeType NT> Score Thread::alphabeta(Score alpha, Score beta, Depth de
     // Internal iterative deepening
     if (   !ttMove
         && !bd.contains_null_move()
-        &&  depth >= 7 * ONE_PLY)
+        &&  depth >= 6 * ONE_PLY)
     {
         alphabeta<NT>(alpha, beta, depth / 2, cautious);
 
@@ -498,10 +547,6 @@ moves_loop:
                 &&   em.score < SEE_THRESHOLD)
                 break;
         }
-
-        // Yixin Board real time analysis: searching move
-        if (Threads.yxprotocol && mainThread && rootNode && Threads.timer.elapsed() > 100)
-            std::cout << "MESSAGE REALTIME POS " << rank_of(em.move) << "," << file_of(em.move) << std::endl;
 
         // Calculate new depth for this move
         newDepth = depth - (defendB4 ? DEPTH_ZERO : ONE_PLY);
@@ -583,15 +628,6 @@ moves_loop:
                 }
             }
         }
-
-        // Yixin board real time analysis: finished move and best move
-        if (Threads.yxprotocol && mainThread && rootNode && Threads.timer.elapsed() > 100)
-        {
-            std::cout << "MESSAGE REALTIME DONE " << rank_of(em.move) << "," << file_of(em.move) << std::endl;
-
-            if (is_ok(bestMove))
-                std::cout << "MESSAGE REALTIME BEST " << rank_of(bestMove) << "," << file_of(bestMove) << std::endl;
-        }
     }
 
     if (bestMove)
@@ -605,10 +641,6 @@ moves_loop:
 
         tte->save(bd.zkey, bestMove, score_to_tt(bestScore, ply), bound, depth);
     }
-
-    // Yixin board real time analysis: refresh
-    if (Threads.yxprotocol && mainThread && rootNode)
-        std::cout << "MESSAGE REALTIME REFRESH" << std::endl;
 
     assert(is_ok(bestScore));
 
@@ -710,50 +742,4 @@ template <NodeType NT> Score Thread::vcf(Depth depth, bool rootNode)
     }
 
     return bestScore;
-}
-
-// Thread::print_message() outputs iterative deepening info
-void Thread::print_message()
-{
-    if (!OUTPUT_MESSAGE)
-        return;
-
-    assert(!rootBests.empty());
-
-    RootExtMove &rem = rootBests.back();
-    UInt64 n = 0;
-
-    assert(is_ok(rem.pv[0]));
-    assert(is_ok(rem.score));
-    assert(rem.depth > DEPTH_ZERO);
-
-    std::cout << "MESSAGE dep " << rem.depth << "-" << std::max(plyMax, rem.depth);
-
-      rem.score >  SCORE_WIN_THRE ? std::cout << " sc " << "+V" << SCORE_WIN - rem.score
-    : rem.score < -SCORE_WIN_THRE ? std::cout << " sc " << "-V" << SCORE_WIN + rem.score
-                                  : std::cout << " sc " << rem.score;
-
-    for (Thread *th : Threads)
-        n += th->nodeCnt;
-
-      n >= 1000000000000 ? std::cout << " nd " << (n + 1) / 1000000000000 << "t"
-    : n >= 1000000000    ? std::cout << " nd " << (n + 1) / 1000000000 << "g"
-    : n >= 1000000       ? std::cout << " nd " << (n + 1) / 1000000 << "m"
-    : n >= 1000          ? std::cout << " nd " << (n + 1) / 1000 << "k"
-                         : std::cout << " nd " <<  n + 1;
-
-    std::cout << " tm " << Threads.timer.elapsed() + 1;
-    std::cout << " sp " << (n + 1) / (Threads.timer.elapsed() + 1);  // add one to ensure positive
-
-    if (Threads.yxprotocol && !is_empty(rem.pv))
-    {
-        std::cout << " pv";
-        for (auto i = 0; rem.pv[i]; ++i)
-        {
-            assert(is_ok(rem.pv[i]));
-            std::cout << " " << rem.pv[i];
-        }
-    }
-
-    std::cout << std::endl;
 }

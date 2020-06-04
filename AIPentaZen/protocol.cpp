@@ -8,6 +8,7 @@
  * PentaZen, a Gomoku/Renju playing engine developed by Sun Yuliang.
  */
 
+#include <mutex>
 #include <sstream>
 
 #include "protocol.h"
@@ -15,6 +16,8 @@
 #include "tt.h"
 
 namespace {
+
+std::mutex Mutex;
 
 void to_upper(std::string &str)
 {
@@ -42,6 +45,7 @@ void loop()
 
     while (true)
     {
+        Mutex.lock();
 top:
         std::cin >> cmd;
         to_upper(cmd);
@@ -147,7 +151,7 @@ top:
             break;
 
         else if (cmd == "ABOUT")
-            std::cout << "name=\"PentaZen\", version=\"0.3.3\", author=\"Yuliang Sun\", country=\"China\"" << std::endl;
+            std::cout << VERSION << std::endl;
 
         else if (cmd == "RECTSTART")
             std::cout << "ERROR rectangular board is not supported" << std::endl;
@@ -234,5 +238,6 @@ top:
         else if (cmd == "P")
             std::cout << Threads.main()->bd << std::endl;
 #endif
+        Mutex.unlock();
     }
 }
