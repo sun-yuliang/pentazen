@@ -2,8 +2,8 @@
 
 CC = g++
 MAINSRCS = main.cpp
-OTHSRCS = io.cpp line.cpp
-HEADERS = io.h line.h out.h
+OTHSRCS = line.cpp
+HEADERS = line.h
 SRCS = $(MAINSRCS) $(OTHSRCS)
 OBJS = $(SRCS:.cpp=.o)
 TARGETS = main.exe

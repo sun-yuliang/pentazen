@@ -1,84 +1,34 @@
+/*      _____                __    ______
+ *     / ___ \              / /   /___  /
+ *    / /__/ /___  ____  __/ /_______/ /    ____  ____
+ *   / _____/ __ \/ __ \/_   _/ __  / /    / __ \/ __ \
+ *  / /    /  ___/ / / / / /_/ /_/ / /____/  ___/ / / /
+ * /_/     \____/_/ /_/ /___/\__,_/______/\____/_/ /_/
+ *
+ * PentaZen helper program, by Sun Yuliang.
+ */
+
 #pragma once
 
-#include <iostream>
 #include <string>
 
-// Change MAX_LEN for different board side
-constexpr int MIN_LEN = 5;
-constexpr int MAX_LEN = 15;
-constexpr int MAX_SIZE = 1 << (MAX_LEN + 1);
+#include "type.h"
 
-enum Rule {
-    FREESTYLE,
-    RENJU,
-    RULE_NB = 2
-};
+extern int MatTable[MAT_TABLE_SIZE][MATERIAL_NB];
 
-enum Material {
-    C6,
-    C5,
-    F4,
-    B4,
-    F3,
-    B3,
-    F2,
-    B2,
-    F1,
-    B1,
-    MATERIAL_NB = 10,
-    MATERIAL_NONE = 15,
-    MATERIAL_CAPACITY = 8
-};
-
-constexpr Material operator+(Material m, int i)
-{
-    return Material(static_cast<int>(m) + i);
-}
-
-constexpr Material operator-(Material m, int i)
-{
-    return Material(static_cast<int>(m) - i);
-}
-
-inline Material &operator++(Material &m)
-{
-    return m = m + 1;
-}
-
-constexpr Material promote(Material m)
-{
-    return m >= B4 ? m - 2 : m;
-}
-
-constexpr Material demote(Material m)
-{
-    return C5 <= m && m <= B2 ? m + 2 : m;
-}
-
-constexpr int piece_req_of(Material m)
-{
-    return m == C6 ? 6 : 5 - m / 2;
-}
-
-inline bool prior_to(Material m1, Material m2)
-{
-    return m2 - m1 >= 2 ? true
-         : m2 - m1 <= 0 ? false
-         : m1 & 1       ? false : true;
-}
-
+// Line class contains line info and member functions to judge materials
 class Line {
     friend std::ostream &operator<<(std::ostream &os, const Line &l);
 
 public:
-    // 2-dimentional arrays to save material info
-    static int MatTable[MAX_SIZE][MATERIAL_NB];
     std::string lstr;
 
     Line() = default;
     Line(const std::string &str) { lstr = str; }
-    void init(const std::string &str);
-    void init(uint32_t ind, int len);
+    
+    void set(const std::string &str);
+    void set(uint32_t ind, int len);
+
     int size() const;
     bool is_empty(int pos) const;
     void fill(int pos);
@@ -92,7 +42,7 @@ private:
     int end() const;
     int lookup(Material m) const;
     int piece_avail() const;
-    bool judge_C6() const;
+    template <Rule r> bool judge_C6() const;
     template <Rule r> bool judge_C5() const;
     template <Rule r> int judge_F4() const;
     template <Rule r> int judge_F3() const;
@@ -100,9 +50,17 @@ private:
 
 std::ostream &operator<<(std::ostream &os, const Line &l);
 
-inline void Line::init(const std::string &str)
+inline void Line::set(const std::string &str)
 {
     lstr = str;
+}
+
+inline void Line::set(uint32_t ind, int len)
+{
+    lstr.clear();
+
+    for (auto i = len - 1; i >= 0; --i)
+        ind & (1u << i) ? lstr.append("1") : lstr.append("0");
 }
 
 inline int Line::size() const
@@ -125,32 +83,58 @@ inline void Line::take(int pos)
     lstr[pos] = '0';
 }
 
+// Return lookup table index
+inline int Line::index() const
+{
+    int ret = 0;
+
+    for (auto i = 0; i != size(); ++i)
+    {
+        ret <<= 1;
+        ret += lstr[i] - '0';
+    }
+
+    return ret + (1 << size()) - 1;
+}
+
+// Return the index of the leftmost '1'
+inline int Line::start() const
+{
+    for (auto i = 0; i != size(); ++i)
+        if (lstr[i] == '1')
+            return i;
+
+    return size();
+}
+
+// Return the index of the rightmost '1'
+inline int Line::end() const
+{
+    for (auto i = size() - 1; i >= 0; --i)
+        if (lstr[i] == '1')
+            return i;
+
+    return -1;
+}
+
 inline int Line::lookup(Material m) const
 {
     return MatTable[index()][m];
 }
 
-inline int Line::start() const
-{
-    int ret;
-    for (ret = 0; ret != size(); ++ret)
-        if (lstr[ret] == '1')
-            break;
-    return ret;
-}
-
-inline int Line::end() const
-{
-    int ret;
-    for (ret = size() - 1; ret >= 0; --ret)
-        if (lstr[ret] == '1')
-            break;
-    return ret;
-}
-
 inline int lookup(const Line &line, Material m)
 {
-    return Line::MatTable[line.index()][m];
+    return MatTable[line.index()][m];
+}
+
+inline std::ostream &operator<<(std::ostream &os, const Line &l)
+{
+    os << l.lstr;
+    return os;
 }
 
 void generate(Rule r);
+
+uint32_t merged_material_info(const Line &line);
+
+uint32_t merged_position_info(const Line &line, const int pos);
