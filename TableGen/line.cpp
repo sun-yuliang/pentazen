@@ -1,3 +1,13 @@
+/*      _____                __    ______
+ *     / ___ \              / /   /___  /
+ *    / /__/ /___  ____  __/ /_______/ /    ____  ____
+ *   / _____/ __ \/ __ \/_   _/ __  / /    / __ \/ __ \
+ *  / /    /  ___/ / / / / /_/ /_/ / /____/  ___/ / / /
+ * /_/     \____/_/ /_/ /___/\__,_/______/\____/_/ /_/
+ *
+ * PentaZen helper program, by Sun Yuliang.
+ */
+
 #include "line.h"
 
 #include <algorithm>
@@ -284,7 +294,7 @@ skip:
     if (cnt > 8)
         std::cerr << "material capacity is too small\n" << line << std::endl;
 
-    // Fill with material null
+    // Fill with material none
     while (cnt < 8)
         ret |= MATERIAL_NONE << (cnt++ * 4);
     

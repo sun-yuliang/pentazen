@@ -16,7 +16,7 @@
 
 extern int MatTable[MAT_TABLE_SIZE][MATERIAL_NB];
 
-// Line class contains line info and member functions to judge materials
+// Line class contains line info and functions to judge materials
 class Line {
     friend std::ostream &operator<<(std::ostream &os, const Line &l);
 
@@ -97,7 +97,7 @@ inline int Line::index() const
     return ret + (1 << size()) - 1;
 }
 
-// Return the index of the leftmost '1'
+// Return index of the leftmost '1'
 inline int Line::start() const
 {
     for (auto i = 0; i != size(); ++i)
@@ -107,7 +107,7 @@ inline int Line::start() const
     return size();
 }
 
-// Return the index of the rightmost '1'
+// Return index of the rightmost '1'
 inline int Line::end() const
 {
     for (auto i = size() - 1; i >= 0; --i)

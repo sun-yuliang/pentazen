@@ -49,8 +49,6 @@ protected:
     CounterMoveHistory counterMoves;
 
     // Search stats and results
-    Depth plyMax;
-    UInt64 nodeCnt;
     std::vector<RootExtMove> rootBests;
 };
 
@@ -64,10 +62,12 @@ private:
     void search() override;
 };
 
-// ThreadPool struct stores thread classes with some basic functions
+// ThreadPool struct keeps a vector of all threads, with some basic functions.
+// Data members are shared by all threads.
 struct ThreadPool : public std::vector<Thread*> {
 
     ~ThreadPool();
+
     MainThread *main() const { return static_cast<MainThread*>(front()); }
 
     void set_thread_num(size_t n);
@@ -79,12 +79,14 @@ struct ThreadPool : public std::vector<Thread*> {
     bool is_empty(Move m) const;
     bool is_foul(Move m) const;
 
+    void do_move(int r, int f);
     void do_move(const std::string &str);
     void do_move(Move m);
     void undo_move();
 
-    void update_turn_time();
+    void update_turn_time_limits();
 
+    // Time limits
     TimePoint timeoutTurn = 2147483647;
     TimePoint timeoutMatch = 2147483647;
     TimePoint timeLeft = 2147483647;
@@ -95,9 +97,12 @@ struct ThreadPool : public std::vector<Thread*> {
 
     TimeManagement timer;
 
+    // Shared variables
     Rule rule = FREESTYLE;
-    bool terminate;
     bool yxprotocol = false;
+    bool terminate;
+    Depth plyMax;
+    UInt64 nodeCnt;
 };
 
 extern ThreadPool Threads;

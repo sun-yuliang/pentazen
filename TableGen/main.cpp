@@ -1,3 +1,13 @@
+/*      _____                __    ______
+ *     / ___ \              / /   /___  /
+ *    / /__/ /___  ____  __/ /_______/ /    ____  ____
+ *   / _____/ __ \/ __ \/_   _/ __  / /    / __ \/ __ \
+ *  / /    /  ___/ / / / / /_/ /_/ / /____/  ___/ / / /
+ * /_/     \____/_/ /_/ /___/\__,_/______/\____/_/ /_/
+ *
+ * PentaZen helper program, by Sun Yuliang.
+ */
+
 #include "line.h"
 
 #include <iostream>
@@ -8,7 +18,7 @@ int MatTable[MAT_TABLE_SIZE][MATERIAL_NB];
 namespace {
 
 // Output the whole table in c header file format
-void output_in_c_header()
+void output_to_c_header()
 {
     Line line;
 
@@ -52,8 +62,8 @@ void output_debug(const int len)
 int main()
 {
 #if 1
-    generate(STANDARD);
-    output_in_c_header();
+    generate(FREESTYLE);
+    output_to_c_header();
 #endif
 
 #if 0

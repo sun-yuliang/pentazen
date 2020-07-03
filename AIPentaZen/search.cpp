@@ -8,6 +8,8 @@
  * PentaZen, a Gomoku/Renju playing engine developed by Sun Yuliang.
  */
 
+#include <windows.h>
+
 #include "movegen.h"
 #include "search.h"
 #include "thread.h"
@@ -119,8 +121,6 @@ void Thread::reset_alphabeta()
 void Thread::reset_search()
 {
     itDepth = Depth(MIN_ITERATIVE_DEPTH);
-    plyMax = DEPTH_ZERO;
-    nodeCnt = 0;
     rootBests.clear();
     reset_alphabeta();
 }
@@ -134,29 +134,25 @@ void Thread::print_message()
     assert(!rootBests.empty());
 
     RootExtMove &rem = rootBests.back();
-    UInt64 n = 0;
 
     assert(is_ok(rem.pv[0]));
     assert(is_ok(rem.score));
     assert(rem.depth > DEPTH_ZERO);
 
-    std::cout << "MESSAGE dep " << rem.depth << "-" << std::max(plyMax, rem.depth);
+    std::cout << "MESSAGE dep " << rem.depth << "-" << std::max(Threads.plyMax, rem.depth);
 
       rem.score >  SCORE_WIN_THRE ? std::cout << " sc " << "+V" << SCORE_WIN - rem.score
     : rem.score < -SCORE_WIN_THRE ? std::cout << " sc " << "-V" << SCORE_WIN + rem.score
                                   : std::cout << " sc " << rem.score;
 
-    for (Thread *th : Threads)
-        n += th->nodeCnt;
-
-      n >= 1000000000000 ? std::cout << " nd " << (n + 1) / 1000000000000 << "t"
-    : n >= 1000000000    ? std::cout << " nd " << (n + 1) / 1000000000 << "g"
-    : n >= 1000000       ? std::cout << " nd " << (n + 1) / 1000000 << "m"
-    : n >= 1000          ? std::cout << " nd " << (n + 1) / 1000 << "k"
-                         : std::cout << " nd " <<  n + 1;
+      Threads.nodeCnt >= 1000000000000 ? std::cout << " nd " << (Threads.nodeCnt + 1) / 1000000000000 << "t"
+    : Threads.nodeCnt >= 1000000000    ? std::cout << " nd " << (Threads.nodeCnt + 1) / 1000000000 << "g"
+    : Threads.nodeCnt >= 1000000       ? std::cout << " nd " << (Threads.nodeCnt + 1) / 1000000 << "m"
+    : Threads.nodeCnt >= 1000          ? std::cout << " nd " << (Threads.nodeCnt + 1) / 1000 << "k"
+                                       : std::cout << " nd " <<  Threads.nodeCnt + 1;
 
     std::cout << " tm " << Threads.timer.elapsed() + 1;
-    std::cout << " sp " << (n + 1) / (Threads.timer.elapsed() + 1);  // add one to ensure positive
+    std::cout << " sp " << (Threads.nodeCnt + 1) / (Threads.timer.elapsed() + 1);  // add one to ensure positive
 
     if (Threads.yxprotocol && !is_empty(rem.pv))
     {
@@ -242,8 +238,15 @@ void MainThread::search()
 
     Threads.terminate = true;
 
+    // Wait until all helper threads stop searching
+    for (auto &i : Threads)
+        while (i != Threads.main() && i->searching)
+            Sleep(1);   // Not a good way
+
+    // Update the boards in all threads
+    Threads.do_move(rootBests.back().pv[0]);
+
     // Output the result
-    bd.do_move(rootBests.back().pv[0]);
     std::cout << rank_of(rootBests.back().pv[0]) << "," << file_of(rootBests.back().pv[0]) << std::endl;
 
     searching = false;
@@ -369,12 +372,12 @@ template <NodeType NT> Score Thread::alphabeta(Score alpha, Score beta, Depth de
         return ply & 1 ? SCORE_WIN : -SCORE_WIN;
 
     // Check timeout
-    if ((nodeCnt & 1023) == 1023 && Threads.timer.elapsed() > Threads.turnTime)
+    if ((Threads.nodeCnt & 1023) == 1023 && Threads.timer.elapsed() > Threads.turnTime)
         Threads.terminate = true;
 
     // Update search stats
-    plyMax = std::max(ply, plyMax);
-    ++nodeCnt;
+    Threads.plyMax = std::max(ply, Threads.plyMax);
+    ++Threads.nodeCnt;
 
     const bool PvNode = NT == PV;
     const bool rootNode = ply == 0;
@@ -413,7 +416,6 @@ template <NodeType NT> Score Thread::alphabeta(Score alpha, Score beta, Depth de
         return staticScore;
     }
 
-    MainThread *mainThread;
     ExtMove em;
     Move bestMove, ttMove;
     Score bestScore, ttScore; 
@@ -428,7 +430,6 @@ template <NodeType NT> Score Thread::alphabeta(Score alpha, Score beta, Depth de
     assert(DEPTH_ZERO < depth && depth < DEPTH_MAX);
 
     // Initialization
-    mainThread = (this == Threads.main() ? Threads.main() : nullptr);
     bestMove = ttMove = MOVE_NONE;
     bestScore = -SCORE_INF;
     ttScore = SCORE_NONE;
@@ -657,8 +658,8 @@ template <NodeType NT> Score Thread::vcf(Depth depth, bool rootNode)
     if (!rootNode)
     {
         // Update search stats
-        plyMax = std::max(ply, plyMax);
-        ++nodeCnt;
+        Threads.plyMax = std::max(ply, Threads.plyMax);
+        ++Threads.nodeCnt;
 
         // Check for win/lose/draw
         if ((piece = bd.check_wld(offset)) != PIECE_NONE)

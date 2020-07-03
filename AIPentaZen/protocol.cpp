@@ -10,6 +10,7 @@
 
 #include <mutex>
 #include <sstream>
+#include <windows.h>
 
 #include "protocol.h"
 #include "thread.h"
@@ -52,6 +53,11 @@ top:
 
         // Terminate the search no matter what command is received
         Threads.terminate = true;
+
+        // Wait until all threads stop searching
+        for (auto &i : Threads)
+            while (i->searching)
+                Sleep(1);   // Not a good way
 
         // Piskvork commands
         if (cmd == "START")
@@ -205,7 +211,7 @@ top:
         else if (cmd == "YXHASHCLEAR")
         {
             TT.clear();
-            Threads.clear_history();    // We also clear histories here
+            Threads.clear_history();    // Clear TT and histories
         }
 
         else if (cmd == "YXSHOWINFO")

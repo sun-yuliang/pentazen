@@ -26,7 +26,7 @@
 #include "maintable_15f.h"
 #endif
 
-#include "maintable_15r.h"
+#include "maintable_15s.h"
 
 NArray<int,   MOVE_CAPACITY,    DIRECTION_NB> Board::indexOfTable;
 NArray<int,   MOVE_CAPACITY,    DIRECTION_NB> Board::indexOnTable;
@@ -219,7 +219,7 @@ void Board::line_update<INC>(Piece p, Move m, Direction d, const Interval &itv)
     // Get main table entry pointer
     const UInt32 *ptr =  (Threads.rule == FREESTYLE || (Threads.rule == RENJU && p == WHITE))
                         ? MainTable_f[query_vectorBoard(p, iof, itv) + (1 << itv.length()) - 1]
-                        : MainTable_r[query_vectorBoard(p, iof, itv) + (1 << itv.length()) - 1];
+                        : MainTable_s[query_vectorBoard(p, iof, itv) + (1 << itv.length()) - 1];
 
     F3Pack pack(p, m, d, iof);
     bool formF3 = false;
@@ -294,7 +294,7 @@ void Board::line_update<DEC>(Piece p, Move m, Direction d, const Interval &itv)
     // Get main table entry pointer
     const UInt32 *ptr =  (Threads.rule == FREESTYLE || (Threads.rule == RENJU && p == WHITE))
                         ? MainTable_f[tmp + (1 << itv.length()) - 1]
-                        : MainTable_r[tmp + (1 << itv.length()) - 1];
+                        : MainTable_s[tmp + (1 << itv.length()) - 1];
 
     // The first element contains merged material info
     UInt32 ele = *ptr, mat;
