@@ -139,7 +139,7 @@ void Thread::print_message()
     assert(is_ok(rem.score));
     assert(rem.depth > DEPTH_ZERO);
 
-    std::cout << "MESSAGE dep " << rem.depth << "-" << std::max(Threads.plyMax, rem.depth);
+    sync_cout << "MESSAGE dep " << rem.depth << "-" << std::max(Threads.plyMax, rem.depth);
 
       rem.score >  SCORE_WIN_THRE ? std::cout << " sc " << "+V" << SCORE_WIN - rem.score
     : rem.score < -SCORE_WIN_THRE ? std::cout << " sc " << "-V" << SCORE_WIN + rem.score
@@ -164,7 +164,7 @@ void Thread::print_message()
         }
     }
 
-    std::cout << std::endl;
+    std::cout << sync_endl;
 }
 
 // MainThread::search() is called by the main thread to search from the root
@@ -181,7 +181,7 @@ void MainThread::search()
 
     if (bd.check_wld_already() != PIECE_NONE)
     {
-        std::cout << "0,0" << std::endl;
+        sync_cout << "0,0" << sync_endl;
         return;
     }
 
@@ -247,7 +247,7 @@ void MainThread::search()
     Threads.do_move(rootBests.back().pv[0]);
 
     // Output the result
-    std::cout << rank_of(rootBests.back().pv[0]) << "," << file_of(rootBests.back().pv[0]) << std::endl;
+    sync_cout << rank_of(rootBests.back().pv[0]) << "," << file_of(rootBests.back().pv[0]) << sync_endl;
 
     searching = false;
 }
@@ -311,7 +311,7 @@ void Thread::search()
 
             // Yixin board real time analysis: best move
             if (Threads.yxprotocol && mainThread)
-                std::cout << "MESSAGE REALTIME BEST " << rank_of(rem.pv[0]) << "," << file_of(rem.pv[0]) << std::endl;
+                sync_cout << "MESSAGE REALTIME BEST " << rank_of(rem.pv[0]) << "," << file_of(rem.pv[0]) << sync_endl;
         }
 
         if (!breakSearch && itDepth < DEPTH_ITERATIVE_MAX)

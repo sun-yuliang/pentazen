@@ -42,7 +42,7 @@ void TranspositionTable::resize(size_t mb)
 
     if (!mem)
     {
-        std::cout << "MESSAGE failed to allocate " << mb << "mb hash table" << std::endl;
+        sync_cout << "MESSAGE failed to allocate " << mb << "mb for hash table" << sync_endl;
         return;
     }
 

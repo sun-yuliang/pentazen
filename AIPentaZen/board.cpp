@@ -681,7 +681,6 @@ std::ostream &operator<<(std::ostream &os, Board &bd)
 
         for (auto i = Material(0); i != MATERIAL_NB; ++i)
             std::cout << std::setw(3) << bd.query(p, i);
-
 #if 0
         // Display scores
         std::cout << " (" << bd.score[bd.pieceCnt][p] << ")";
@@ -707,28 +706,6 @@ std::ostream &operator<<(std::ostream &os, Board &bd)
 
         std::cout << "]";
     }
-#endif
-
-#ifndef NDEBUG
-#if 0
-    // Display move list
-    MoveGen mg(&bd);
-    ExtMove em;
-    int offset;
-
-    if (bd.empty() || bd.check_wld_already() != PIECE_NONE)
-        return os;
-
-    else if (bd.check_wld(offset) != PIECE_NONE)
-    {
-        std::cout << std::endl << mg.generate<WLD>();
-        return os;
-    }
-
-    std::cout << std::endl;
-    while ((em = mg.next_move()).move != MOVE_NONE)
-        std::cout << em << " ";
-#endif
 #endif
 
     return os;

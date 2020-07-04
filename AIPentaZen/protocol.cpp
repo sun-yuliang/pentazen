@@ -8,7 +8,6 @@
  * PentaZen, a Gomoku/Renju playing engine developed by Sun Yuliang.
  */
 
-#include <mutex>
 #include <sstream>
 #include <windows.h>
 
@@ -17,8 +16,6 @@
 #include "tt.h"
 
 namespace {
-
-std::mutex Mutex;
 
 void to_upper(std::string &str)
 {
@@ -38,7 +35,7 @@ void loop()
     char comma;
 
     // Startup
-    std::cout << std::string("MESSAGE ") + VERSION << std::endl;
+    sync_cout << std::string("MESSAGE ") + ENGINE_NAME << " " << ENGINE_VERSION << " by " << ENGINE_AUTHOR << sync_endl;
     Threads.set_thread_num(1);
     Threads.clear_history();
     TT.resize(TT_SIZE);
@@ -46,7 +43,6 @@ void loop()
 
     while (true)
     {
-        Mutex.lock();
 top:
         std::cin >> cmd;
         to_upper(cmd);
@@ -65,12 +61,12 @@ top:
             std::cin >> num;
             if (num != BOARD_SIDE)
             {
-                std::cout << "ERROR unsupported size" << std::endl;
+                sync_cout << "ERROR unsupported size" << sync_endl;
                 goto top;
             }
 
             Threads.reset();
-            std::cout << "OK" << std::endl;
+            sync_cout << "OK" << sync_endl;
         }
 
         else if (cmd == "TURN")
@@ -78,7 +74,7 @@ top:
             std::cin >> r >> comma >> f;
             if (!is_ok(move = make_move(r, f)))
             {
-                std::cout << "ERROR invalid input" << std::endl;
+                sync_cout << "ERROR invalid input" << sync_endl;
                 goto top;
             }
 
@@ -101,7 +97,7 @@ top:
                 ss >> r >> comma >> f >> comma >> num;
                 if (!is_ok(move = make_move(r, f)))
                 {
-                    std::cout << "ERROR invalid input" << std::endl;
+                    sync_cout << "ERROR invalid input" << sync_endl;
                     goto top;
                 }
 
@@ -133,7 +129,7 @@ top:
                 std::cin >> num;
                 if (BOARD_SIDE > 15 && num != FREESTYLE)
                 {
-                    std::cout << "ERROR unsupported rule for this board size" << std::endl;
+                    sync_cout << "ERROR unsupported rule for this board size" << sync_endl;
                     goto top;
                 }
                 Threads.set_rule(Rule(num));
@@ -157,21 +153,21 @@ top:
             break;
 
         else if (cmd == "ABOUT")
-            std::cout << VERSION << std::endl;
+            sync_cout << "name=\"" << ENGINE_NAME << "\", version=\"" << ENGINE_VERSION << "\", author=\"" << ENGINE_AUTHOR << "\", country=\"China\"" << sync_endl;
 
         else if (cmd == "RECTSTART")
-            std::cout << "ERROR rectangular board is not supported" << std::endl;
+            sync_cout << "ERROR rectangular board is not supported" << sync_endl;
 
         else if (cmd == "RESTART")
         {
             Threads.reset();
-            std::cout << "OK" << std::endl;
+            sync_cout << "OK" << sync_endl;
         }
 
         else if (cmd == "TAKEBACK")
         {
             Threads.undo_move();
-            std::cout << "OK" << std::endl;
+            sync_cout << "OK" << sync_endl;
         }
 
         // Yixin board commands
@@ -187,7 +183,7 @@ top:
                 ss >> r >> comma >> f >> comma >> num;
                 if (!is_ok(move = make_move(r, f)))
                 {
-                    std::cout << "ERROR invalid input" << std::endl;
+                    sync_cout << "ERROR invalid input" << sync_endl;
                     goto top;
                 }
 
@@ -199,13 +195,13 @@ top:
 
         else if (cmd == "YXSHOWFORBID")
         {
-            std::cout << "FORBID ";
+            sync_cout << "FORBID ";
 
             for (auto m = Move(0); m != MOVE_CAPACITY; ++m)
                 if (Threads.is_empty(m) && Threads.is_foul(m))
                     std::cout << (rank_of(m) < 10 ? "0" : "") << rank_of(m) << (file_of(m) < 10 ? "0" : "") << file_of(m);
 
-            std::cout << "." << std::endl;
+            std::cout << "." << sync_endl;
         }
 
         else if (cmd == "YXHASHCLEAR")
@@ -217,33 +213,31 @@ top:
         else if (cmd == "YXSHOWINFO")
         {
             Threads.yxprotocol = true;
-            std::cout << "MESSAGE INFO MAX_HASH_SIZE 24" << std::endl;
-            std::cout << "MESSAGE INFO MAX_THREAD_NUM 12" << std::endl;
+            sync_cout << "MESSAGE INFO MAX_HASH_SIZE 24\n" << "MESSAGE INFO MAX_THREAD_NUM 12" << sync_endl;
         }
 #ifndef NDEBUG
         // Board test commands
         else if (cmd == "RST")
         {
             Threads.reset();
-            std::cout << Threads.main()->bd << std::endl;
+            sync_cout << Threads.main()->bd << sync_endl;
         }
 
         else if (cmd == "D")
         {
             std::cin >> cmd;
             Threads.do_move(cmd);
-            std::cout << Threads.main()->bd << std::endl;
+            sync_cout << Threads.main()->bd << sync_endl;
         }
 
         else if (cmd == "U")
         {
             Threads.undo_move();
-            std::cout << Threads.main()->bd << std::endl;
+            sync_cout << Threads.main()->bd << sync_endl;
         }
 
         else if (cmd == "P")
-            std::cout << Threads.main()->bd << std::endl;
+            sync_cout << Threads.main()->bd << sync_endl;
 #endif
-        Mutex.unlock();
     }
 }
