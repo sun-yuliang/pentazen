@@ -26,12 +26,12 @@ Depth Reduction[2][DEPTH_NB][MOVE_SIZE];    // [pv][depth][moveCnt]
 
 constexpr Score razor_margin(Depth d)
 {
-    return Score(75 * static_cast<int>(d) + 50);
+    return Score(75 * int(d) + 50);
 }
 
 constexpr Score futility_margin(Depth d)
 {
-    return Score(35 * static_cast<int>(d));
+    return Score(35 * int(d));
 }
 
 constexpr bool is_empty(const Pv &pv)
@@ -334,7 +334,7 @@ void Thread::search()
                     timeIncrease *= 0.98;
 
                 // Update turn time
-                Threads.turnTime *= timeIncrease;
+                Threads.turnTime = static_cast<TimePoint>(Threads.turnTime * timeIncrease);
                 Threads.turnTime = Threads.turnTime > Threads.turnTimeMax ? Threads.turnTimeMax
                                  : Threads.turnTime < Threads.turnTimeMin ? Threads.turnTimeMin : Threads.turnTime;
 

@@ -19,6 +19,9 @@
 #define BOARD_SIDE_EQUALS_15
 // #define BOARD_SIDE_EQUALS_20
 
+#undef max  // Eliminate error of collision with std::max in VS
+#undef min
+
 #include <algorithm>
 #include <cmath>
 #include <iostream>
