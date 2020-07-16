@@ -321,7 +321,7 @@ inline bool Board::is_quiet() const
 
 inline bool Board::is_quiet(Move m) const
 {
-    return query<US, INC>(sideToMove, m, B4) 
+    return query<US, INC>(sideToMove, m, B4)
         || query<US, INC>(sideToMove, m, F3) ? false : true;
 }
 

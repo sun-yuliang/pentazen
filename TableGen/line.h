@@ -25,7 +25,7 @@ public:
 
     Line() = default;
     Line(const std::string &str) { lstr = str; }
-    
+
     void set(const std::string &str);
     void set(uint32_t ind, int len);
 

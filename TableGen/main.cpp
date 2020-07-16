@@ -23,7 +23,7 @@ void output_to_c_header()
     Line line;
 
     std::cout << "#include <stdint.h>" << std::endl << std::endl;
-    std::cout << "static uint32_t MainTable[" << MAT_TABLE_SIZE << "][" << MAX_LINE_LEN + 1 << "] = {"; 
+    std::cout << "static uint32_t MainTable[" << MAT_TABLE_SIZE << "][" << MAX_LINE_LEN + 1 << "] = {";
 
     for (auto i = 0; i <= MAX_LINE_LEN; ++i)
         for (auto j = 0; j != (1 << i); ++j)
@@ -36,7 +36,7 @@ void output_to_c_header()
 
             std::cout << " }";
         }
-    
+
     std::cout << "\n};" << std::endl;
 }
 

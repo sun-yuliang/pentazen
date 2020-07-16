@@ -85,7 +85,7 @@ template <typename T>
 inline MoveList<T>::MoveList(const MoveList<T> &ml)
 {
     memcpy(movelist, ml.movelist, sizeof(movelist));
-    offTheEnd = movelist + ml.size(); 
+    offTheEnd = movelist + ml.size();
     bitboard = ml.bitboard;
 }
 
@@ -93,7 +93,7 @@ template <typename T>
 inline MoveList<T> &MoveList<T>::operator=(const MoveList<T> &ml)
 {
     memcpy(movelist, ml.movelist, sizeof(movelist));
-    offTheEnd = movelist + ml.size(); 
+    offTheEnd = movelist + ml.size();
     bitboard = ml.bitboard;
     return *this;
 }

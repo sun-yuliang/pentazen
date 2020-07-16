@@ -84,7 +84,7 @@ template <> int Line::judge_F3<FREESTYLE>() const
 
         if (tmp == std::string::npos)
             break;
-        
+
         pos = tmp + 4;
         ++ret;
     }
@@ -115,13 +115,13 @@ template <> int Line::judge_F4<STANDARD>() const
 
 template <> int Line::judge_F3<STANDARD>() const
 {
-    if (size() <= 5) 
+    if (size() <= 5)
         return 0;    // this is necessary
 
     if (size() == 6)
         if (lstr == "001110" || lstr == "010110" || lstr == "011010" || lstr == "011100")
             return 1;
-   
+
     std::string::size_type tmp, pos = 0;
     int ret = 0;
 
@@ -134,7 +134,7 @@ template <> int Line::judge_F3<STANDARD>() const
 
         if (tmp == std::string::npos)
             break;
-        
+
         pos = tmp + 4;
         ++ret;
     }
@@ -159,7 +159,7 @@ template <Rule r> int Line::judge(Material m) const
 
     else if (m == F4)
         ret = judge_F4<r>();
-    
+
     else if (m == F3)
         ret = judge_F3<r>();
 
@@ -297,7 +297,7 @@ skip:
     // Fill with material none
     while (cnt < 8)
         ret |= MATERIAL_NONE << (cnt++ * 4);
-    
+
     return ret;
 }
 
@@ -306,7 +306,7 @@ uint32_t merged_position_info(const Line &line, const int pos)
 {
     if (line.size() < 5)
         return 0;
-    
+
     if (!line.is_empty(pos))
         return 0;
 

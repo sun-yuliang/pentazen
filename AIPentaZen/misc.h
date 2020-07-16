@@ -37,7 +37,7 @@ typedef std::chrono::milliseconds::rep TimePoint;    // a value in ms
 
 static_assert(sizeof(TimePoint) == sizeof(int64_t), "TimePoint should be 64 bits");
 
-static inline TimePoint now() 
+static inline TimePoint now()
 {
     return std::chrono::duration_cast<std::chrono::milliseconds>
           (std::chrono::steady_clock::now().time_since_epoch()).count();

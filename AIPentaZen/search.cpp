@@ -8,6 +8,7 @@
  * PentaZen, a Gomoku/Renju playing engine developed by Sun Yuliang.
  */
 
+#include <cmath>
 #include <windows.h>
 
 #include "movegen.h"
@@ -204,7 +205,7 @@ void MainThread::search()
         skipSearch = true;
     }
 
-    // Check for unique move 
+    // Check for unique move
     if (!skipSearch)
     {
         em = mg.generate<MAIN>();
@@ -407,7 +408,7 @@ template <NodeType NT> Score Thread::alphabeta(Score alpha, Score beta, Depth de
     if (depth <= DEPTH_ZERO || ply >= DEPTH_MAX)
     {
         // Try VCF to beat beta
-        if (    staticScore < beta    
+        if (    staticScore < beta
             &&  bd.query(bd.sideToMove, B3) > 0
             && (score = vcf<NT>(vcfDepth, true)) > SCORE_WIN_THRE)
             return score;
@@ -418,7 +419,7 @@ template <NodeType NT> Score Thread::alphabeta(Score alpha, Score beta, Depth de
 
     ExtMove em;
     Move bestMove, ttMove;
-    Score bestScore, ttScore; 
+    Score bestScore, ttScore;
     Depth newDepth;
     Pv childPv;
     TTEntry *tte;
@@ -484,7 +485,7 @@ template <NodeType NT> Score Thread::alphabeta(Score alpha, Score beta, Depth de
         goto moves_loop;
 
     // Check if the score in TT is more accurate
-    if (    ttHit 
+    if (    ttHit
         && (tte->bound() & (ttScore > staticScore ? BOUND_LOWER : BOUND_UPPER)))
         staticScore = ttScore;
 

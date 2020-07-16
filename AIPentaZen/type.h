@@ -23,9 +23,7 @@
 #undef min
 
 #include <algorithm>
-#include <cmath>
 #include <iostream>
-#include <stdint.h>
 
 #include "misc.h"
 
@@ -284,7 +282,7 @@ inline std::ostream &operator<<(std::ostream &os, const Piece p)
 inline std::ostream &operator<<(std::ostream &os, const Direction d)
 {
     std::cout << (d == D_RANK  ? "RANK"
-                : d == D_FILE  ? "FILE"  
+                : d == D_FILE  ? "FILE"
                 : d == D_MDIAG ? "MDIAG"
                 : d == D_ADIAG ? "ADIAG" : "ERROR");
     return os;

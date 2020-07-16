@@ -37,12 +37,12 @@ namespace {
 ZobristKey Zobrists[PIECE_NB][MOVE_CAPACITY];
 
 constexpr Score ScoreHelper[MATERIAL_NB] = {
-    SCORE_ZERO, SCORE_ZERO, SCORE_ZERO, B4Score, F3Score, 
+    SCORE_ZERO, SCORE_ZERO, SCORE_ZERO, B4Score, F3Score,
     B3Score, F2Score, B2Score, F1Score, B1Score,
 };
 
 constexpr Score SeeHelper[MATERIAL_NB] = {
-    SCORE_ZERO, SCORE_ZERO, SCORE_ZERO, B4SeeScore, F3SeeScore, 
+    SCORE_ZERO, SCORE_ZERO, SCORE_ZERO, B4SeeScore, F3SeeScore,
     B3SeeScore, F2SeeScore, B2SeeScore, F1SeeScore, B1SeeScore,
 };
 
@@ -147,7 +147,7 @@ template <> void F3Pack::update<RENJU>(const Board &bd)
     for (auto m = move - D[direction] * 4; m <= move + D[direction] * 4; m += D[direction])
         if (bd.is_empty(m))
         {
-            if (   ind1 < F3Pack::F4a_SIZE 
+            if (   ind1 < F3Pack::F4a_SIZE
                 && bd.query<US, INC>(piece, m, C6) == 0
                 && bd.query<US, INC>(piece, m, F4) == 1
                 && bd.query<US, INC>(piece, m, B4) == 0
@@ -252,7 +252,7 @@ void Board::line_update<INC>(Piece p, Move m, Direction d, const Interval &itv)
 
             if ((*ptr & (1u << 25)) && ind2 < F3Pack::F3d_SIZE)
                 pack.F3d[ind2++] = m + D[d] * (i - ion);
-            
+
             // Save move defending B4
             if (*ptr & (1u << 24))
                 B4dStack[pieceCnt] = m + D[d] * (i - ion);
@@ -284,13 +284,13 @@ void Board::line_update<DEC>(Piece p, Move m, Direction d, const Interval &itv)
     // Nothing to do if interval length is smaller than 5
     if (itv.length() < 5)
         return;
-    
+
     const int tmp = query_vectorBoard(p, index_of(m, d), itv);
 
     // Nothing to do if there is no piece on the interval
     if (tmp == 0)
         return;
-    
+
     // Get main table entry pointer
     const UInt32 *ptr =  (Threads.rule == FREESTYLE || (Threads.rule == RENJU && p == WHITE))
                         ? MainTable_f[tmp + (1 << itv.length()) - 1]
@@ -605,7 +605,7 @@ void Board::reset()
             if (is_ok(m))
                 for (auto d = Direction(0); d != DIRECTION_NB; ++d)
                 {
-                    interval[p][index_of(m, d)][index_on(m, d)].set_begin(0); 
+                    interval[p][index_of(m, d)][index_on(m, d)].set_begin(0);
                     interval[p][index_of(m, d)][index_on(m, d)].set_end(distance_between(start_of(m, d), end_of(m, d)) + 1);
                 }
 
@@ -648,7 +648,7 @@ std::ostream &operator<<(std::ostream &os, Board &bd)
             //     std::cout << "*";
             else if (bd.board[m] == EMPTY)
                 std::cout << ".";
-            
+
             std::cout << " ";
         }
         std::cout << BOARD_SIDE - r << std::endl;
@@ -677,7 +677,7 @@ std::ostream &operator<<(std::ostream &os, Board &bd)
 
     for (auto p = Piece(0); p != PIECE_NB; ++p)
     {
-        std::cout << std::endl << p; 
+        std::cout << std::endl << p;
 
         for (auto i = Material(0); i != MATERIAL_NB; ++i)
             std::cout << std::setw(3) << bd.query(p, i);
@@ -690,7 +690,7 @@ std::ostream &operator<<(std::ostream &os, Board &bd)
 
 #if 0
     // Display F3 packs
-    for (auto &i : bd.F3Stack[bd.pieceCnt]) 
+    for (auto &i : bd.F3Stack[bd.pieceCnt])
     {
         std::cout << std::endl << "[" << i.piece;
 

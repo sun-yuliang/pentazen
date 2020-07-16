@@ -33,7 +33,7 @@ Thread::~Thread()
 
 // Thread::start_searching() maintains a thread to search. Always destroy
 // the old thread if exists and allocate a new thread to do the job.
-void Thread::start_searching() 
+void Thread::start_searching()
 {
     assert(!searching);
 
