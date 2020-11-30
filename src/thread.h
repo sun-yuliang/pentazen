@@ -17,7 +17,6 @@
 
 // Thread struct keeps together all thread and search related stuff
 class Thread {
-
 public:
     Thread(size_t n);
     virtual ~Thread();
@@ -54,7 +53,6 @@ protected:
 
 // MainThread is a derived struct specific for main thread
 class MainThread : public Thread {
-
 public:
     using Thread::Thread;
 
@@ -65,7 +63,6 @@ private:
 // ThreadPool struct keeps a vector of all threads, with some basic functions.
 // Data members are shared by all threads.
 struct ThreadPool : public std::vector<Thread*> {
-
     ~ThreadPool();
 
     MainThread *main() const { return static_cast<MainThread*>(front()); }

@@ -5,7 +5,7 @@
  *  / /    /  ___/ / / / / /_/ /_/ / /____/  ___/ / / /
  * /_/     \____/_/ /_/ /___/\__,_/______/\____/_/ /_/
  *
- * PentaZen helper program, by Sun Yuliang.
+ * PentaZen pattern generator, by Sun Yuliang.
  */
 
 #pragma once
@@ -24,7 +24,7 @@ public:
     std::string lstr;
 
     Line() = default;
-    Line(const std::string &str) { lstr = str; }
+    Line(const std::string &str);
 
     void set(const std::string &str);
     void set(uint32_t ind, int len);
@@ -50,85 +50,39 @@ private:
 
 std::ostream &operator<<(std::ostream &os, const Line &l);
 
-inline void Line::set(const std::string &str)
-{
+inline Line::Line(const std::string &str) {
     lstr = str;
 }
 
-inline void Line::set(uint32_t ind, int len)
-{
-    lstr.clear();
-
-    for (auto i = len - 1; i >= 0; --i)
-        ind & (1u << i) ? lstr.append("1") : lstr.append("0");
+inline void Line::set(const std::string &str) {
+    lstr = str;
 }
 
-inline int Line::size() const
-{
+inline int Line::size() const {
     return lstr.size();
 }
 
-inline bool Line::is_empty(int pos) const
-{
+inline bool Line::is_empty(int pos) const {
     return lstr[pos] == '0';
 }
 
-inline void Line::fill(int pos)
-{
+inline void Line::fill(int pos) {
     lstr[pos] = '1';
 }
 
-inline void Line::take(int pos)
-{
+inline void Line::take(int pos) {
     lstr[pos] = '0';
 }
 
-// Return lookup table index
-inline int Line::index() const
-{
-    int ret = 0;
-
-    for (auto i = 0; i != size(); ++i)
-    {
-        ret <<= 1;
-        ret += lstr[i] - '0';
-    }
-
-    return ret + (1 << size()) - 1;
-}
-
-// Return index of the leftmost '1'
-inline int Line::start() const
-{
-    for (auto i = 0; i != size(); ++i)
-        if (lstr[i] == '1')
-            return i;
-
-    return size();
-}
-
-// Return index of the rightmost '1'
-inline int Line::end() const
-{
-    for (auto i = size() - 1; i >= 0; --i)
-        if (lstr[i] == '1')
-            return i;
-
-    return -1;
-}
-
-inline int Line::lookup(Material m) const
-{
+inline int Line::lookup(Material m) const {
     return MatTable[index()][m];
 }
 
-inline int lookup(const Line &line, Material m)
-{
+inline int lookup(const Line &line, Material m) {
     return MatTable[line.index()][m];
 }
 
-inline std::ostream &operator<<(std::ostream &os, const Line &l)
-{
+inline std::ostream &operator<<(std::ostream &os, const Line &l) {
     os << l.lstr;
     return os;
 }

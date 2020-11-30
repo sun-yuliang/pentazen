@@ -10,16 +10,14 @@
 
 #pragma once
 
-#define NDEBUG
-
 #define ENGINE_NAME    "PentaZen"
-#define ENGINE_VERSION "0.3.3.5"
+#define ENGINE_VERSION "0.4.0"
 #define ENGINE_AUTHOR  "Sun Yuliang"
 
 #define BOARD_SIDE_EQUALS_15
 // #define BOARD_SIDE_EQUALS_20
 
-#undef max  // Eliminate error of collision with std::max in VS
+#undef max  // Avoid conflict with std::max in VS
 #undef min
 
 #include <algorithm>
@@ -206,81 +204,67 @@ ENABLE_SCALAR_OPERATORS_ON(Score)
 ENABLE_SCALAR_OPERATORS_ON(Depth)
 ENABLE_FLOAT_OPERATORS_ON(Score)
 
-constexpr int rank_of(Move m)
-{
+constexpr int rank_of(Move m) {
     return (m >> BOARD_SIDE_BIT) - BOARD_BOUNDARY;
 }
 
-constexpr int file_of(Move m)
-{
+constexpr int file_of(Move m) {
     return (m & ((1 << BOARD_SIDE_BIT) - 1)) - BOARD_BOUNDARY;
 }
 
-constexpr Move make_move(int r, int f)
-{
+constexpr Move make_move(int r, int f) {
     return Move(((r + BOARD_BOUNDARY) << BOARD_SIDE_BIT) + f + BOARD_BOUNDARY);
 }
 
-inline int distance_between(Move m1, Move m2)
-{
+inline int distance_between(Move m1, Move m2) {
     return std::max(abs(rank_of(m1) - rank_of(m2)), abs(file_of(m1) - file_of(m2)));
 }
 
-constexpr Piece operator~(Piece c)
-{
+constexpr Piece operator~(Piece c) {
     return Piece(c ^ WHITE);
 }
 
-constexpr Direction operator~(Direction d)
-{
+constexpr Direction operator~(Direction d) {
     return d == D_RANK  ? D_FILE
          : d == D_FILE  ? D_RANK
          : d == D_MDIAG ? D_ADIAG
          : d == D_ADIAG ? D_MDIAG : DIRECTION_NB;
 }
 
-constexpr bool is_ok(Move m)
-{
+constexpr bool is_ok(Move m) {
     return 0 <= rank_of(m) && rank_of(m) < BOARD_SIDE
         && 0 <= file_of(m) && file_of(m) < BOARD_SIDE;
 }
 
-constexpr bool is_ok(Score s)
-{
+constexpr bool is_ok(Score s) {
     return -SCORE_INF < s && s < SCORE_INF;
 }
 
-template <typename T> inline void set_bit(T &tar, int ind)
-{
-    tar |= 1u << ind;
+template <typename T> inline void set_bit(T &a, int ind) {
+    a |= 1u << ind;
 }
 
-template <typename T> inline void reset_bit(T &tar, int ind)
-{
-    tar &= ~(1u << ind);
+template <typename T> inline void reset_bit(T &a, int ind) {
+    a &= ~(1u << ind);
 }
 
-template <typename T> inline T get_bits(T tar, int begin, int end)
-{
-    return (tar >> begin) & ((1u << (end - begin)) - 1);
+template <typename T> inline T get_bits(T a, int begin, int end) {
+    return (a >> begin) & ((1u << (end - begin)) - 1);
 }
 
-inline std::ostream &operator<<(std::ostream &os, Move m)
-{
+inline std::ostream &operator<<(std::ostream &os, Move m) {
     m != MOVE_NONE ? std::cout << char('a' + file_of(m)) << BOARD_SIDE - rank_of(m)
                    : std::cout << "NONE";
     return os;
 }
 
-inline std::ostream &operator<<(std::ostream &os, const Piece p)
-{
+inline std::ostream &operator<<(std::ostream &os, const Piece p) {
     std::cout << (p == BLACK ? "BLACK"
                 : p == WHITE ? "WHITE" : "ERROR");
     return os;
 }
 
-inline std::ostream &operator<<(std::ostream &os, const Direction d)
-{
+inline std::ostream &operator<<(std::ostream &os, const Direction d) {
     std::cout << (d == D_RANK  ? "RANK"
                 : d == D_FILE  ? "FILE"
                 : d == D_MDIAG ? "MDIAG"

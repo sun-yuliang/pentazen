@@ -10,8 +10,8 @@
 
 #include "protocol.h"
 
-int main()
-{
+int main() {
+
     loop();
 
     return 0;

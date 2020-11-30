@@ -25,48 +25,40 @@ constexpr int SkipPhase[20] = { 0, 1, 0, 1, 2, 3, 0, 1, 2, 3, 4, 5, 0, 1, 2, 3, 
 int FutilityMoveCount[2][DEPTH_NB];         // [quiet][depth]
 Depth Reduction[2][DEPTH_NB][MOVE_SIZE];    // [pv][depth][moveCnt]
 
-constexpr Score razor_margin(Depth d)
-{
+constexpr Score razor_margin(Depth d) {
     return Score(75 * int(d) + 50);
 }
 
-constexpr Score futility_margin(Depth d)
-{
+constexpr Score futility_margin(Depth d) {
     return Score(35 * int(d));
 }
 
-constexpr bool is_empty(const Pv &pv)
-{
+constexpr bool is_empty(const Pv &pv) {
     return pv[0] == MOVE_NONE;
 }
 
-inline void reset_pv(Pv &pv)
-{
+inline void reset_pv(Pv &pv) {
     pv[0] = MOVE_NONE;
 }
 
-inline Score score_to_tt(Score sc, Depth ply)
-{
+inline Score score_to_tt(Score sc, Depth ply) {
     return sc >  SCORE_WIN_THRE ? sc + ply
          : sc < -SCORE_WIN_THRE ? sc - ply : sc;
 }
 
-inline Score score_from_tt(Score sc, Depth ply)
-{
+inline Score score_from_tt(Score sc, Depth ply) {
     return sc >  SCORE_WIN_THRE ? sc - ply
          : sc < -SCORE_WIN_THRE ? sc + ply : sc;
 }
 
 // Update pv by adding current move only
-void update_pv(Pv *pv, Move m)
-{
+void update_pv(Pv *pv, Move m) {
     (*pv)[0] = m;
     (*pv)[1] = MOVE_NONE;
 }
 
 // Update pv by adding current move and appending child pv
-void update_pv(Pv *pv, Move m, const Pv *childPv)
-{
+void update_pv(Pv *pv, Move m, const Pv *childPv) {
     auto i = 0;
     (*pv)[0] = m;
 
@@ -77,8 +69,7 @@ void update_pv(Pv *pv, Move m, const Pv *childPv)
 }
 
 // Update pv by adding two moves and appending child pv
-void update_pv(Pv *pv, Move m0, Move m1, const Pv *childPv)
-{
+void update_pv(Pv *pv, Move m0, Move m1, const Pv *childPv) {
     auto i = 0;
     (*pv)[0] = m0;
     (*pv)[1] = m1;
@@ -92,17 +83,14 @@ void update_pv(Pv *pv, Move m0, Move m1, const Pv *childPv)
 } // namespace
 
 // Initialize lookup tables. Call at startup.
-void search_init()
-{
-    for (auto i = 0; i != DEPTH_NB; ++i)
-    {
+void search_init() {
+    for (auto i = 0; i != DEPTH_NB; ++i) {
         FutilityMoveCount[0][i] = std::min(int(round(5 * sqrt(i) - 2)), 8);
         FutilityMoveCount[1][i] = std::min(int(round(15 * sqrt(i) - 12)), 32);
     }
 
     for (auto d = 1; d != DEPTH_NB; ++d)
-        for (auto mc = 1; mc != MOVE_SIZE; ++mc)
-        {
+        for (auto mc = 1; mc != MOVE_SIZE; ++mc) {
             double r = log(d) * log(mc) / 2.5;
 
             Reduction[NonPV][d][mc] = Depth(int(round(r)));
@@ -111,24 +99,21 @@ void search_init()
 }
 
 // Thread::reset_alphabeta() should be called before each alphabeta iteration
-void Thread::reset_alphabeta()
-{
+void Thread::reset_alphabeta() {
     ply = DEPTH_ZERO;
     reset_pv(rootPv);
     ss[0].pv = &rootPv;
 }
 
 // Thread::reset_search() should be called before the whole search
-void Thread::reset_search()
-{
+void Thread::reset_search() {
     itDepth = Depth(MIN_ITERATIVE_DEPTH);
     rootBests.clear();
     reset_alphabeta();
 }
 
 // Thread::print_message() outputs iterative deepening info
-void Thread::print_message()
-{
+void Thread::print_message() {
     if (!OUTPUT_MESSAGE)
         return;
 
@@ -155,11 +140,9 @@ void Thread::print_message()
     std::cout << " tm " << Threads.timer.elapsed() + 1;
     std::cout << " sp " << (Threads.nodeCnt + 1) / (Threads.timer.elapsed() + 1);  // add one to ensure positive
 
-    if (Threads.yxprotocol && !is_empty(rem.pv))
-    {
+    if (Threads.yxprotocol && !is_empty(rem.pv)) {
         std::cout << " pv";
-        for (auto i = 0; rem.pv[i]; ++i)
-        {
+        for (auto i = 0; rem.pv[i]; ++i) {
             assert(is_ok(rem.pv[i]));
             std::cout << " " << rem.pv[i];
         }
@@ -170,8 +153,7 @@ void Thread::print_message()
 
 // MainThread::search() is called by the main thread to search from the root
 // position and output the result to GUI
-void MainThread::search()
-{
+void MainThread::search() {
     assert(bd.check_wld_already() == PIECE_NONE);
 
     MoveGen mg(&bd);
@@ -180,15 +162,13 @@ void MainThread::search()
     int offset;
     bool skipSearch = false;
 
-    if (bd.check_wld_already() != PIECE_NONE)
-    {
+    if (bd.check_wld_already() != PIECE_NONE) {
         sync_cout << "0,0" << sync_endl;
         return;
     }
 
     // Make the first move
-    if (!skipSearch && bd.empty())
-    {
+    if (!skipSearch && bd.empty()) {
         rem.score = SCORE_ZERO;
         rem.depth = ONE_PLY;
         update_pv(&rem.pv, make_move(BOARD_SIDE / 2, BOARD_SIDE / 2));
@@ -196,8 +176,7 @@ void MainThread::search()
     }
 
     // Check for win/lose/draw
-    if (!skipSearch && bd.check_wld(offset) != PIECE_NONE)
-    {
+    if (!skipSearch && bd.check_wld(offset) != PIECE_NONE) {
         em = mg.generate<WLD>();
         rem.score = em.score;
         rem.depth = Depth(offset);
@@ -206,11 +185,9 @@ void MainThread::search()
     }
 
     // Check for unique move
-    if (!skipSearch)
-    {
+    if (!skipSearch) {
         em = mg.generate<MAIN>();
-        if (mg.size() == 1)
-        {
+        if (mg.size() == 1) {
             rem.score = SCORE_ZERO;
             rem.depth = ONE_PLY;
             update_pv(&rem.pv, em.move);
@@ -219,13 +196,10 @@ void MainThread::search()
     }
 
     // Check if we could skip searching
-    if (skipSearch)
-    {
+    if (skipSearch) {
         rootBests.emplace_back(rem);
         print_message();
-    }
-    else
-    {
+    } else {
         TT.new_search();
 
         // Start other threads
@@ -256,8 +230,7 @@ void MainThread::search()
 // Thread::search() is the main iterative deepening loop. It calls alphabeta()
 // repeatedly with increasing depth until the designated thinking time has been
 // consumed, or the maximum search depth is reached.
-void Thread::search()
-{
+void Thread::search() {
     RootExtMove rem;
     Score score;
     Depth lastBestDepth = DEPTH_ZERO;
@@ -265,14 +238,11 @@ void Thread::search()
     double timeIncrease = 1.0;
     bool validResult = true, breakSearch = false, bestMoveChanges = false;
 
-    while (true)
-    {
+    while (true) {
         // Distribute search depths across the helper threads
-        if (!mainThread)
-        {
+        if (!mainThread) {
             int i = (id - 1) % 20;
-            if (((itDepth + SkipPhase[i]) / SkipSize[i]) % 2)
-            {
+            if (((itDepth + SkipPhase[i]) / SkipSize[i]) % 2) {
                 ++itDepth;
                 continue;
             }
@@ -293,14 +263,12 @@ void Thread::search()
             breakSearch = true;
 
         // Entries in rootBests should be valid and meaningful
-        if (validResult)
-        {
+        if (validResult) {
             assert(is_ok(rem.pv[0]));
             assert(is_ok(rem.score));
 
             // Record if best move changes
-            if (rootBests.empty() || rem.pv[0] != rootBests.back().pv[0])
-            {
+            if (rootBests.empty() || rem.pv[0] != rootBests.back().pv[0]) {
                 lastBestDepth = itDepth;
 
                 if (itDepth >= 11 * ONE_PLY)
@@ -315,17 +283,14 @@ void Thread::search()
                 sync_cout << "MESSAGE REALTIME BEST " << rank_of(rem.pv[0]) << "," << file_of(rem.pv[0]) << sync_endl;
         }
 
-        if (!breakSearch && itDepth < DEPTH_ITERATIVE_MAX)
-        {
-            if (mainThread)
-            {
+        if (!breakSearch && itDepth < DEPTH_ITERATIVE_MAX) {
+            if (mainThread) {
                 // If the best move is stable over several iterations, reduce time accordingly
                 if (itDepth >= 15 * ONE_PLY && itDepth > lastBestDepth * 5)
                     timeIncrease *= 0.8;
 
                 // If the best move changes, increase time to default
-                if (bestMoveChanges)
-                {
+                if (bestMoveChanges) {
                     timeIncrease *= 100;
                     bestMoveChanges = false;
                 }
@@ -344,16 +309,14 @@ void Thread::search()
                     print_message();
 
                 // Terminate if we do not have enough time for the next iteration
-                if (Threads.timer.elapsed() > Threads.turnTime * 0.6)
-                {
+                if (Threads.timer.elapsed() > Threads.turnTime * 0.6) {
                     Threads.terminate = true;
                     break;
                 }
             }
 
             ++itDepth;
-        }
-        else
+        } else
             break;
     }
 
@@ -366,8 +329,7 @@ void Thread::search()
 }
 
 // Thread::alphabeta() is the search function for both pv and non-pv nodes
-template <NodeType NT> Score Thread::alphabeta(Score alpha, Score beta, Depth depth, bool cautious)
-{
+template <NodeType NT> Score Thread::alphabeta(Score alpha, Score beta, Depth depth, bool cautious) {
     // Check stop search
     if (Threads.terminate)
         return ply & 1 ? SCORE_WIN : -SCORE_WIN;
@@ -392,8 +354,7 @@ template <NodeType NT> Score Thread::alphabeta(Score alpha, Score beta, Depth de
              : piece == PIECE_DRAW    ?  SCORE_DRAW : SCORE_NONE;
 
     // Victory distance pruning
-    if (!rootNode)
-    {
+    if (!rootNode) {
         alpha = std::max(-SCORE_WIN + ply, alpha);
         beta = std::min(SCORE_WIN - ply - 1, beta);
         if (alpha >= beta)
@@ -401,12 +362,12 @@ template <NodeType NT> Score Thread::alphabeta(Score alpha, Score beta, Depth de
     }
 
     // Static evaluation
-    Score score, staticScore = bd.evaluate();
+    Score staticScore = bd.evaluate();
+    Score score = staticScore;
     Depth vcfDepth = Depth(std::min(int(ply) * 2, int(DEPTH_MAX)));
 
     // Return when depth reaches zero or ply reaches max depth
-    if (depth <= DEPTH_ZERO || ply >= DEPTH_MAX)
-    {
+    if (depth <= DEPTH_ZERO || ply >= DEPTH_MAX) {
         // Try VCF to beat beta
         if (    staticScore < beta
             &&  bd.query(bd.sideToMove, B3) > 0
@@ -443,8 +404,7 @@ template <NodeType NT> Score Thread::alphabeta(Score alpha, Score beta, Depth de
     ss[ply + 2].killers[0] = ss[ply + 2].killers[1] = MOVE_NONE;
 
     // Transposition table lookup
-    if (!bd.contains_null_move())
-    {
+    if (!bd.contains_null_move()) {
         tte = TT.probe(bd.zkey, ttHit);
         ttMove = rootNode && !rootBests.empty() ? rootBests.back().pv[0]
                : ttHit                          ? tte->move() : MOVE_NONE;
@@ -456,8 +416,7 @@ template <NodeType NT> Score Thread::alphabeta(Score alpha, Score beta, Depth de
     if (   !PvNode
         &&  ttHit
         &&  ttScore > SCORE_WIN_THRE
-        &&  tte->bound() & BOUND_LOWER)
-    {
+        &&  tte->bound() & BOUND_LOWER) {
         // Update history heuristic info
         if (ttScore >= beta)
             update_history(ttMove);
@@ -471,8 +430,7 @@ template <NodeType NT> Score Thread::alphabeta(Score alpha, Score beta, Depth de
         &&  tte->depth() >= depth
         &&  ttScore != SCORE_NONE   // Possible in case of TT access race
         && (ttScore >= beta ? (tte->bound() & BOUND_LOWER)
-                            : (tte->bound() & BOUND_UPPER)))
-    {
+                            : (tte->bound() & BOUND_UPPER))) {
         // Update history heuristic info
         if (ttScore >= beta)
             update_history(ttMove);
@@ -506,8 +464,7 @@ template <NodeType NT> Score Thread::alphabeta(Score alpha, Score beta, Depth de
         && !bd.contains_null_move()
         &&  quietNode
         &&  depth >= 9 * ONE_PLY
-        &&  staticScore >= beta)
-    {
+        &&  staticScore >= beta) {
         bd.do_null_move();
         Score nullScore = -alphabeta<NonPV>(-beta, -beta + 1, depth / 2, cautious);
         bd.undo_null_move();
@@ -519,8 +476,7 @@ template <NodeType NT> Score Thread::alphabeta(Score alpha, Score beta, Depth de
     // Internal iterative deepening
     if (   !ttMove
         && !bd.contains_null_move()
-        &&  depth >= 6 * ONE_PLY)
-    {
+        &&  depth >= 6 * ONE_PLY) {
         alphabeta<NT>(alpha, beta, depth / 2, cautious);
 
         tte = TT.probe(bd.zkey, ttHit);
@@ -534,19 +490,15 @@ moves_loop:
     MoveGen mg(&bd, MAIN_TT, ttMove, false, ss[ply].killers, cm);
 
     // Loop through all moves until no moves remain or a beta cutoff occurs
-    while ((em = mg.next_move()).move)
-    {
-        if (ply >= 2 * ONE_PLY && !cautious)
-        {
+    while ((em = mg.next_move()).move) {
+        if (ply >= 2 * ONE_PLY && !cautious) {
             // Move count pruning
             if (++moveCnt > FutilityMoveCount[quietNode][depth])
                 break;
-        }
-        else
-        {
+        } else {
             // Move count pruning with low see verification
-            if (   ++moveCnt > FutilityMoveCount[quietNode][depth]
-                &&   em.score < SEE_THRESHOLD)
+            if (  ++moveCnt > FutilityMoveCount[quietNode][depth]
+                &&  em.score < SEE_THRESHOLD)
                 break;
         }
 
@@ -560,15 +512,13 @@ moves_loop:
         bd.do_move(em.move);
 
         // LMR Search. Moves will be re-searched at full depth if fail high.
-        if (depth >= 3 * ONE_PLY && moveCnt > 1)
-        {
+        if (depth >= 3 * ONE_PLY && moveCnt > 1) {
             Depth d = std::max(newDepth - std::max(Reduction[PvNode][depth][moveCnt], DEPTH_ZERO), ONE_PLY);
 
             score = -alphabeta<NonPV>(-alpha - 1, -alpha, d, cautious);
 
             doFullDepthSearch = score > alpha && d != newDepth;
-        }
-        else
+        } else
             doFullDepthSearch = !PvNode || moveCnt > 1;
 
         // Full depth search when LMR is skipped or fails high
@@ -584,8 +534,7 @@ moves_loop:
         // Do verification search if we find a win move
         if (    PvNode
             && !cautious
-            &&  score > SCORE_WIN_THRE)
-        {
+            &&  score > SCORE_WIN_THRE) {
             Score s = -alphabeta<PV>(-SCORE_WIN_THRE, -SCORE_WIN_THRE + 1, newDepth, true);
 
             // If fails low, do cautious re-search
@@ -602,18 +551,15 @@ moves_loop:
             return bestScore;
 
         // Alpha-beta pruning and pv update
-        if (score > bestScore)
-        {
+        if (score > bestScore) {
             bestScore = score;
 
-            if (score > alpha)
-            {
+            if (score > alpha) {
                 bestMove = em.move;
 
                 // Do not update pv when fails high at root node. This may happen
                 // when aspiration windows are applied
-                if (PvNode && (!rootNode || score < beta))
-                {
+                if (PvNode && (!rootNode || score < beta)) {
                     assert(ss[ply + 1].pv);
                     update_pv(ss[ply].pv, em.move, ss[ply + 1].pv);
                 }
@@ -621,12 +567,9 @@ moves_loop:
                 // Update alpha
                 if (PvNode && score < beta)
                     alpha = score;
-
-                // Fail high
-                else
-                {
+                else {
                     assert(score >= beta);
-                    break;
+                    break;  // Fail high
                 }
             }
         }
@@ -636,8 +579,7 @@ moves_loop:
         update_history(bestMove);
 
     // Save results in TT
-    if (!bd.contains_null_move())
-    {
+    if (!bd.contains_null_move()) {
         Bound bound = bestScore >= beta  ? BOUND_LOWER
                     : PvNode && bestMove ? BOUND_EXACT : BOUND_UPPER;
 
@@ -650,14 +592,12 @@ moves_loop:
 }
 
 // Thread::vcf() is the vcf search function
-template <NodeType NT> Score Thread::vcf(Depth depth, bool rootNode)
-{
+template <NodeType NT> Score Thread::vcf(Depth depth, bool rootNode) {
     const bool PvNode = NT == PV;
     Piece piece;
     int offset;
 
-    if (!rootNode)
-    {
+    if (!rootNode) {
         // Update search stats
         Threads.plyMax = std::max(ply, Threads.plyMax);
         ++Threads.nodeCnt;
@@ -685,8 +625,7 @@ template <NodeType NT> Score Thread::vcf(Depth depth, bool rootNode)
     MoveGen mg(&bd, VCF_TT, MOVE_NONE, rootNode);
 
     // Loop through all moves until no moves remain or a win move is found
-    while ((em = mg.next_move()).move != MOVE_NONE)
-    {
+    while ((em = mg.next_move()).move != MOVE_NONE) {
         ++moveCnt;
 
         // Move count pruning
@@ -699,20 +638,16 @@ template <NodeType NT> Score Thread::vcf(Depth depth, bool rootNode)
         bd.do_move(em.move);
 
         // Check sudden win/lose/draw
-        if ((piece = bd.check_wld(offset)) != PIECE_NONE)
-        {
+        if ((piece = bd.check_wld(offset)) != PIECE_NONE) {
             bd.undo_move();
             ply -= 2 * ONE_PLY;
 
-            if (piece == bd.sideToMove)
-            {
+            if (piece == bd.sideToMove) {
                 if (PvNode)
                     update_pv(ss[ply].pv, em.move);
 
                 return SCORE_WIN - ply - offset;
-            }
-            else
-            {
+            } else {
                 --moveCnt;
                 continue;
             }
@@ -729,16 +664,13 @@ template <NodeType NT> Score Thread::vcf(Depth depth, bool rootNode)
         ply -= 2 * ONE_PLY;
 
         // Break once a win move is found
-        if (score > SCORE_WIN_THRE)
-        {
+        if (score > SCORE_WIN_THRE) {
             bestScore = score;
 
-            if (PvNode)
-            {
+            if (PvNode) {
                 assert(ss[ply + 2].pv);
                 update_pv(ss[ply].pv, em.move, b4d, ss[ply + 2].pv);
             }
-
             break;
         }
     }

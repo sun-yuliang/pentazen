@@ -17,8 +17,7 @@
 
 namespace {
 
-void to_upper(std::string &str)
-{
+void to_upper(std::string &str) {
     for (auto &c : str)
         if (isalpha(c))
             c = toupper(c);
@@ -41,8 +40,7 @@ void loop()
     TT.resize(TT_SIZE);
     search_init();
 
-    while (true)
-    {
+    while (true) {
 top:
         std::cin >> cmd;
         to_upper(cmd);
@@ -56,28 +54,22 @@ top:
                 Sleep(1);   // Not a good way
 
         // Piskvork commands
-        if (cmd == "START")
-        {
+        if (cmd == "START") {
             std::cin >> num;
-            if (num != BOARD_SIDE)
-            {
+            if (num != BOARD_SIDE) {
                 sync_cout << "ERROR unsupported size" << sync_endl;
                 goto top;
             }
-
             Threads.reset();
             sync_cout << "OK" << sync_endl;
         }
 
-        else if (cmd == "TURN")
-        {
+        else if (cmd == "TURN") {
             std::cin >> r >> comma >> f;
-            if (!is_ok(move = make_move(r, f)))
-            {
+            if (!is_ok(move = make_move(r, f))) {
                 sync_cout << "ERROR invalid input" << sync_endl;
                 goto top;
             }
-
             Threads.do_move(move);
             Threads.think_and_move();
         }
@@ -85,32 +77,26 @@ top:
         else if (cmd == "BEGIN")
             Threads.think_and_move();
 
-        else if (cmd == "BOARD")
-        {
+        else if (cmd == "BOARD") {
             std::cin >> cmd;
             to_upper(cmd);
 
-            while (cmd != "DONE")
-            {
+            while (cmd != "DONE") {
                 ss.clear();
                 ss << cmd;
                 ss >> r >> comma >> f >> comma >> num;
-                if (!is_ok(move = make_move(r, f)))
-                {
+                if (!is_ok(move = make_move(r, f))) {
                     sync_cout << "ERROR invalid input" << sync_endl;
                     goto top;
                 }
-
                 Threads.do_move(move);
                 std::cin >> cmd;
                 to_upper(cmd);
             }
-
             Threads.think_and_move();
         }
 
-        else if (cmd == "INFO")
-        {
+        else if (cmd == "INFO") {
             // Do not check input range. GUI should ensure that.
             std::cin >> cmd;
             to_upper(cmd);
@@ -124,26 +110,22 @@ top:
             else if (cmd == "TIME_LEFT")
                 std::cin >> Threads.timeLeft;
 
-            else if (cmd == "RULE")
-            {
+            else if (cmd == "RULE") {
                 std::cin >> num;
-                if (BOARD_SIDE > 15 && num != FREESTYLE)
-                {
+                if (BOARD_SIDE > 15 && num != FREESTYLE) {
                     sync_cout << "ERROR unsupported rule for this board size" << sync_endl;
                     goto top;
                 }
                 Threads.set_rule(Rule(num));
             }
 
-            else if (cmd == "HASH_SIZE")
-            {
+            else if (cmd == "HASH_SIZE") {
                 UInt64 kb;
                 std::cin >> kb;
                 TT.resize(kb / 2048);
             }
 
-            else if (cmd == "THREAD_NUM")
-            {
+            else if (cmd == "THREAD_NUM") {
                 std::cin >> num;
                 Threads.set_thread_num(num);
             }
@@ -158,43 +140,36 @@ top:
         else if (cmd == "RECTSTART")
             sync_cout << "ERROR rectangular board is not supported" << sync_endl;
 
-        else if (cmd == "RESTART")
-        {
+        else if (cmd == "RESTART") {
             Threads.reset();
             sync_cout << "OK" << sync_endl;
         }
 
-        else if (cmd == "TAKEBACK")
-        {
+        else if (cmd == "TAKEBACK") {
             Threads.undo_move();
             sync_cout << "OK" << sync_endl;
         }
 
         // Yixin board commands
-        else if (cmd == "YXBOARD")
-        {
+        else if (cmd == "YXBOARD") {
             std::cin >> cmd;
             to_upper(cmd);
 
-            while (cmd != "DONE")
-            {
+            while (cmd != "DONE") {
                 ss.clear();
                 ss << cmd;
                 ss >> r >> comma >> f >> comma >> num;
-                if (!is_ok(move = make_move(r, f)))
-                {
+                if (!is_ok(move = make_move(r, f))) {
                     sync_cout << "ERROR invalid input" << sync_endl;
                     goto top;
                 }
-
                 Threads.do_move(move);
                 std::cin >> cmd;
                 to_upper(cmd);
             }
         }
 
-        else if (cmd == "YXSHOWFORBID")
-        {
+        else if (cmd == "YXSHOWFORBID") {
             sync_cout << "FORBID ";
 
             for (auto m = Move(0); m != MOVE_CAPACITY; ++m)
@@ -204,34 +179,29 @@ top:
             std::cout << "." << sync_endl;
         }
 
-        else if (cmd == "YXHASHCLEAR")
-        {
+        else if (cmd == "YXHASHCLEAR") {
             TT.clear();
             Threads.clear_history();    // Clear TT and histories
         }
 
-        else if (cmd == "YXSHOWINFO")
-        {
+        else if (cmd == "YXSHOWINFO") {
             Threads.yxprotocol = true;
             sync_cout << "MESSAGE INFO MAX_HASH_SIZE 24\n" << "MESSAGE INFO MAX_THREAD_NUM 12" << sync_endl;
         }
 #ifndef NDEBUG
         // Board test commands
-        else if (cmd == "RST")
-        {
+        else if (cmd == "RST") {
             Threads.reset();
             sync_cout << Threads.main()->bd << sync_endl;
         }
 
-        else if (cmd == "D")
-        {
+        else if (cmd == "D") {
             std::cin >> cmd;
             Threads.do_move(cmd);
             sync_cout << Threads.main()->bd << sync_endl;
         }
 
-        else if (cmd == "U")
-        {
+        else if (cmd == "U") {
             Threads.undo_move();
             sync_cout << Threads.main()->bd << sync_endl;
         }

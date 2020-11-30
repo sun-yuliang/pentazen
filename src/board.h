@@ -26,28 +26,25 @@ class Board;
 // encode the dimensions of the array.
 template <typename T, int Size, int... Sizes>
 struct NArray : public std::array<NArray<T, Sizes...>, Size> {
-
     // Fill the array with v
-    void fill(const T &v)
-    {
+    void fill(const T &v) {
         T *p = reinterpret_cast<T*>(this);
         std::fill(p, p + sizeof(*this) / sizeof(T), v);
     }
 };
 
 template <typename T, int Size>
-struct NArray<T, Size> : public std::array<T, Size> { };
+struct NArray<T, Size> : public std::array<T, Size> {};
 
 // Interval struct stores a begin and an end index with some basic functions,
 // working like iterators
 struct Interval {
-
     void init(int bg, int ed) { begin_p = bg; end_p = ed; }
-    int begin() const { return begin_p; }
-    int end() const { return end_p; }
-    int length() const { return end_p - begin_p; }
-    void set_begin(int bg) { begin_p = bg; }
-    void set_end(int ed) { end_p = ed; }
+    int  begin() const        { return begin_p; }
+    int  end() const          { return end_p; }
+    int  length() const       { return end_p - begin_p; }
+    void set_begin(int bg)    { begin_p = bg; }
+    void set_end(int ed)      { end_p = ed; }
 
 private:
     int begin_p;
@@ -56,7 +53,6 @@ private:
 
 // F3Pack class wraps up the necessary information of one F3
 struct F3Pack {
-
     // More than one F3 in a line is not considered
     static constexpr int F4a_SIZE = 2;
     static constexpr int F3d_SIZE = 3;
@@ -69,14 +65,13 @@ struct F3Pack {
     int vind;
 
     F3Pack(Piece p, Move m, Direction d, int ind);
-    bool valid(const Board &bd) const;
+    bool valid() const;
     template <Rule> void update(const Board &bd);
 };
 
 typedef std::vector<F3Pack> F3Packs;
 
-inline F3Pack::F3Pack(Piece p, Move m, Direction d, int ind)
-{
+inline F3Pack::F3Pack(Piece p, Move m, Direction d, int ind) {
     piece = p;
     move = m;
     direction = d;
@@ -85,20 +80,17 @@ inline F3Pack::F3Pack(Piece p, Move m, Direction d, int ind)
     memset(F3d, 0, sizeof(F3d));
 }
 
-inline bool F3Pack::valid(const Board &bd) const
-{
+inline bool F3Pack::valid() const {
     return F4a[0] == MOVE_NONE || F3d[0] == MOVE_NONE ? false : true;
 }
 
-inline bool operator==(const F3Pack &lhs, const F3Pack &rhs)
-{
+inline bool operator==(const F3Pack &lhs, const F3Pack &rhs) {
     return lhs.piece == rhs.piece && lhs.vind == rhs.vind;
 }
 
 // Board class is the most important class, storing all necessary information
 // for board operations in searching and game playing
 class Board {
-
     friend std::ostream &operator<<(std::ostream &os, Board &bd);
     friend struct F3Pack;
     friend class MoveGen;
@@ -185,71 +177,59 @@ private:
 
 std::ostream &operator<<(std::ostream &os, const Board &bd);
 
-inline bool Board::empty() const
-{
+inline bool Board::empty() const {
     return pieceCnt == 0;
 }
 
-inline bool Board::is_empty(Move m) const
-{
+inline bool Board::is_empty(Move m) const {
     return board[m] == EMPTY;
 }
 
-inline Move Board::last_move(int n) const
-{
+inline Move Board::last_move(int n) const {
     assert(pieceCnt >= n);
+
     return pieceList[pieceCnt - n];
 }
 
-inline Move Board::defend_B4() const
-{
+inline Move Board::defend_B4() const {
     return B4dStack[pieceCnt];
 }
 
-inline int Board::index_of(Move m, Direction d) const
-{
+inline int Board::index_of(Move m, Direction d) const {
     return indexOfTable[m][d];
 }
 
-inline int Board::index_on(Move m, Direction d) const
-{
+inline int Board::index_on(Move m, Direction d) const {
     return indexOnTable[m][d];
 }
 
-inline void Board::update_vectorBoard(Move m)
-{
+inline void Board::update_vectorBoard(Move m) {
     for (auto d = Direction(0); d != DIRECTION_NB; ++d)
         set_bit<UInt32>(vectorBoard[sideToMove][index_of(m, d)], index_on(m, d));
 }
 
-inline void Board::restore_vectorBoard(Move m)
-{
+inline void Board::restore_vectorBoard(Move m) {
     for (auto d = Direction(0); d != DIRECTION_NB; ++d)
         reset_bit<UInt32>(vectorBoard[sideToMove][index_of(m, d)], index_on(m, d));
 }
 
-inline int Board::query_vectorBoard(Piece p, int vind, const Interval &itv) const
-{
+inline int Board::query_vectorBoard(Piece p, int vind, const Interval &itv) const {
     return get_bits<UInt32>(vectorBoard[p][vind], itv.begin(), itv.end());
 }
 
-inline bool Board::query_see(Piece p, int vind, int sind, UInt32 mask) const
-{
+inline bool Board::query_see(Piece p, int vind, int sind, UInt32 mask) const {
     return see[p][vind][sind] & mask;
 }
 
-inline int Board::query(Piece p, Material m) const
-{
+inline int Board::query(Piece p, Material m) const {
     return material[pieceCnt][p][m];
 }
 
-inline int Board::query_inc(Piece p, Material m) const
-{
+inline int Board::query_inc(Piece p, Material m) const {
     return materialInc[p][m];
 }
 
-inline int Board::query_vcf(Piece p, Move m) const
-{
+inline int Board::query_vcf(Piece p, Move m) const {
     assert(is_ok(m));
 
     int ret = 0;
@@ -260,8 +240,7 @@ inline int Board::query_vcf(Piece p, Move m) const
     return ret;
 }
 
-template <> inline int Board::query<US, INC>(Piece p, Move m, Material mat) const
-{
+template <> inline int Board::query<US, INC>(Piece p, Move m, Material mat) const {
     assert(is_ok(m));
     assert(C6 <= mat && mat <= B1);
 
@@ -273,8 +252,7 @@ template <> inline int Board::query<US, INC>(Piece p, Move m, Material mat) cons
     return ret;
 }
 
-template <> inline int Board::query<OPP, DEC>(Piece p, Move m, Material mat) const
-{
+template <> inline int Board::query<OPP, DEC>(Piece p, Move m, Material mat) const {
     assert(is_ok(m));
     assert(B4 <= mat && mat <= B1);
 
@@ -287,8 +265,7 @@ template <> inline int Board::query<OPP, DEC>(Piece p, Move m, Material mat) con
 }
 
 // Return see value of the move.
-inline Score Board::see_of(Move m) const
-{
+inline Score Board::see_of(Move m) const {
     Score ret = SCORE_ZERO;
 
     for (auto d = Direction(0); d != DIRECTION_NB; ++d)
@@ -299,8 +276,7 @@ inline Score Board::see_of(Move m) const
 }
 
 // Return static evaluation for side to move
-inline Score Board::evaluate() const
-{
+inline Score Board::evaluate() const {
     if (pieceCnt == 0)
         return SCORE_ZERO;
 
@@ -313,19 +289,16 @@ inline Score Board::evaluate() const
               - score[pieceCnt - 1][oppoToMove] - score[pieceCnt][oppoToMove]) / 2;
 }
 
-inline bool Board::is_quiet() const
-{
+inline bool Board::is_quiet() const {
     return query(BLACK, B4) || query(BLACK, F3)
         || query(WHITE, B4) || query(WHITE, F3) ? false : true;
 }
 
-inline bool Board::is_quiet(Move m) const
-{
+inline bool Board::is_quiet(Move m) const {
     return query<US, INC>(sideToMove, m, B4)
         || query<US, INC>(sideToMove, m, F3) ? false : true;
 }
 
-inline bool Board::contains_null_move() const
-{
+inline bool Board::contains_null_move() const {
     return nullMoveIndex != -1;
 }

@@ -1,23 +1,5 @@
-# object and exe file
-*.o
+.vscode
+bin
 *.exe
-
-# vscode file
-*.vscode
-log
-
-# editplus file
-*.bak
-
-# txt file
-*.txt
-
-# test file
-test
-in*
-out*
-*.in
-*.out
-
-# main table
-maintable*
+*.o
+pattern_*

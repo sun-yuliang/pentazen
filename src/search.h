@@ -19,16 +19,13 @@ typedef NArray<Move, MOVE_CAPACITY> CounterMoveHistory;
 
 // SearchStackElement records information in the search tree
 struct SearchStackElement {
-
     Pv *pv;
     Move killers[2];
 
-    SearchStackElement() : pv(nullptr), killers{MOVE_NONE, MOVE_NONE} { }
+    SearchStackElement() : pv(nullptr), killers{MOVE_NONE, MOVE_NONE} {}
 
-    void update_killers(Move m)
-    {
-        if (killers[0] != m)
-        {
+    void update_killers(Move m) {
+        if (killers[0] != m) {
             killers[1] = killers[0];
             killers[0] = m;
         }
@@ -39,15 +36,13 @@ typedef NArray<SearchStackElement, STACK_SIZE> SearchStack;
 
 // RootExtMove struct is a score-depth-pv triple for root nodes.
 struct RootExtMove {
-
     Score score;
     Depth depth;
     Pv pv;
 
     RootExtMove() : score(SCORE_NONE), depth(DEPTH_ZERO) { pv[0] = MOVE_NONE; }
 
-    void set(Score s, Depth d, const Pv &p)
-    {
+    void set(Score s, Depth d, const Pv &p) {
         score = s;
         depth = d;
         pv = p;

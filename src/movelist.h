@@ -10,7 +10,7 @@
 
 #pragma once
 
-#include <memory.h>
+#include <cstring>
 #include <type_traits>
 
 #include "type.h"
@@ -23,13 +23,11 @@ struct ExtMove {
     Score score;
 };
 
-constexpr inline bool operator<(const ExtMove &lhs, const ExtMove &rhs)
-{
+constexpr inline bool operator<(const ExtMove &lhs, const ExtMove &rhs) {
     return lhs.score < rhs.score;
 }
 
-inline std::ostream &operator<<(std::ostream &os, const ExtMove &em)
-{
+inline std::ostream &operator<<(std::ostream &os, const ExtMove &em) {
     std::cout << "[" << em.move << " " << em.score << "]";
     return os;
 }
@@ -37,7 +35,6 @@ inline std::ostream &operator<<(std::ostream &os, const ExtMove &em)
 // Bitboard struct stores moves using several 64-bit unsigned integers. All
 // methods are of constant time complexity. Random access is not available.
 struct BitBoard {
-
 public:
     BitBoard() { reset(); }
     void reset() { memset(bitboard, 0, sizeof(bitboard)); }
@@ -52,7 +49,6 @@ private:
 // MoveList class is a templated class storing Moves or ExtMoves.
 template <typename T>
 class MoveList {
-
     static_assert(std::is_same<T, Move>::value || std::is_same<T, ExtMove>::value, "T should be Move or ExtMove");
 
 public:
@@ -82,75 +78,64 @@ private:
 };
 
 template <typename T>
-inline MoveList<T>::MoveList(const MoveList<T> &ml)
-{
+inline MoveList<T>::MoveList(const MoveList<T> &ml) {
     memcpy(movelist, ml.movelist, sizeof(movelist));
     offTheEnd = movelist + ml.size();
     bitboard = ml.bitboard;
 }
 
 template <typename T>
-inline MoveList<T> &MoveList<T>::operator=(const MoveList<T> &ml)
-{
+inline MoveList<T> &MoveList<T>::operator=(const MoveList<T> &ml) {
     memcpy(movelist, ml.movelist, sizeof(movelist));
     offTheEnd = movelist + ml.size();
     bitboard = ml.bitboard;
     return *this;
 }
 
-template <typename T> inline void MoveList<T>::reset()
-{
+template <typename T> inline void MoveList<T>::reset() {
     offTheEnd = movelist;
     bitboard.reset();
 }
 
-template <typename T> inline bool MoveList<T>::contains(Move m) const
-{
+template <typename T> inline bool MoveList<T>::contains(Move m) const {
     assert(is_ok(m));
 
     return bitboard.contains(m);
 }
 
-template <> inline void MoveList<Move>::insert(Move m, Score s)
-{
+template <> inline void MoveList<Move>::insert(Move m, Score s) {
     assert(is_ok(m));
+    (void) s;   // Silence warning
 
-    if (!contains(m))
-    {
+    if (!contains(m)) {
         *offTheEnd++ = m;
         bitboard.insert(m);
     }
 }
 
-template <> inline void MoveList<ExtMove>::insert(Move m, Score s)
-{
+template <> inline void MoveList<ExtMove>::insert(Move m, Score s) {
     assert(is_ok(m));
 
-    if (!contains(m))
-    {
+    if (!contains(m)) {
         *offTheEnd++ = {m, s};
         bitboard.insert(m);
     }
 }
 
-template <> inline void MoveList<Move>::remove(Move m)
-{
+template <> inline void MoveList<Move>::remove(Move m) {
     assert(is_ok(m));
 
-    if (contains(m))
-    {
+    if (contains(m)) {
         Move *pos = std::find_if(begin(), end(), [&](const Move &e){ return e == m; });
         *pos = *--offTheEnd;
         bitboard.remove(m);
     }
 }
 
-template <> inline void MoveList<ExtMove>::remove(Move m)
-{
+template <> inline void MoveList<ExtMove>::remove(Move m) {
     assert(is_ok(m));
 
-    if (contains(m))
-    {
+    if (contains(m)) {
         ExtMove *pos = std::find_if(begin(), end(), [&](const ExtMove &e){ return e.move == m; });
         *pos = *--offTheEnd;
         bitboard.remove(m);
@@ -158,8 +143,7 @@ template <> inline void MoveList<ExtMove>::remove(Move m)
 }
 
 template <typename T>
-inline void MoveList<T>::swap(iterator it1, iterator it2)
-{
+inline void MoveList<T>::swap(iterator it1, iterator it2) {
     assert(begin() <= it1 && it1 < end());
     assert(begin() <= it2 && it2 < end());
 
@@ -169,10 +153,8 @@ inline void MoveList<T>::swap(iterator it1, iterator it2)
 }
 
 template <typename T>
-inline std::ostream &operator<<(std::ostream &os, const MoveList<T> &ml)
-{
+inline std::ostream &operator<<(std::ostream &os, const MoveList<T> &ml) {
     for (auto &i : ml)
         std::cout << i << " ";
-
     return os;
 }

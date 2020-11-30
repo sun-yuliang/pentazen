@@ -48,9 +48,6 @@ public:
     iterator begin() { return movelist.begin(); }
     iterator end() { return movelist.end(); }
     iterator current() { return movelist.begin() + picked; }
-    const_iterator begin() const { return movelist.begin(); }
-    const_iterator end() const { return movelist.end(); }
-    const_iterator current() const { return movelist.begin() + picked; }
     int size() const { return movelist.size(); }
 
     template <GenType T> ExtMove generate();
