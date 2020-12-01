@@ -97,8 +97,8 @@ class Board {
 
 public:
     Board();
-    Board(const Board &) = delete;
-    Board &operator=(const Board &) = delete;
+    Board(const Board &bd);
+    Board &operator=(const Board &bd);
 
     // Do and undo move functions
     void do_move(Move m);
@@ -110,7 +110,6 @@ public:
 
     // Other functions
     void reset();
-    void set(Board &bd);
     bool empty() const;
     bool is_empty(Move m) const;
     Move last_move(int n) const;
@@ -302,3 +301,5 @@ inline bool Board::is_quiet(Move m) const {
 inline bool Board::contains_null_move() const {
     return nullMoveIndex != -1;
 }
+
+void board_init();

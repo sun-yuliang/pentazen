@@ -10,80 +10,88 @@
 
 #pragma once
 
+#include <condition_variable>
+#include <mutex>
 #include <thread>
 
 #include "board.h"
 #include "search.h"
 
-// Thread struct keeps together all thread and search related stuff
+// Thread class keeps together thread and search related stuff.
 class Thread {
 public:
-    Thread(size_t n);
+    explicit Thread(size_t n);
     virtual ~Thread();
 
-    void clear_history();
-    void reset_search();
+    void idle_loop();
     void start_searching();
+    void wait_for_search_finished();
 
-    Board bd;
-    bool searching;
-
-protected:
+    void clear_history();
     void update_history(Move m);
     void reset_alphabeta();
-    void print_message();
+    void reset_search();
+    void print_message() const;
 
     virtual void search();
     template <NodeType NT> Score alphabeta(Score alpha, Score beta, Depth depth, bool cautious);
     template <NodeType NT> Score vcf(Depth depth, bool rootNode);
 
-    // Thread stuff
-    std::thread *threadPtr;
-    size_t id;
-
-    // Search data and stacks
+    // Single thread level data members
+    Board bd;
     Depth ply, itDepth;
     Pv rootPv;
     SearchStack ss;
     CounterMoveHistory counterMoves;
-
-    // Search stats and results
     std::vector<RootExtMove> rootBests;
+
+private:
+    // Thread related stuff
+    std::mutex mutex;
+    std::condition_variable cv;
+    size_t idx;
+    bool exit = false, searching = true;    // Set before starting std::thread
+    std::thread stdThread;
 };
 
 // MainThread is a derived struct specific for main thread
-class MainThread : public Thread {
-public:
+struct MainThread : public Thread {
     using Thread::Thread;
-
-private:
     void search() override;
 };
 
-// ThreadPool struct keeps a vector of all threads, with some basic functions.
-// Data members are shared by all threads.
+// ThreadPool struct handles all the threads-related stuff like init, starting,
+// parking and, most importantly, launching a thread. All the access to threads
+// is done through this class.
 struct ThreadPool : public std::vector<Thread*> {
-    ~ThreadPool();
+    ~ThreadPool() { set(0); }
 
     MainThread *main() const { return static_cast<MainThread*>(front()); }
+    Board *board() const { return &(main()->bd); }
 
-    void set_thread_num(size_t n);
+    // Methods for protocol level call
+    void set(size_t n);
+    void clear();
     void clear_history();
     void think_and_move();
 
-    void reset();
     void set_rule(Rule r);
     bool is_empty(Move m) const;
     bool is_foul(Move m) const;
-
+    void do_move(Move m);
     void do_move(int r, int f);
     void do_move(const std::string &str);
-    void do_move(Move m);
     void undo_move();
+    void update_turn_time();
 
-    void update_turn_time_limits();
+    // Data members are shared between all threads
+    Rule rule = FREESTYLE;
+    bool yxprotocol = false;
 
-    // Time limits
+    bool terminate;
+    Depth plyMax;
+    UInt64 nodeCnt;
+
     TimePoint timeoutTurn = 2147483647;
     TimePoint timeoutMatch = 2147483647;
     TimePoint timeLeft = 2147483647;
@@ -93,13 +101,6 @@ struct ThreadPool : public std::vector<Thread*> {
     TimePoint turnTimeMin;
 
     TimeManagement timer;
-
-    // Shared variables
-    Rule rule = FREESTYLE;
-    bool yxprotocol = false;
-    bool terminate;
-    Depth plyMax;
-    UInt64 nodeCnt;
 };
 
 extern ThreadPool Threads;

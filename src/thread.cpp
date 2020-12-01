@@ -13,37 +13,23 @@
 
 ThreadPool Threads;
 
-// Thread constructor initializes some thread-related stuff
-Thread::Thread(size_t n) {
-    threadPtr = nullptr;
-    id = n;
-    searching = false;
+// Thread constructor launches the thread and waits until it goes to sleep
+// in idle_loop(). Note that 'searching' and 'exit' should be already set.
+Thread::Thread(size_t n) : idx(n), stdThread(&Thread::idle_loop, this) {
+    wait_for_search_finished();
 }
 
-// Thread destructor destroys the existing thread
+// Thread destructor wakes up the thread in idle_loop() and waits
+// for its termination. Thread should be already waiting.
 Thread::~Thread() {
-    if (threadPtr != nullptr) {
-        threadPtr->join();
-        delete threadPtr;
-    }
-}
-
-// Thread::start_searching() maintains a thread to search. Always destroy
-// the old thread if exists and allocate a new thread to do the job.
-void Thread::start_searching() {
     assert(!searching);
 
-    // Destroy the existing old thread
-    if (threadPtr != nullptr) {
-        threadPtr->join();
-        delete threadPtr;
-    }
-
-    // Create a new thread to search
-    searching = true;
-    threadPtr = new std::thread(&Thread::search, this);
+    exit = true;
+    start_searching();
+    stdThread.join();
 }
 
+// Thread::clear_history() resets pv and histories
 void Thread::clear_history() {
     for (auto &i : ss) {
         i.pv = nullptr;
@@ -52,83 +38,133 @@ void Thread::clear_history() {
     counterMoves.fill(MOVE_NONE);
 }
 
+// Thread::update_history() updates histories with the move
 void Thread::update_history(Move m) {
+    assert(is_ok(m));
+
     ss[ply].update_killers(m);
 
     if (bd.pieceCnt >= 1)
         counterMoves[bd.last_move(1)] = m;
 }
 
-ThreadPool::~ThreadPool() {
-    set_thread_num(0);
+// Thread::start_searching() wakes up the thread that will start the search
+void Thread::start_searching() {
+    std::lock_guard<std::mutex> lk(mutex);
+    searching = true;
+    cv.notify_one();    // Wake up the thread in idle_loop()
 }
 
-// Thread::clear_history() clears histories for each thread, usually called
-// with TT clear
+// Thread::wait_for_search_finished() blocks on the condition variable
+// until the thread has finished searching.
+void Thread::wait_for_search_finished() {
+    std::unique_lock<std::mutex> lk(mutex);
+    cv.wait(lk, [&]{ return !searching; });
+}
+
+// Thread::idle_loop() is where the thread is parked, blocked on the
+// condition variable, when it has no work to do.
+void Thread::idle_loop() {
+    while (true) {
+        std::unique_lock<std::mutex> lk(mutex);
+        searching = false;
+        cv.notify_one();    // Wake up anyone waiting for search finished
+        cv.wait(lk, [&]{ return searching; });
+
+        if (exit)
+            return;
+
+        lk.unlock();
+
+        search();
+    }
+}
+
+// ThreadPool::set() creates/destroys threads to match the requested number.
+// Created and launched threads will immediately go to sleep in idle_loop.
+void ThreadPool::set(size_t requested) {
+    // destroy any existing thread(s)
+    if (size() > 0) {
+        main()->wait_for_search_finished();
+
+        while (size() > 0)
+            delete back(), pop_back();
+    }
+
+    // create new thread(s)
+    if (requested > 0) {
+        push_back(new MainThread(0));
+
+        while (size() < requested)
+            push_back(new Thread(size()));
+        clear();
+
+        // Sync with main thread
+        Thread *mainThread = front();
+        for (Thread *th : *this)
+            if (th != mainThread)
+                th->bd = mainThread->bd;
+    }
+}
+
+// ThreadPool::clear() resets board and histories for each thread
+void ThreadPool::clear() {
+    for (Thread *th : *this) {
+        th->bd.reset();
+        th->clear_history();
+    }
+}
+
+// ThreadPool::clear_history() clears histories for each thread,
+// usually called with TT clear
 void ThreadPool::clear_history() {
     for (Thread *th : *this)
         th->clear_history();
 }
 
-// ThreadPool::set_thread_num() creates/destroys thread classes to meet the
-// requested thread number
-void ThreadPool::set_thread_num(size_t n) {
-    // Destroy any existing thread class
-    if (size() > 0)
-        while (size() > 0) {
-            delete back();
-            pop_back();
-        }
-
-    // Create new thread classes
-    if (n > 0) {
-        push_back(new MainThread(0));
-
-        while (size() < n)
-            push_back(new Thread(size()));
-    }
-}
-
-// ThreadPool::think_and_move() calls the main thread class to create a new
-// thread for search. In main thread search, other threads will be created.
-// After searching, output the result to GUI and update board in every thread.
+// ThreadPool::think_and_move() wakes up main thread waiting in idle_loop()
+// and returns immediately. Main thread will wake up other threads and start
+// the search. After the search finishes, the move message will be sent.
 void ThreadPool::think_and_move() {
-    assert(size() > 0);
-
-    // Reset timer, stats and update time limits
+    // Reset timer as early as possible
     timer.reset();
-    terminate = false;
-    plyMax = DEPTH_ZERO;
-    nodeCnt = 0;
-    update_turn_time_limits();
+    update_turn_time();
 
     // Reset search for each thread as early as possible
     for (Thread *th : *this)
         th->reset_search();
 
+    terminate = false;
+    plyMax = DEPTH_ZERO;
+    nodeCnt = 0;
+
     main()->start_searching();
 }
 
-void ThreadPool::reset() {
-    for (Thread *th : *this)
-        th->bd.reset();
-}
-
 void ThreadPool::set_rule(Rule r) {
-    // TT records and histories are invalid after rule change so clear them
+    // TT and histories are invalid after rule change
     if (rule != r) {
         TT.clear();
         clear_history();
     }
-    rule = r < 2 ? r : RENJU;
+
+    if (r < 2)
+        rule = r;
+    else if (r == 2 || r == 4)
+        rule = RENJU;
 }
 
 bool ThreadPool::is_empty(Move m) const {
-    return main()->bd.is_empty(m);
+    return board()->is_empty(m);
 }
 
 bool ThreadPool::is_foul(Move m) const {
-    return main()->bd.is_foul(m);
+    return board()->is_foul(m);
+}
+
+void ThreadPool::do_move(Move m) {
+    for (Thread *th : *this)
+        th->bd.do_move(m);
 }
 
 void ThreadPool::do_move(int r, int f) {
@@ -141,22 +177,13 @@ void ThreadPool::do_move(const std::string &str) {
         th->bd.do_move(str);
 }
 
-void ThreadPool::do_move(Move m) {
-    for (Thread *th : *this)
-        th->bd.do_move(m);
-}
-
 void ThreadPool::undo_move() {
     for (Thread *th : *this)
         th->bd.undo_move();
 }
 
-void ThreadPool::update_turn_time_limits() {
-    turnTime = std::min(timeoutMatch / 100, timeoutTurn) - 50;
-    turnTimeMax = std::min(timeoutMatch / 100, timeoutTurn) - 50;
-    turnTimeMin = std::min(timeoutMatch / 100, timeoutTurn) - 50;
-
-    // turnTime = std::max(std::min((timeLeft - 10000) / 7, timeoutTurn) - 50, TimePoint(50));
-    // turnTimeMax = std::max(std::min((timeLeft - 10000) / 7, timeoutTurn) - 50, TimePoint(50));
-    // turnTimeMin = std::max(std::min((timeLeft - 10000) / 60, timeoutTurn) - 50, TimePoint(50));
+void ThreadPool::update_turn_time() {
+    turnTimeMin = std::min(timeoutMatch / 120, timeoutTurn);
+    turnTime    = std::min(timeoutMatch / 120, timeoutTurn);
+    turnTimeMax = std::min(timeoutMatch / 120, timeoutTurn);
 }

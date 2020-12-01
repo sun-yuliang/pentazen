@@ -9,7 +9,6 @@
  */
 
 #include <cmath>
-#include <windows.h>
 
 #include "movegen.h"
 #include "search.h"
@@ -113,13 +112,13 @@ void Thread::reset_search() {
 }
 
 // Thread::print_message() outputs iterative deepening info
-void Thread::print_message() {
+void Thread::print_message() const {
     if (!OUTPUT_MESSAGE)
         return;
 
     assert(!rootBests.empty());
 
-    RootExtMove &rem = rootBests.back();
+    const RootExtMove &rem = rootBests.back();
 
     assert(is_ok(rem.pv[0]));
     assert(is_ok(rem.score));
@@ -213,18 +212,16 @@ void MainThread::search() {
 
     Threads.terminate = true;
 
-    // Wait until all helper threads stop searching
-    for (auto &i : Threads)
-        while (i != Threads.main() && i->searching)
-            Sleep(1);   // Not a good way
+    // Wait until all other threads stop searching
+    for (auto &th : Threads)
+        if (th != this)
+            th->wait_for_search_finished();
 
     // Update the boards in all threads
     Threads.do_move(rootBests.back().pv[0]);
 
     // Output the result
     sync_cout << rank_of(rootBests.back().pv[0]) << "," << file_of(rootBests.back().pv[0]) << sync_endl;
-
-    searching = false;
 }
 
 // Thread::search() is the main iterative deepening loop. It calls alphabeta()
@@ -241,7 +238,7 @@ void Thread::search() {
     while (true) {
         // Distribute search depths across the helper threads
         if (!mainThread) {
-            int i = (id - 1) % 20;
+            int i = (idx - 1) % 20;
             if (((itDepth + SkipPhase[i]) / SkipSize[i]) % 2) {
                 ++itDepth;
                 continue;
@@ -309,7 +306,7 @@ void Thread::search() {
                     print_message();
 
                 // Terminate if we do not have enough time for the next iteration
-                if (Threads.timer.elapsed() > Threads.turnTime * 0.6) {
+                if (Threads.timer.elapsed() > Threads.turnTime * 1.0) {
                     Threads.terminate = true;
                     break;
                 }
@@ -320,12 +317,10 @@ void Thread::search() {
             break;
     }
 
-    assert(rootBests.size() > 0);
-
-    if (mainThread)
+    if (mainThread) {
+        assert(rootBests.size() > 0);
         print_message();
-    else
-        searching = false;
+    }
 }
 
 // Thread::alphabeta() is the search function for both pv and non-pv nodes

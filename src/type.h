@@ -10,20 +10,16 @@
 
 #pragma once
 
+#include <algorithm>
+
+#include "misc.h"
+
 #define ENGINE_NAME    "PentaZen"
 #define ENGINE_VERSION "0.4.0"
 #define ENGINE_AUTHOR  "Sun Yuliang"
 
 #define BOARD_SIDE_EQUALS_15
 // #define BOARD_SIDE_EQUALS_20
-
-#undef max  // Avoid conflict with std::max in VS
-#undef min
-
-#include <algorithm>
-#include <iostream>
-
-#include "misc.h"
 
 // Search and board constants
 constexpr bool OUTPUT_MESSAGE      = 1;
@@ -70,7 +66,6 @@ enum Move : UInt16 {
 };
 
 // BLACK refers to the first move side, not necessary to be black.
-// Same as WHITE.
 enum Piece {
     BLACK      = 0,
     WHITE      = 1,
@@ -203,6 +198,10 @@ ENABLE_ADDITION_OPERATORS_ON(Depth)
 ENABLE_SCALAR_OPERATORS_ON(Score)
 ENABLE_SCALAR_OPERATORS_ON(Depth)
 ENABLE_FLOAT_OPERATORS_ON(Score)
+
+inline std::string engine_info() {
+    return std::string("MESSAGE ") + ENGINE_NAME + " " + ENGINE_VERSION + " by " + ENGINE_AUTHOR;
+}
 
 constexpr int rank_of(Move m) {
     return (m >> BOARD_SIDE_BIT) - BOARD_BOUNDARY;

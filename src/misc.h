@@ -15,6 +15,10 @@
 #include <iostream>
 #include <mutex>
 
+// Avoid conflicts with std::max and std::min in VS
+#undef max
+#undef min
+
 enum SyncCout { IO_LOCK, IO_UNLOCK };
 
 #define sync_cout std::cout << IO_LOCK
