@@ -179,6 +179,19 @@ Board::Board() {
     reset();
 }
 
+Board::Board(const Board &bd) {
+    reset();
+    for (auto i = 0; i != bd.pieceCnt; ++i)
+        do_move(bd.pieceList[i]);
+}
+
+Board &Board::operator=(const Board &bd) {
+    reset();
+    for (auto i = 0; i != bd.pieceCnt; ++i)
+        do_move(bd.pieceList[i]);
+    return *this;
+}
+
 template<>
 void Board::line_update<INC>(Piece p, Move m, Direction d, const Interval &itv) {
     int iof = index_of(m, d);
@@ -560,14 +573,6 @@ void Board::reset() {
             for (Move m = Move(0); m != MOVE_CAPACITY; ++m)
                 if (is_ok(m))
                     line_update<INC>(p, m, ~d, interval[p][index_of(m, ~d)][index_on(m, ~d)]);
-}
-
-// Set the board from another one
-void Board::set(Board& bd) {
-    reset();
-
-    for (auto i = 0; i != bd.pieceCnt; ++i)
-        do_move(bd.pieceList[i]);
 }
 
 // Print the board for test and debug.
