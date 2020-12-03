@@ -64,7 +64,7 @@ class TranspositionTable {
 
 public:
     ~TranspositionTable() { free(mem); }
-    void new_search() { generation8 += 4; } //Lower 2 bits are used by Bound
+    void new_search() { generation8 += 4; } // Lower 2 bits are used by Bound
     TTEntry *probe(const ZobristKey k, bool &found) const;
     void resize(size_t mbSize);
     void clear();

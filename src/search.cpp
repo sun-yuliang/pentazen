@@ -126,18 +126,18 @@ void Thread::print_message() const {
 
     sync_cout << "MESSAGE dep " << rem.depth << "-" << std::max(Threads.plyMax, rem.depth);
 
-      rem.score >  SCORE_WIN_THRE ? std::cout << " sc " << "+V" << SCORE_WIN - rem.score
-    : rem.score < -SCORE_WIN_THRE ? std::cout << " sc " << "-V" << SCORE_WIN + rem.score
+      rem.score >  SCORE_WIN_THRE ? std::cout << " sc " << "+v" << SCORE_WIN - rem.score
+    : rem.score < -SCORE_WIN_THRE ? std::cout << " sc " << "-v" << SCORE_WIN + rem.score
                                   : std::cout << " sc " << rem.score;
 
-      Threads.nodeCnt >= 1000000000000 ? std::cout << " nd " << (Threads.nodeCnt + 1) / 1000000000000 << "t"
-    : Threads.nodeCnt >= 1000000000    ? std::cout << " nd " << (Threads.nodeCnt + 1) / 1000000000 << "g"
-    : Threads.nodeCnt >= 1000000       ? std::cout << " nd " << (Threads.nodeCnt + 1) / 1000000 << "m"
-    : Threads.nodeCnt >= 1000          ? std::cout << " nd " << (Threads.nodeCnt + 1) / 1000 << "k"
-                                       : std::cout << " nd " <<  Threads.nodeCnt + 1;
+      Threads.nodeCnt >= 10000000000000 ? std::cout << " nd " << (Threads.nodeCnt + 1) / 1000000000000 << "t"
+    : Threads.nodeCnt >= 10000000000    ? std::cout << " nd " << (Threads.nodeCnt + 1) / 1000000000 << "g"
+    : Threads.nodeCnt >= 10000000       ? std::cout << " nd " << (Threads.nodeCnt + 1) / 1000000 << "m"
+    : Threads.nodeCnt >= 10000          ? std::cout << " nd " << (Threads.nodeCnt + 1) / 1000 << "k"
+                                        : std::cout << " nd " <<  Threads.nodeCnt + 1;
 
     std::cout << " tm " << Threads.timer.elapsed() + 1;
-    std::cout << " sp " << (Threads.nodeCnt + 1) / (Threads.timer.elapsed() + 1);  // add one to ensure positive
+    std::cout << " sp " << (Threads.nodeCnt + 1) / (Threads.timer.elapsed() + 1);  // add one to avoid divided by 0
 
     if (Threads.yxprotocol && !is_empty(rem.pv)) {
         std::cout << " pv";
@@ -161,12 +161,7 @@ void MainThread::search() {
     int offset;
     bool skipSearch = false;
 
-    if (bd.check_wld_already() != PIECE_NONE) {
-        sync_cout << "0,0" << sync_endl;
-        return;
-    }
-
-    // Make the first move
+    // Check if first move
     if (!skipSearch && bd.empty()) {
         rem.score = SCORE_ZERO;
         rem.depth = ONE_PLY;
@@ -194,14 +189,15 @@ void MainThread::search() {
         }
     }
 
-    // Check if we could skip searching
     if (skipSearch) {
+        // Check if could skip searching
         rootBests.emplace_back(rem);
         print_message();
     } else {
+        // New round of search
         TT.new_search();
 
-        // Start other threads
+        // Start non-main threads
         for (Thread *th : Threads)
             if (th != this)
                 th->start_searching();
@@ -225,8 +221,8 @@ void MainThread::search() {
 }
 
 // Thread::search() is the main iterative deepening loop. It calls alphabeta()
-// repeatedly with increasing depth until the designated thinking time has been
-// consumed, or the maximum search depth is reached.
+// repeatedly with increasing depth until the allocated thinking time has been
+// consumed, the user stops the search, or the maximum search depth is reached.
 void Thread::search() {
     RootExtMove rem;
     Score score;
@@ -480,7 +476,6 @@ template <NodeType NT> Score Thread::alphabeta(Score alpha, Score beta, Depth de
     }
 
 moves_loop:
-
     Move cm = bd.pieceCnt >= 1 ? counterMoves[bd.last_move(1)] : MOVE_NONE;
     MoveGen mg(&bd, MAIN_TT, ttMove, false, ss[ply].killers, cm);
 
