@@ -10,11 +10,11 @@
 
 #pragma once
 
-#include <string>
-
 #include "type.h"
 
-extern int MatTable[MAT_TABLE_SIZE][MATERIAL_NB];
+#include <string>
+
+extern int MatTable[MAT_TABLE_SIZE][MATERIAL_NUM];
 
 // Line class contains line info and functions to judge materials
 class Line {
@@ -29,12 +29,13 @@ public:
     void set(const std::string &str);
     void set(uint32_t ind, int len);
 
-    int size() const;
+    int  size() const;
     bool is_empty(int pos) const;
     void fill(int pos);
     void take(int pos);
-    int index() const;
-    template <Rule r> int judge(Material m) const;
+    int  index() const;
+    template <Rule r>
+    int  judge(Material m) const;
     bool judge_promotion(Material m, int pos) const;
 
 private:
@@ -42,10 +43,14 @@ private:
     int end() const;
     int lookup(Material m) const;
     int piece_avail() const;
-    template <Rule r> bool judge_C6() const;
-    template <Rule r> bool judge_C5() const;
-    template <Rule r> int judge_F4() const;
-    template <Rule r> int judge_F3() const;
+    template <Rule r>
+    bool judge_C6() const;
+    template <Rule r>
+    bool judge_C5() const;
+    template <Rule r>
+    int judge_F4() const;
+    template <Rule r>
+    int judge_F3() const;
 };
 
 std::ostream &operator<<(std::ostream &os, const Line &l);

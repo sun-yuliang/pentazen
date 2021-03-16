@@ -13,7 +13,7 @@
 #include <iostream>
 
 // Global material table
-int MatTable[MAT_TABLE_SIZE][MATERIAL_NB];
+int MatTable[MAT_TABLE_SIZE][MATERIAL_NUM];
 
 namespace {
 
@@ -21,7 +21,8 @@ namespace {
 void output_to_c_header_file() {
     Line line;
 
-    std::cout << "#include <stdint.h>" << std::endl << std::endl;
+    std::cout << "#include <stdint.h>" << std::endl
+              << std::endl;
     std::cout << "static uint32_t Pattern[" << MAT_TABLE_SIZE << "][" << MAX_LINE_LEN + 1 << "] = {";
 
     for (auto i = 0; i <= MAX_LINE_LEN; ++i)
@@ -49,7 +50,7 @@ int main() {
     // for (auto i = 0; i != (1 << MAX_LINE_LEN); ++i) {
     //     line.set(i, MAX_LINE_LEN);
     //     std::cout << line << " ";
-    //     for (auto m = 0; m != MATERIAL_NB; ++m)
+    //     for (auto m = 0; m != MATERIAL_NUM; ++m)
     //         std::cout << MatTable[line.index()][m] << " ";
     //     std::cout << std::endl;
     // }

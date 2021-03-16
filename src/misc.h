@@ -19,10 +19,12 @@
 #undef max
 #undef min
 
-enum SyncCout { IO_LOCK, IO_UNLOCK };
+enum SyncCout { IO_LOCK,
+                IO_UNLOCK };
 
 #define sync_cout std::cout << IO_LOCK
-#define sync_endl std::endl << IO_UNLOCK
+#define sync_endl std::endl \
+                      << IO_UNLOCK
 
 // Serialize access to std::cout to avoid multiple threads writing at the same time
 inline std::ostream &operator<<(std::ostream &os, SyncCout sc) {
@@ -37,22 +39,27 @@ inline std::ostream &operator<<(std::ostream &os, SyncCout sc) {
     return os;
 }
 
-typedef std::chrono::milliseconds::rep TimePoint;    // a value in ms
+typedef std::chrono::milliseconds::rep TimePoint; // a value in ms
 
 static_assert(sizeof(TimePoint) == sizeof(int64_t), "TimePoint should be 64 bits");
 
 inline TimePoint now() {
-    return std::chrono::duration_cast<std::chrono::milliseconds>
-          (std::chrono::steady_clock::now().time_since_epoch()).count();
+    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 
 // TimeManagement class for time management
 class TimeManagement {
 public:
-    TimeManagement() { reset(); }
+    TimeManagement() {
+        reset();
+    }
 
-    void reset() { startTime = now(); }
-    TimePoint elapsed() { return now() - startTime; }
+    void reset() {
+        startTime = now();
+    }
+    TimePoint elapsed() {
+        return now() - startTime;
+    }
 
 private:
     TimePoint startTime;
@@ -79,6 +86,12 @@ class PRNG {
     }
 
 public:
-    PRNG(uint64_t seed) : s(seed) { assert(seed); }
-    template <typename T> T rand() { return T(rand64()); }
+    PRNG(uint64_t seed)
+        : s(seed) {
+        assert(seed);
+    }
+    template <typename T>
+    T rand() {
+        return T(rand64());
+    }
 };

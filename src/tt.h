@@ -10,9 +10,9 @@
 
 #pragma once
 
-#include <cstring>
-
 #include "type.h"
+
+#include <cstring>
 
 #pragma pack(push, 2)
 
@@ -24,11 +24,21 @@
 // bound type    2 bit
 // depth         8 bit
 struct TTEntry {
-    UInt32 zkey() const { return zkey32; }
-    Move   move() const { return move16; }
-    Score score() const { return score16; }
-    Bound bound() const { return Bound(genBound8 & 0x3); }
-    Depth depth() const { return depth8; }
+    UInt32 zkey() const {
+        return zkey32;
+    }
+    Move move() const {
+        return move16;
+    }
+    Score score() const {
+        return score16;
+    }
+    Bound bound() const {
+        return Bound(genBound8 & 0x3);
+    }
+    Depth depth() const {
+        return depth8;
+    }
 
     void save(ZobristKey k, Move m, Score sc, Bound b, Depth d);
 
@@ -52,22 +62,26 @@ static_assert(sizeof(TTEntry) == 10, "TT entry should be 10 bytes");
 // divide the size of a cache line for best performance, as the cacheline is
 // prefetched when possible.
 class TranspositionTable {
-    static constexpr int ClusterSize = 3;
+    static constexpr int ClusterSize   = 3;
     static constexpr int CacheLineSize = 64;
 
     struct Cluster {
         TTEntry entry[ClusterSize];
-        char padding[2];    // Align to a divisor of the cache line size
+        char    padding[2]; // Align to a divisor of the cache line size
     };
 
     static_assert(sizeof(Cluster) == 32, "Unexpected Cluster size");
 
 public:
-    ~TranspositionTable() { free(mem); }
-    void new_search() { generation8 += 4; } // Lower 2 bits are used by Bound
+    ~TranspositionTable() {
+        free(mem);
+    }
+    void new_search() {
+        generation8 += 4;
+    } // Lower 2 bits are used by Bound
     TTEntry *probe(const ZobristKey k, bool &found) const;
-    void resize(size_t mbSize);
-    void clear();
+    void     resize(size_t mbSize);
+    void     clear();
 
     // The 32 lowest order bits of the key are used to get the index of cluster
     TTEntry *first_entry(ZobristKey k) const {
@@ -77,10 +91,10 @@ public:
 private:
     friend struct TTEntry;
 
-    size_t clusterCount;
+    size_t   clusterCount;
     Cluster *table;
-    void *mem;
-    UInt8 generation8;  // Size must not bigger than TTEntry::genBound8
+    void *   mem;
+    UInt8    generation8; // Size must not bigger than TTEntry::genBound8
 };
 
 extern TranspositionTable TT;
