@@ -8,11 +8,12 @@
  * PentaZen, a Gomoku/Renju playing engine developed by Sun Yuliang.
  */
 
-#include <sstream>
-
 #include "protocol.h"
+
 #include "thread.h"
 #include "tt.h"
+
+#include <sstream>
 
 namespace {
 
@@ -24,13 +25,12 @@ void to_upper(std::string &str) {
 
 } // namespace
 
-void loop()
-{
-    std::string cmd, sub_cmd;
+void loop() {
+    std::string       cmd, sub_cmd;
     std::stringstream ss;
-    Move move;
-    int num, r, f;
-    char comma;
+    Move              move;
+    int               num, r, f;
+    char              comma;
 
     // Startup
     search_init();
@@ -41,7 +41,7 @@ void loop()
     sync_cout << engine_info() << sync_endl;
 
     while (true) {
-top:
+    top:
         std::cin >> cmd;
         to_upper(cmd);
 
@@ -90,20 +90,17 @@ top:
                 size_t kb;
                 std::cin >> kb;
                 TT.resize(kb / 1024);
-            }
-            else if (sub_cmd == "RULE") {
+            } else if (sub_cmd == "RULE") {
                 std::cin >> num;
                 if (BOARD_SIDE == 20 && num != FREESTYLE) {
                     sync_cout << "ERROR unsupported rule for this board size" << sync_endl;
                     goto top;
                 }
                 Threads.set_rule(Rule(num));
-            }
-            else if (sub_cmd == "THREAD_NUM") {
+            } else if (sub_cmd == "THREAD_NUM") {
                 std::cin >> num;
                 Threads.set(num);
-            }
-            else if (sub_cmd == "TIME_LEFT")
+            } else if (sub_cmd == "TIME_LEFT")
                 std::cin >> Threads.timeLeft;
 
             else if (sub_cmd == "TIMEOUT_MATCH")
@@ -117,7 +114,7 @@ top:
             sync_cout << "ERROR unsupported size" << sync_endl;
 
         else if (cmd == "RESTART") {
-            Threads.clear();
+            Threads.reset();
             sync_cout << "OK" << sync_endl;
         }
 
@@ -127,7 +124,7 @@ top:
                 sync_cout << "ERROR unsupported size" << sync_endl;
                 goto top;
             }
-            Threads.clear();
+            Threads.reset();
             sync_cout << "OK" << sync_endl;
         }
 
@@ -148,7 +145,7 @@ top:
 
         else if (cmd == "YXHASHCLEAR") {
             TT.clear();
-            Threads.clear_history();    // Clear histories as well
+            Threads.clear_history(); // Clear histories as well
         }
 
         else if (cmd == "YXSHOWFORBID") {
@@ -163,7 +160,8 @@ top:
 
         else if (cmd == "YXSHOWINFO") {
             Threads.yxprotocol = true;
-            sync_cout << "MESSAGE INFO MAX_HASH_SIZE 24\n" << "MESSAGE INFO MAX_THREAD_NUM 16" << sync_endl;
+            sync_cout << "MESSAGE INFO MAX_HASH_SIZE 24\n"
+                      << "MESSAGE INFO MAX_THREAD_NUM 16" << sync_endl;
         }
     }
 }

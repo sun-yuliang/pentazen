@@ -20,7 +20,7 @@ namespace {
 // Return the occurrence times of s in str
 int num_of(const std::string &str, const std::string &s) {
     std::string::size_type pos = 0;
-    int cnt = 0;
+    int                    cnt = 0;
 
     while ((pos = str.find(s, pos)) != std::string::npos) {
         ++pos;
@@ -47,7 +47,7 @@ void Line::set(uint32_t ind, int len) {
     lstr.clear();
 
     for (auto i = len - 1; i >= 0; --i)
-        ind & (1u << i) ? lstr.append("1") : lstr.append("0");
+        ind &(1u << i) ? lstr.append("1") : lstr.append("0");
 }
 
 // Return the material table index
@@ -87,31 +87,34 @@ int Line::end() const {
 int Line::piece_avail() const {
     int ret = pop_cnt(lstr);
 
-    for (auto i = C6; i != MATERIAL_NB; ++i)
+    for (auto i = C6; i != MATERIAL_NUM; ++i)
         ret -= MatTable[index()][i] * piece_req_of(i);
 
     return std::max(ret, 0);
 }
 
-template <> bool Line::judge_C6<FREESTYLE>() const {
+template <>
+bool Line::judge_C6<FREESTYLE>() const {
     return 0;
 }
 
-template <> bool Line::judge_C5<FREESTYLE>() const {
+template <>
+bool Line::judge_C5<FREESTYLE>() const {
     return num_of(lstr, "11111");
 }
 
-template <> int Line::judge_F4<FREESTYLE>() const {
+template <>
+int Line::judge_F4<FREESTYLE>() const {
     return num_of(lstr, "011110");
 }
 
-template <> int Line::judge_F3<FREESTYLE>() const {
+template <>
+int Line::judge_F3<FREESTYLE>() const {
     std::string::size_type tmp, pos = 0;
-    int ret = 0;
+    int                    ret = 0;
 
     while (static_cast<int>(pos) < size()) {
-        tmp = std::min({lstr.find("001110", pos), lstr.find("010110", pos),
-                        lstr.find("011010", pos), lstr.find("011100", pos)});
+        tmp = std::min({lstr.find("001110", pos), lstr.find("010110", pos), lstr.find("011010", pos), lstr.find("011100", pos)});
 
         if (tmp == std::string::npos)
             break;
@@ -122,40 +125,37 @@ template <> int Line::judge_F3<FREESTYLE>() const {
     return ret;
 }
 
-template <> bool Line::judge_C6<STANDARD>() const {
+template <>
+bool Line::judge_C6<STANDARD>() const {
     return num_of(lstr, "111111");
 }
 
-template <> bool Line::judge_C5<STANDARD>() const {
-    return size() < 6 ? num_of(lstr, "11111")
-                      : num_of(lstr.substr(0, 6), "111110")
-                      + num_of(lstr, "0111110")
-                      + num_of(lstr.substr(size() - 6, 6), "011111");
+template <>
+bool Line::judge_C5<STANDARD>() const {
+    return size() < 6 ? num_of(lstr, "11111") : num_of(lstr.substr(0, 6), "111110") + num_of(lstr, "0111110") + num_of(lstr.substr(size() - 6, 6), "011111");
 }
 
-template <> int Line::judge_F4<STANDARD>() const {
-    return size() < 7 ? num_of(lstr, "011110")
-                      : num_of(lstr.substr(0, 7), "0111100")
-                      + num_of(lstr, "00111100")
-                      + num_of(lstr.substr(size() - 7, 7), "0011110");
+template <>
+int Line::judge_F4<STANDARD>() const {
+    return size() < 7 ? num_of(lstr, "011110") : num_of(lstr.substr(0, 7), "0111100") + num_of(lstr, "00111100") + num_of(lstr.substr(size() - 7, 7), "0011110");
 }
 
-template <> int Line::judge_F3<STANDARD>() const {
+template <>
+int Line::judge_F3<STANDARD>() const {
     if (size() <= 5)
-        return 0;   // this is necessary
+        return 0; // this is necessary
 
     if (size() == 6)
         if (lstr == "001110" || lstr == "010110" || lstr == "011010" || lstr == "011100")
             return 1;
 
     std::string::size_type tmp, pos = 0;
-    int ret = 0;
+    int                    ret = 0;
 
     std::string str = "0" + lstr + "0";
 
     while (static_cast<int>(pos) < size()) {
-        tmp = std::min({str.find("00011100", pos), str.find("00101100", pos),
-                        str.find("00110100", pos), str.find("00111000", pos)});
+        tmp = std::min({str.find("00011100", pos), str.find("00101100", pos), str.find("00110100", pos), str.find("00111000", pos)});
 
         if (tmp == std::string::npos)
             break;
@@ -196,7 +196,8 @@ bool Line::judge_promotion(Material m, int pos) const {
 }
 
 // Return the number of material m in the line
-template <Rule r> int Line::judge(Material m) const {
+template <Rule r>
+int Line::judge(Material m) const {
     int ret = 0, pa = piece_avail();
 
     // Return if there are not enough pieces for material m
@@ -217,11 +218,11 @@ template <Rule r> int Line::judge(Material m) const {
 
     else {
         // Boundary for different material
-        int b = m == B4 ? 1
-              : m == B3 ? 2
-              : m == F2 ? 2
-              : m == B2 ? 3
-              : m == F1 ? 3 : 4;
+        int b = m == B4 ? 1 : m == B3 ? 2 :
+                          m == F2     ? 2 :
+                          m == B2     ? 3 :
+                          m == F1     ? 3 :
+                                        4;
 
         // Judge by counting promotion positions
         for (auto i = std::max(start() - b, 0); i <= std::min(end() + b, size() - 1); ++i)
@@ -230,21 +231,21 @@ template <Rule r> int Line::judge(Material m) const {
     }
 
     // Transform ret to actual material number
-    switch(m) {
-        case B4:
-        case B3:
-        case B2:
-        case B1:
-            ret = ret < 5 - piece_req_of(m) ? 0 : ceil(ret / (5.0 - piece_req_of(m)));
-            break;
-        case F2:
-            ret = ret < 2 ? 0 : ceil(ret / 4.0);
-            break;
-        case F1:
-            ret = ret < 3 ? 0 : ceil(ret / 6.0);
-            break;
-        default:
-            break;
+    switch (m) {
+    case B4:
+    case B3:
+    case B2:
+    case B1:
+        ret = ret < 5 - piece_req_of(m) ? 0 : ceil(ret / (5.0 - piece_req_of(m)));
+        break;
+    case F2:
+        ret = ret < 2 ? 0 : ceil(ret / 4.0);
+        break;
+    case F1:
+        ret = ret < 3 ? 0 : ceil(ret / 6.0);
+        break;
+    default:
+        break;
     }
 
     // Restrict the return value according to avaliable pieces
@@ -254,10 +255,11 @@ template <Rule r> int Line::judge(Material m) const {
 namespace {
 
 // Generate part of the table, of the same line length
-template <Rule r> void generate(int len) {
+template <Rule r>
+void generate(int len) {
     Line line;
 
-    for (auto m = C6; m != MATERIAL_NB; ++m)
+    for (auto m = C6; m != MATERIAL_NUM; ++m)
         for (auto i = 0; i != (1 << len); ++i) {
             line.set(i, len);
             MatTable[line.index()][m] = line.judge<r>(m);
@@ -301,7 +303,8 @@ uint32_t merged_material_info(const Line &line) {
 skip:
     // This message should not be printed.
     if (cnt > 8)
-        std::cerr << "material capacity is too small\n" << line << std::endl;
+        std::cerr << "material capacity is too small\n"
+                  << line << std::endl;
 
     // Fill with material none
     while (cnt < 8)
@@ -318,60 +321,86 @@ uint32_t merged_position_info(const Line &line, const int pos) {
     if (!line.is_empty(pos))
         return 0;
 
-    Line tmp = line;
-    Line left(line.lstr.substr(0, pos));
-    Line right(line.lstr.substr(pos + 1, line.size() - 1 - pos));
+    Line     tmp = line;
+    Line     left(line.lstr.substr(0, pos));
+    Line     right(line.lstr.substr(pos + 1, line.size() - 1 - pos));
     uint32_t ret = 0;
 
     tmp.fill(pos);
 
     // Promotion caused by filling my piece
-    if (lookup(tmp, C6) > lookup(line, C6)) ret |= 1u << 0;
-    if (lookup(tmp, C5) > lookup(line, C5)) ret |= 1u << 1;
-    if (lookup(tmp, F4) > lookup(line, F4)) ret |= 1u << 2;
-    if (lookup(tmp, B4) > lookup(line, B4)) ret |= 1u << 3;
-    if (lookup(tmp, F3) > lookup(line, F3)) ret |= 1u << 4;
-    if (lookup(tmp, B3) > lookup(line, B3)) ret |= 1u << 5;
-    if (lookup(tmp, F2) > lookup(line, F2)) ret |= 1u << 6;
-    if (lookup(tmp, B2) > lookup(line, B2)) ret |= 1u << 7;
-    if (lookup(tmp, F1) > lookup(line, F1)) ret |= 1u << 8;
-    if (lookup(tmp, B1) > lookup(line, B1)) ret |= 1u << 9;
+    if (lookup(tmp, C6) > lookup(line, C6))
+        ret |= 1u << 0;
+    if (lookup(tmp, C5) > lookup(line, C5))
+        ret |= 1u << 1;
+    if (lookup(tmp, F4) > lookup(line, F4))
+        ret |= 1u << 2;
+    if (lookup(tmp, B4) > lookup(line, B4))
+        ret |= 1u << 3;
+    if (lookup(tmp, F3) > lookup(line, F3))
+        ret |= 1u << 4;
+    if (lookup(tmp, B3) > lookup(line, B3))
+        ret |= 1u << 5;
+    if (lookup(tmp, F2) > lookup(line, F2))
+        ret |= 1u << 6;
+    if (lookup(tmp, B2) > lookup(line, B2))
+        ret |= 1u << 7;
+    if (lookup(tmp, F1) > lookup(line, F1))
+        ret |= 1u << 8;
+    if (lookup(tmp, B1) > lookup(line, B1))
+        ret |= 1u << 9;
 
     // Demotion caused by filling my piece
-    if (lookup(tmp, B4) < lookup(line, B4)) ret |= 1u << 10;
-    if (lookup(tmp, F3) < lookup(line, F3)) ret |= 1u << 11;
-    if (lookup(tmp, B3) < lookup(line, B3)) ret |= 1u << 12;
-    if (lookup(tmp, F2) < lookup(line, F2)) ret |= 1u << 13;
-    if (lookup(tmp, B2) < lookup(line, B2)) ret |= 1u << 14;
-    if (lookup(tmp, F1) < lookup(line, F1)) ret |= 1u << 15;
-    if (lookup(tmp, B1) < lookup(line, B1)) ret |= 1u << 16;
+    if (lookup(tmp, B4) < lookup(line, B4))
+        ret |= 1u << 10;
+    if (lookup(tmp, F3) < lookup(line, F3))
+        ret |= 1u << 11;
+    if (lookup(tmp, B3) < lookup(line, B3))
+        ret |= 1u << 12;
+    if (lookup(tmp, F2) < lookup(line, F2))
+        ret |= 1u << 13;
+    if (lookup(tmp, B2) < lookup(line, B2))
+        ret |= 1u << 14;
+    if (lookup(tmp, F1) < lookup(line, F1))
+        ret |= 1u << 15;
+    if (lookup(tmp, B1) < lookup(line, B1))
+        ret |= 1u << 16;
 
     // Promotion caused by filling opposite piece
-    if (lookup(left, B4) + lookup(right, B4) > lookup(line, B4)) ret |= 1u << 17;
-    if (lookup(left, F3) + lookup(right, F3) > lookup(line, F3)) ret |= 1u << 18;
-    if (lookup(left, B3) + lookup(right, B3) > lookup(line, B3)) ret |= 1u << 19;
-    if (lookup(left, F2) + lookup(right, F2) > lookup(line, F2)) ret |= 1u << 20;
-    if (lookup(left, B2) + lookup(right, B2) > lookup(line, B2)) ret |= 1u << 21;
-    if (lookup(left, F1) + lookup(right, F1) > lookup(line, F1)) ret |= 1u << 22;
-    if (lookup(left, B1) + lookup(right, B1) > lookup(line, B1)) ret |= 1u << 23;
+    if (lookup(left, B4) + lookup(right, B4) > lookup(line, B4))
+        ret |= 1u << 17;
+    if (lookup(left, F3) + lookup(right, F3) > lookup(line, F3))
+        ret |= 1u << 18;
+    if (lookup(left, B3) + lookup(right, B3) > lookup(line, B3))
+        ret |= 1u << 19;
+    if (lookup(left, F2) + lookup(right, F2) > lookup(line, F2))
+        ret |= 1u << 20;
+    if (lookup(left, B2) + lookup(right, B2) > lookup(line, B2))
+        ret |= 1u << 21;
+    if (lookup(left, F1) + lookup(right, F1) > lookup(line, F1))
+        ret |= 1u << 22;
+    if (lookup(left, B1) + lookup(right, B1) > lookup(line, B1))
+        ret |= 1u << 23;
 
     // Demotion caused by filling opposite piece
-    if (lookup(left, B4) + lookup(right, B4) < lookup(line, B4)) ret |= 1u << 24;
-    if (lookup(left, F3) + lookup(right, F3) < lookup(line, F3)) ret |= 1u << 25;
-    if (lookup(left, B3) + lookup(right, B3) < lookup(line, B3)) ret |= 1u << 26;
-    if (lookup(left, F2) + lookup(right, F2) < lookup(line, F2)) ret |= 1u << 27;
-    if (lookup(left, B2) + lookup(right, B2) < lookup(line, B2)) ret |= 1u << 28;
-    if (lookup(left, F1) + lookup(right, F1) < lookup(line, F1)) ret |= 1u << 29;
-    if (lookup(left, B1) + lookup(right, B1) < lookup(line, B1)) ret |= 1u << 30;
+    if (lookup(left, B4) + lookup(right, B4) < lookup(line, B4))
+        ret |= 1u << 24;
+    if (lookup(left, F3) + lookup(right, F3) < lookup(line, F3))
+        ret |= 1u << 25;
+    if (lookup(left, B3) + lookup(right, B3) < lookup(line, B3))
+        ret |= 1u << 26;
+    if (lookup(left, F2) + lookup(right, F2) < lookup(line, F2))
+        ret |= 1u << 27;
+    if (lookup(left, B2) + lookup(right, B2) < lookup(line, B2))
+        ret |= 1u << 28;
+    if (lookup(left, F1) + lookup(right, F1) < lookup(line, F1))
+        ret |= 1u << 29;
+    if (lookup(left, B1) + lookup(right, B1) < lookup(line, B1))
+        ret |= 1u << 30;
 
     // XXX_X X_XXX for VCF
     if (ret & 8 && line.size() >= 7)
-        if (   (2 <= pos && pos <= line.size() - 4 && line.lstr.substr(pos - 2, 6) == "000110")
-            || (3 <= pos && pos <= line.size() - 3 && line.lstr.substr(pos - 3, 6) == "001010")
-            || (4 <= pos && pos <= line.size() - 2 && line.lstr.substr(pos - 4, 6) == "001100")
-            || (1 <= pos && pos <= line.size() - 5 && line.lstr.substr(pos - 1, 6) == "001100")
-            || (2 <= pos && pos <= line.size() - 4 && line.lstr.substr(pos - 2, 6) == "010100")
-            || (3 <= pos && pos <= line.size() - 3 && line.lstr.substr(pos - 3, 6) == "011000"))
+        if ((2 <= pos && pos <= line.size() - 4 && line.lstr.substr(pos - 2, 6) == "000110") || (3 <= pos && pos <= line.size() - 3 && line.lstr.substr(pos - 3, 6) == "001010") || (4 <= pos && pos <= line.size() - 2 && line.lstr.substr(pos - 4, 6) == "001100") || (1 <= pos && pos <= line.size() - 5 && line.lstr.substr(pos - 1, 6) == "001100") || (2 <= pos && pos <= line.size() - 4 && line.lstr.substr(pos - 2, 6) == "010100") || (3 <= pos && pos <= line.size() - 3 && line.lstr.substr(pos - 3, 6) == "011000"))
             ret |= 1u << 31;
 
     return ret;

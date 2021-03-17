@@ -10,7 +10,7 @@
 
 #include "tt.h"
 
-TranspositionTable TT;  // Our global transposition table
+TranspositionTable TT; // Our global transposition table
 
 // TTEntry::save() populates the TTEntry with a new node's data, possibly
 // overwriting an old position. Update is not atomic and can be racy.
@@ -18,7 +18,7 @@ void TTEntry::save(ZobristKey k, Move m, Score sc, Bound b, Depth d) {
     ZobristKey upper32 = k >> 32;
 
     // Perserve any existing move for the same position
-    if (m || upper32!= zkey32)
+    if (m || upper32 != zkey32)
         move16 = m;
 
     // Overwrite less valuable entries
@@ -43,7 +43,7 @@ void TranspositionTable::resize(size_t mbSize) {
         return;
     }
 
-    table = (Cluster*)((uintptr_t(mem) + CacheLineSize - 1) & ~(CacheLineSize - 1));
+    table = (Cluster *)((uintptr_t(mem) + CacheLineSize - 1) & ~(CacheLineSize - 1));
     clear();
 }
 
@@ -69,14 +69,13 @@ TTEntry *TranspositionTable::probe(const ZobristKey key, bool &found) const {
         }
 
     // Find an entry to be replaced according to the replacement strategy
-    TTEntry* replace = tte;
+    TTEntry *replace = tte;
     for (auto i = 1; i < ClusterSize; ++i)
         // Due to our packed storage format for generation and its cyclic
         // nature we add 259 (256 is the modulus plus 3 to keep the lowest
         // two bound bits from affecting the result) to calculate the entry
         // age correctly even after generation8 overflows into the next cycle.
-        if (  replace->depth8 - ((259 + generation8 - replace->genBound8) & 0xFC) * 2
-            >   tte[i].depth8 - ((259 + generation8 -   tte[i].genBound8) & 0xFC) * 2)
+        if (replace->depth8 - ((259 + generation8 - replace->genBound8) & 0xFC) * 2 > tte[i].depth8 - ((259 + generation8 - tte[i].genBound8) & 0xFC) * 2)
             replace = &tte[i];
 
     return found = false, replace;

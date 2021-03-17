@@ -10,13 +10,13 @@
 
 #pragma once
 
-#include <algorithm>
-
 #include "misc.h"
 
-#define ENGINE_NAME    "PentaZen"
+#include <algorithm>
+
+#define ENGINE_NAME "PentaZen"
 #define ENGINE_VERSION "0.4.1"
-#define ENGINE_AUTHOR  "Sun Yuliang"
+#define ENGINE_AUTHOR "Sun Yuliang"
 
 #define BOARD_SIDE_EQUALS_15
 // #define BOARD_SIDE_EQUALS_20
@@ -26,18 +26,18 @@ constexpr bool OUTPUT_MESSAGE      = 1;
 constexpr int  MIN_ITERATIVE_DEPTH = 1;
 constexpr int  MAX_ITERATIVE_DEPTH = 126;
 #ifdef BOARD_SIDE_EQUALS_20
-constexpr int  BOARD_SIDE          = 20;
-constexpr int  TT_SIZE             = 128;
+constexpr int BOARD_SIDE = 20;
+constexpr int TT_SIZE    = 128;
 #endif
 #ifdef BOARD_SIDE_EQUALS_15
-constexpr int  BOARD_SIDE          = 15;
-constexpr int  TT_SIZE             = 256;
+constexpr int BOARD_SIDE = 15;
+constexpr int TT_SIZE    = 256;
 #endif
-constexpr int  BOARD_SIDE_BIT      = 5;
-constexpr int  BOARD_SIDE_CAPACITY = 1 << BOARD_SIDE_BIT;
-constexpr int  BOARD_BOUNDARY      = 4;
-constexpr int  STACK_SIZE          = BOARD_SIDE * BOARD_SIDE + 1;
-constexpr int  VECTOR_SIZE         = BOARD_SIDE * 6 - 2;
+constexpr int BOARD_SIDE_BIT      = 5;
+constexpr int BOARD_SIDE_CAPACITY = 1 << BOARD_SIDE_BIT;
+constexpr int BOARD_BOUNDARY      = 4;
+constexpr int STACK_SIZE          = BOARD_SIDE * BOARD_SIDE + 1;
+constexpr int VECTOR_SIZE         = BOARD_SIDE * 6 - 2;
 
 typedef int8_t   Int8;
 typedef int16_t  Int16;
@@ -60,7 +60,7 @@ enum Rule {
 };
 
 enum Move : UInt16 {
-    MOVE_NONE     = 0,  // must be 0
+    MOVE_NONE     = 0, // must be 0
     MOVE_SIZE     = BOARD_SIDE * BOARD_SIDE,
     MOVE_CAPACITY = BOARD_SIDE_CAPACITY * BOARD_SIDE_CAPACITY
 };
@@ -69,7 +69,7 @@ enum Move : UInt16 {
 enum Piece {
     BLACK      = 0,
     WHITE      = 1,
-    PIECE_NB   = 2,
+    PIECE_NUM  = 2,
     EMPTY      = 2,
     PIECE_OUT  = 3,
     PIECE_DRAW = 4,
@@ -81,7 +81,7 @@ enum Direction {
     D_ADIAG,
     D_FILE,
     D_MDIAG,
-    DIRECTION_NB = 4
+    DIRECTION_NUM = 4
 };
 
 enum Material {
@@ -95,29 +95,36 @@ enum Material {
     B2,
     F1,
     B1,
-    MATERIAL_NB   = 10,
+    MATERIAL_NUM  = 10,
     MATERIAL_NONE = 15
 };
 
 enum Score : Int16 {
-    SCORE_ZERO       = 0,
-    SCORE_DRAW       = 0,
-    SCORE_WIN        = 32000,
-    SCORE_INF        = 32001,
-    SCORE_NONE       = 32002,
-    SCORE_WIN_THRE   = SCORE_WIN - STACK_SIZE,
+    SCORE_ZERO          = 0,
+    SCORE_DRAW          = 0,
+    SCORE_WIN           = 32000,
+    SCORE_INF           = 32001,
+    SCORE_NONE          = 32002,
+    SCORE_WIN_THRESHOLD = SCORE_WIN - STACK_SIZE,
 
     SEE_THRESHOLD    = 12,
     DEFEND_F3_BONUS  = 1024,
     REFUTATION_BONUS = 1536,
 
-    B4Score = 364,      B4SeeScore = 2048,
-    F3Score = 364,      F3SeeScore = 2048,
-    B3Score = 102,      B3SeeScore = 256,
-    F2Score = 102,      F2SeeScore = 256,
-    B2Score = 21,       B2SeeScore = 16,
-    F1Score = 23,       F1SeeScore = 16,
-    B1Score = 4,        B1SeeScore = 1
+    B4Score    = 364,
+    B4SeeScore = 2048,
+    F3Score    = 364,
+    F3SeeScore = 2048,
+    B3Score    = 102,
+    B3SeeScore = 256,
+    F2Score    = 102,
+    F2SeeScore = 256,
+    B2Score    = 21,
+    B2SeeScore = 16,
+    F1Score    = 23,
+    F1SeeScore = 16,
+    B1Score    = 4,
+    B1SeeScore = 1
 };
 
 enum Bound : UInt8 {
@@ -133,61 +140,119 @@ enum Depth : Int8 {
     DEPTH_ITERATIVE_MIN = MIN_ITERATIVE_DEPTH,
     DEPTH_ITERATIVE_MAX = MAX_ITERATIVE_DEPTH,
     DEPTH_MAX           = 126,
-    DEPTH_NB            = 127
+    DEPTH_NUM           = 127
 };
 
 constexpr int D[4] = {
-    1,                            // right
-    (1 << BOARD_SIDE_BIT) - 1,    // down left
-    (1 << BOARD_SIDE_BIT),        // down
-    (1 << BOARD_SIDE_BIT) + 1,    // down right
+    1,                         // right
+    (1 << BOARD_SIDE_BIT) - 1, // down left
+    (1 << BOARD_SIDE_BIT),     // down
+    (1 << BOARD_SIDE_BIT) + 1, // down right
 };
 
 constexpr int N2[16] = {
-    -D[3] - D[3], -D[2] - D[2], -D[1] - D[1],
-          - D[3],       - D[2],       - D[1],
-    -D[0] - D[0], -D[0] , D[0],  D[0] + D[0],
-            D[1],         D[2],         D[3],
-     D[1] + D[1],  D[2] + D[2],  D[3] + D[3]
-};
+    -D[3] - D[3], -D[2] - D[2], -D[1] - D[1], -D[3], -D[2], -D[1], -D[0] - D[0], -D[0], D[0], D[0] + D[0], D[1], D[2], D[3], D[1] + D[1], D[2] + D[2], D[3] + D[3]};
 
 constexpr int N4[32] = {
-    -D[3] - D[3] - D[3] - D[3], -D[2] - D[2] - D[2] - D[2], -D[1] - D[1] - D[1] - D[1],
-          - D[3] - D[3] - D[3],       - D[2] - D[2] - D[2],       - D[1] - D[1] - D[1],
-                 - D[3] - D[3],              - D[2] - D[2],              - D[1] - D[1],
-                        - D[3],                     - D[2],                     - D[1],
-    -D[0] - D[0] - D[0] - D[0], -D[0] - D[0] - D[0], -D[0] - D[0], -D[0],  D[0],  D[0] + D[0],  D[0] + D[0] + D[0], D[0] + D[0] + D[0] + D[0],
-                          D[1],                       D[2],                       D[3],
-                   D[1] + D[1],                D[2] + D[2],                D[3] + D[3],
-            D[1] + D[1] + D[1],         D[2] + D[2] + D[2],         D[3] + D[3] + D[3],
-     D[1] + D[1] + D[1] + D[1],  D[2] + D[2] + D[2] + D[2],  D[3] + D[3] + D[3] + D[3],
+    -D[3] - D[3] - D[3] - D[3],
+    -D[2] - D[2] - D[2] - D[2],
+    -D[1] - D[1] - D[1] - D[1],
+    -D[3] - D[3] - D[3],
+    -D[2] - D[2] - D[2],
+    -D[1] - D[1] - D[1],
+    -D[3] - D[3],
+    -D[2] - D[2],
+    -D[1] - D[1],
+    -D[3],
+    -D[2],
+    -D[1],
+    -D[0] - D[0] - D[0] - D[0],
+    -D[0] - D[0] - D[0],
+    -D[0] - D[0],
+    -D[0],
+    D[0],
+    D[0] + D[0],
+    D[0] + D[0] + D[0],
+    D[0] + D[0] + D[0] + D[0],
+    D[1],
+    D[2],
+    D[3],
+    D[1] + D[1],
+    D[2] + D[2],
+    D[3] + D[3],
+    D[1] + D[1] + D[1],
+    D[2] + D[2] + D[2],
+    D[3] + D[3] + D[3],
+    D[1] + D[1] + D[1] + D[1],
+    D[2] + D[2] + D[2] + D[2],
+    D[3] + D[3] + D[3] + D[3],
 };
 
-#define ENABLE_ADDITION_OPERATORS_ON(T)                                                                         \
-constexpr T operator+(T d1, T d2) { return static_cast<T>(static_cast<int>(d1) + static_cast<int>(d2)); }       \
-constexpr T operator-(T d1, T d2) { return static_cast<T>(static_cast<int>(d1) - static_cast<int>(d2)); }       \
-constexpr T operator+(T d, int i) { return static_cast<T>(static_cast<int>(d) + i); }                           \
-constexpr T operator-(T d, int i) { return static_cast<T>(static_cast<int>(d) - i); }                           \
-constexpr T operator-(T d)        { return static_cast<T>(-static_cast<int>(d)); }                              \
-inline T &operator+=(T &d1, T d2) { return d1 = d1 + d2; }                                                      \
-inline T &operator-=(T &d1, T d2) { return d1 = d1 - d2; }                                                      \
-inline T &operator+=(T &d, int i) { return d = d + i; }                                                         \
-inline T &operator-=(T &d, int i) { return d = d - i; }                                                         \
-inline T &operator++(T &d)        { return d = d + 1; }                                                         \
-inline T &operator--(T &d)        { return d = d - 1; }
+#define ENABLE_ADDITION_OPERATORS_ON(T)                                     \
+    constexpr T operator+(T d1, T d2) {                                     \
+        return static_cast<T>(static_cast<int>(d1) + static_cast<int>(d2)); \
+    }                                                                       \
+    constexpr T operator-(T d1, T d2) {                                     \
+        return static_cast<T>(static_cast<int>(d1) - static_cast<int>(d2)); \
+    }                                                                       \
+    constexpr T operator+(T d, int i) {                                     \
+        return static_cast<T>(static_cast<int>(d) + i);                     \
+    }                                                                       \
+    constexpr T operator-(T d, int i) {                                     \
+        return static_cast<T>(static_cast<int>(d) - i);                     \
+    }                                                                       \
+    constexpr T operator-(T d) {                                            \
+        return static_cast<T>(-static_cast<int>(d));                        \
+    }                                                                       \
+    inline T &operator+=(T &d1, T d2) {                                     \
+        return d1 = d1 + d2;                                                \
+    }                                                                       \
+    inline T &operator-=(T &d1, T d2) {                                     \
+        return d1 = d1 - d2;                                                \
+    }                                                                       \
+    inline T &operator+=(T &d, int i) {                                     \
+        return d = d + i;                                                   \
+    }                                                                       \
+    inline T &operator-=(T &d, int i) {                                     \
+        return d = d - i;                                                   \
+    }                                                                       \
+    inline T &operator++(T &d) {                                            \
+        return d = d + 1;                                                   \
+    }                                                                       \
+    inline T &operator--(T &d) {                                            \
+        return d = d - 1;                                                   \
+    }
 
-#define ENABLE_SCALAR_OPERATORS_ON(T)                                                                           \
-constexpr T operator*(T d, int i) { return static_cast<T>(static_cast<int>(d) * i); }                           \
-constexpr T operator*(int i, T d) { return static_cast<T>(static_cast<int>(d) * i); }                           \
-constexpr T operator/(T d, int i) { return static_cast<T>(static_cast<int>(d) / i); }                           \
-inline T &operator*=(T &d, int i) { return d = d * i; }                                                         \
-inline T &operator/=(T &d, int i) { return d = d / i; }
+#define ENABLE_SCALAR_OPERATORS_ON(T)                   \
+    constexpr T operator*(T d, int i) {                 \
+        return static_cast<T>(static_cast<int>(d) * i); \
+    }                                                   \
+    constexpr T operator*(int i, T d) {                 \
+        return static_cast<T>(static_cast<int>(d) * i); \
+    }                                                   \
+    constexpr T operator/(T d, int i) {                 \
+        return static_cast<T>(static_cast<int>(d) / i); \
+    }                                                   \
+    inline T &operator*=(T &d, int i) {                 \
+        return d = d * i;                               \
+    }                                                   \
+    inline T &operator/=(T &d, int i) {                 \
+        return d = d / i;                               \
+    }
 
-#define ENABLE_FLOAT_OPERATORS_ON(T)                                                                            \
-constexpr T operator*(T d, double i) { return static_cast<T>(static_cast<int>(static_cast<double>(d) * i)); }   \
-constexpr T operator/(T d, double i) { return static_cast<T>(static_cast<int>(static_cast<double>(d) / i)); }   \
-inline T &operator*=(T &d, double i) { return d = d * i; }                                                      \
-inline T &operator/=(T &d, double i) { return d = d / i; }
+#define ENABLE_FLOAT_OPERATORS_ON(T)                                         \
+    constexpr T operator*(T d, double i) {                                   \
+        return static_cast<T>(static_cast<int>(static_cast<double>(d) * i)); \
+    }                                                                        \
+    constexpr T operator/(T d, double i) {                                   \
+        return static_cast<T>(static_cast<int>(static_cast<double>(d) / i)); \
+    }                                                                        \
+    inline T &operator*=(T &d, double i) {                                   \
+        return d = d * i;                                                    \
+    }                                                                        \
+    inline T &operator/=(T &d, double i) {                                   \
+        return d = d / i;                                                    \
+    }
 
 ENABLE_ADDITION_OPERATORS_ON(Move)
 ENABLE_ADDITION_OPERATORS_ON(Piece)
@@ -224,49 +289,50 @@ constexpr Piece operator~(Piece c) {
 }
 
 constexpr Direction operator~(Direction d) {
-    return d == D_RANK  ? D_FILE
-         : d == D_FILE  ? D_RANK
-         : d == D_MDIAG ? D_ADIAG
-         : d == D_ADIAG ? D_MDIAG : DIRECTION_NB;
+    return d == D_RANK ? D_FILE : d == D_FILE ? D_RANK :
+                              d == D_MDIAG    ? D_ADIAG :
+                              d == D_ADIAG    ? D_MDIAG :
+                                                DIRECTION_NUM;
 }
 
 constexpr bool is_ok(Move m) {
-    return 0 <= rank_of(m) && rank_of(m) < BOARD_SIDE
-        && 0 <= file_of(m) && file_of(m) < BOARD_SIDE;
+    return 0 <= rank_of(m) && rank_of(m) < BOARD_SIDE && 0 <= file_of(m) && file_of(m) < BOARD_SIDE;
 }
 
 constexpr bool is_ok(Score s) {
     return -SCORE_INF < s && s < SCORE_INF;
 }
 
-template <typename T> inline void set_bit(T &a, int ind) {
+template <typename T>
+inline void set_bit(T &a, int ind) {
     a |= 1u << ind;
 }
 
-template <typename T> inline void reset_bit(T &a, int ind) {
+template <typename T>
+inline void reset_bit(T &a, int ind) {
     a &= ~(1u << ind);
 }
 
-template <typename T> inline T get_bits(T a, int begin, int end) {
+template <typename T>
+inline T get_bits(T a, int begin, int end) {
     return (a >> begin) & ((1u << (end - begin)) - 1);
 }
 
 inline std::ostream &operator<<(std::ostream &os, Move m) {
-    m != MOVE_NONE ? std::cout << char('a' + file_of(m)) << BOARD_SIDE - rank_of(m)
-                   : std::cout << "NONE";
+    m != MOVE_NONE ? std::cout << char('a' + file_of(m)) << BOARD_SIDE - rank_of(m) : std::cout << "NONE";
     return os;
 }
 
 inline std::ostream &operator<<(std::ostream &os, const Piece p) {
-    std::cout << (p == BLACK ? "BLACK"
-                : p == WHITE ? "WHITE" : "ERROR");
+    std::cout << (p == BLACK ? "BLACK" : p == WHITE ? "WHITE" :
+                                                      "ERROR_PIECE");
     return os;
 }
 
 inline std::ostream &operator<<(std::ostream &os, const Direction d) {
-    std::cout << (d == D_RANK  ? "RANK"
-                : d == D_FILE  ? "FILE"
-                : d == D_MDIAG ? "MDIAG"
-                : d == D_ADIAG ? "ADIAG" : "ERROR");
+    std::cout << (d == D_RANK ? "RANK" : d == D_FILE ? "FILE" :
+                                     d == D_MDIAG    ? "MDIAG" :
+                                     d == D_ADIAG    ? "ADIAG" :
+                                                       "ERROR_DIRECTION");
     return os;
 }

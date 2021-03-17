@@ -9,13 +9,15 @@
  */
 
 #include "thread.h"
+
 #include "tt.h"
 
 ThreadPool Threads;
 
 // Thread constructor launches the thread and waits until it goes to sleep
 // in idle_loop(). Note that 'searching' and 'exit' should be already set.
-Thread::Thread(size_t n) : idx(n), stdThread(&Thread::idle_loop, this) {
+Thread::Thread(size_t n)
+    : idx(n), stdThread(&Thread::idle_loop, this) {
     wait_for_search_finished();
 }
 
@@ -32,7 +34,7 @@ Thread::~Thread() {
 // Thread::clear_history() resets pv and histories
 void Thread::clear_history() {
     for (auto &i : ss) {
-        i.pv = nullptr;
+        i.pv         = nullptr;
         i.killers[0] = i.killers[1] = MOVE_NONE;
     }
     counterMoves.fill(MOVE_NONE);
@@ -52,14 +54,14 @@ void Thread::update_history(Move m) {
 void Thread::start_searching() {
     std::lock_guard<std::mutex> lk(mutex);
     searching = true;
-    cv.notify_one();    // Wake up the thread in idle_loop()
+    cv.notify_one(); // Wake up the thread in idle_loop()
 }
 
 // Thread::wait_for_search_finished() blocks on the condition variable
 // until the thread has finished searching.
 void Thread::wait_for_search_finished() {
     std::unique_lock<std::mutex> lk(mutex);
-    cv.wait(lk, [&]{ return !searching; });
+    cv.wait(lk, [&] { return !searching; });
 }
 
 // Thread::idle_loop() is where the thread is parked, blocked on the
@@ -68,8 +70,8 @@ void Thread::idle_loop() {
     while (true) {
         std::unique_lock<std::mutex> lk(mutex);
         searching = false;
-        cv.notify_one();    // Wake up anyone waiting for search finished
-        cv.wait(lk, [&]{ return searching; });
+        cv.notify_one(); // Wake up anyone waiting for search finished
+        cv.wait(lk, [&] { return searching; });
 
         if (exit)
             return;
@@ -97,7 +99,7 @@ void ThreadPool::set(size_t requested) {
 
         while (size() < requested)
             push_back(new Thread(size()));
-        clear();
+        reset();
 
         // Sync with main thread
         Thread *mainThread = front();
@@ -107,8 +109,8 @@ void ThreadPool::set(size_t requested) {
     }
 }
 
-// ThreadPool::clear() resets board and histories for each thread
-void ThreadPool::clear() {
+// ThreadPool::reset() resets board and histories for each thread
+void ThreadPool::reset() {
     for (Thread *th : *this) {
         th->bd.reset();
         th->clear_history();
@@ -135,8 +137,8 @@ void ThreadPool::think_and_move() {
         th->reset_search();
 
     terminate = false;
-    plyMax = DEPTH_ZERO;
-    nodeCnt = 0;
+    plyMax    = DEPTH_ZERO;
+    nodeCnt   = 0;
 
     main()->start_searching();
 }

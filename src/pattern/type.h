@@ -13,14 +13,14 @@
 enum Rule {
     FREESTYLE,
     STANDARD,
-    RULE_NB = 2
+    RULE_NUM = 2
 };
 
 // Change for different rules and board sizes
-constexpr Rule TARGET_RULE   = STANDARD;
-constexpr int MIN_LINE_LEN   = 5;
-constexpr int MAX_LINE_LEN   = 15;
-constexpr int MAT_TABLE_SIZE = 1 << (MAX_LINE_LEN + 1);
+constexpr Rule TARGET_RULE    = STANDARD;
+constexpr int  MIN_LINE_LEN   = 5;
+constexpr int  MAX_LINE_LEN   = 15;
+constexpr int  MAT_TABLE_SIZE = 1 << (MAX_LINE_LEN + 1);
 
 enum Material {
     C6,
@@ -33,7 +33,7 @@ enum Material {
     B2,
     F1,
     B1,
-    MATERIAL_NB = 10,
+    MATERIAL_NUM  = 10,
     MATERIAL_NONE = 15, // set 0xff
 };
 
@@ -78,7 +78,7 @@ constexpr int piece_req_of(Material m) {
 
 // Return true if m1 is prior to m2
 inline bool prior_to(Material m1, Material m2) {
-    return m2 - m1 >= 2 ? true
-         : m2 - m1 <= 0 ? false
-         : m1 & 1       ? false : true;
+    return m2 - m1 >= 2 ? true : m2 - m1 <= 0 ? false :
+                             m1 & 1           ? false :
+                                                true;
 }

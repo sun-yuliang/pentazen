@@ -8,38 +8,55 @@
  * PentaZen, a Gomoku/Renju playing engine developed by Sun Yuliang.
  */
 
+#include "board.h"
+
+#include "thread.h"
+
 #include <iomanip>
 #include <string>
 
-#include "board.h"
-#include "thread.h"
-
 #ifdef BOARD_SIDE_EQUALS_20
-#include "pattern_20f.h"
+#    include "pattern_20f.h"
 #endif
 
 #ifdef BOARD_SIDE_EQUALS_15
-#include "pattern_15f.h"
+#    include "pattern_15f.h"
 #endif
 
 #include "pattern_15s.h"
 
-NArray<int,   MOVE_CAPACITY,    DIRECTION_NB> Board::indexOfTable;
-NArray<int,   MOVE_CAPACITY,    DIRECTION_NB> Board::indexOnTable;
-NArray<Score, 16384>                          Board::seeTable;
+NArray<int, MOVE_CAPACITY, DIRECTION_NUM> Board::indexOfTable;
+NArray<int, MOVE_CAPACITY, DIRECTION_NUM> Board::indexOnTable;
+NArray<Score, 16384>                      Board::seeTable;
 
 namespace {
 
-ZobristKey Zobrists[PIECE_NB][MOVE_CAPACITY];
+ZobristKey Zobrists[PIECE_NUM][MOVE_CAPACITY];
 
-constexpr Score ScoreHelper[MATERIAL_NB] = {
-    SCORE_ZERO, SCORE_ZERO, SCORE_ZERO, B4Score, F3Score,
-    B3Score, F2Score, B2Score, F1Score, B1Score,
+constexpr Score ScoreHelper[MATERIAL_NUM] = {
+    SCORE_ZERO,
+    SCORE_ZERO,
+    SCORE_ZERO,
+    B4Score,
+    F3Score,
+    B3Score,
+    F2Score,
+    B2Score,
+    F1Score,
+    B1Score,
 };
 
-constexpr Score SeeHelper[MATERIAL_NB] = {
-    SCORE_ZERO, SCORE_ZERO, SCORE_ZERO, B4SeeScore, F3SeeScore,
-    B3SeeScore, F2SeeScore, B2SeeScore, F1SeeScore, B1SeeScore,
+constexpr Score SeeHelper[MATERIAL_NUM] = {
+    SCORE_ZERO,
+    SCORE_ZERO,
+    SCORE_ZERO,
+    B4SeeScore,
+    F3SeeScore,
+    B3SeeScore,
+    F2SeeScore,
+    B2SeeScore,
+    F1SeeScore,
+    B1SeeScore,
 };
 
 // Helper functions
@@ -57,13 +74,13 @@ Move end_of(Move m, Direction d) {
 
 int mdiag_of(Move m) {
     Move s = start_of(m, D_MDIAG);
-    int r = rank_of(s);
+    int  r = rank_of(s);
     return r == 0 ? file_of(s) : r + BOARD_SIDE - 1;
 }
 
 int adiag_of(Move m) {
     Move s = start_of(m, D_ADIAG);
-    int r = rank_of(s);
+    int  r = rank_of(s);
     return r == 0 ? file_of(s) : r + BOARD_SIDE - 1;
 }
 
@@ -86,23 +103,24 @@ int adiag_index_on(Move m) {
 }
 
 int index_of_helper(Move m, Direction d) {
-    return d == D_RANK ? rank_of(m)
-         : d == D_FILE ? file_of(m) + BOARD_SIDE
-         : d == D_MDIAG ? mdiag_of(m) + BOARD_SIDE * 2
-         : d == D_ADIAG ? adiag_of(m) + BOARD_SIDE * 4 - 1 : 0;
+    return d == D_RANK ? rank_of(m) : d == D_FILE ? file_of(m) + BOARD_SIDE :
+                                  d == D_MDIAG    ? mdiag_of(m) + BOARD_SIDE * 2 :
+                                  d == D_ADIAG    ? adiag_of(m) + BOARD_SIDE * 4 - 1 :
+                                                    0;
 }
 
 int index_on_helper(Move m, Direction d) {
-    return d == D_RANK ? file_of(m)
-         : d == D_FILE ? rank_of(m)
-         : d == D_MDIAG ? mdiag_index_on(m)
-         : d == D_ADIAG ? adiag_index_on(m) : 0;
+    return d == D_RANK ? file_of(m) : d == D_FILE ? rank_of(m) :
+                                  d == D_MDIAG    ? mdiag_index_on(m) :
+                                  d == D_ADIAG    ? adiag_index_on(m) :
+                                                    0;
 }
 
 } // namespace
 
 // F3 pack update function
-template <Rule r> void F3Pack::update(const Board &bd) {
+template <Rule r>
+void F3Pack::update(const Board &bd) {
     int ind1 = 0, ind2 = 0;
 
     memset(F4a, 0, sizeof(F4a));
@@ -110,18 +128,17 @@ template <Rule r> void F3Pack::update(const Board &bd) {
 
     for (auto m = move - D[direction] * 4; m <= move + D[direction] * 4; m += D[direction])
         if (bd.is_empty(m)) {
-            if (   ind1 < F3Pack::F4a_SIZE
-                && bd.query<US, INC>(piece, m, F4) > 0)
+            if (ind1 < F3Pack::F4a_SIZE && bd.query<US, INC>(piece, m, F4) > 0)
                 F4a[ind1++] = m;
 
-            if (   ind2 < F3Pack::F3d_SIZE
-                && bd.query<OPP, DEC>(~piece, m, F3) > 0)
+            if (ind2 < F3Pack::F3d_SIZE && bd.query<OPP, DEC>(~piece, m, F3) > 0)
                 F3d[ind2++] = m;
         }
 }
 
 // F3 pack update function for black in renju rule
-template <> void F3Pack::update<RENJU>(const Board &bd) {
+template <>
+void F3Pack::update<RENJU>(const Board &bd) {
     int ind1 = 0, ind2 = 0;
 
     memset(F4a, 0, sizeof(F4a));
@@ -129,11 +146,7 @@ template <> void F3Pack::update<RENJU>(const Board &bd) {
 
     for (auto m = move - D[direction] * 4; m <= move + D[direction] * 4; m += D[direction])
         if (bd.is_empty(m)) {
-            if (   ind1 < F3Pack::F4a_SIZE
-                && bd.query<US, INC>(piece, m, C6) == 0
-                && bd.query<US, INC>(piece, m, F4) == 1
-                && bd.query<US, INC>(piece, m, B4) == 0
-                && bd.query<US, INC>(piece, m, F3) <= 1)
+            if (ind1 < F3Pack::F4a_SIZE && bd.query<US, INC>(piece, m, C6) == 0 && bd.query<US, INC>(piece, m, F4) == 1 && bd.query<US, INC>(piece, m, B4) == 0 && bd.query<US, INC>(piece, m, F3) <= 1)
                 F4a[ind1++] = m;
 
             if (ind2 < F3Pack::F3d_SIZE && bd.query<OPP, DEC>(~piece, m, F3) > 0)
@@ -145,7 +158,7 @@ Board::Board() {
     // Calculate index of and index on table. They must be generated at first
     // or some other tables will not be initialized correctly.
     for (auto m = Move(0); m != MOVE_CAPACITY; ++m)
-        for (auto d = Direction(0); d != DIRECTION_NB; ++d)
+        for (auto d = Direction(0); d != DIRECTION_NUM; ++d)
             if (is_ok(m)) {
                 indexOfTable[m][d] = index_of_helper(m, d);
                 indexOnTable[m][d] = index_on_helper(m, d);
@@ -171,7 +184,7 @@ Board::Board() {
 
     // Generate Zobrists table
     PRNG rng(1070372);
-    for (auto i = 0; i != PIECE_NB; ++i)
+    for (auto i = 0; i != PIECE_NUM; ++i)
         for (auto j = 0; j != MOVE_CAPACITY; ++j)
             Zobrists[i][j] = rng.rand<UInt64>();
 
@@ -192,7 +205,7 @@ Board &Board::operator=(const Board &bd) {
     return *this;
 }
 
-template<>
+template <>
 void Board::line_update<INC>(Piece p, Move m, Direction d, const Interval &itv) {
     int iof = index_of(m, d);
     int ion = index_on(m, d);
@@ -205,13 +218,11 @@ void Board::line_update<INC>(Piece p, Move m, Direction d, const Interval &itv) 
     }
 
     // Get main table entry pointer
-    const UInt32 *ptr =  (Threads.rule == FREESTYLE || (Threads.rule == RENJU && p == WHITE))
-                        ? Pattern_f[query_vectorBoard(p, iof, itv) + (1 << itv.length()) - 1]
-                        : Pattern_s[query_vectorBoard(p, iof, itv) + (1 << itv.length()) - 1];
+    const UInt32 *ptr = (Threads.rule == FREESTYLE || (Threads.rule == RENJU && p == WHITE)) ? Pattern_f[query_vectorBoard(p, iof, itv) + (1 << itv.length()) - 1] : Pattern_s[query_vectorBoard(p, iof, itv) + (1 << itv.length()) - 1];
 
     F3Pack pack(p, m, d, iof);
-    bool formF3 = false;
-    int ind1 = 0, ind2 = 0;
+    bool   formF3 = false;
+    int    ind1 = 0, ind2 = 0;
 
     // The first element contains merged material info
     UInt32 ele = *ptr++, mat;
@@ -262,7 +273,7 @@ void Board::line_update<INC>(Piece p, Move m, Direction d, const Interval &itv) 
         }
 }
 
-template<>
+template <>
 void Board::line_update<DEC>(Piece p, Move m, Direction d, const Interval &itv) {
     // Nothing to do if interval length is smaller than 5
     if (itv.length() < 5)
@@ -275,9 +286,7 @@ void Board::line_update<DEC>(Piece p, Move m, Direction d, const Interval &itv) 
         return;
 
     // Get main table entry pointer
-    const UInt32 *ptr =  (Threads.rule == FREESTYLE || (Threads.rule == RENJU && p == WHITE))
-                        ? Pattern_f[tmp + (1 << itv.length()) - 1]
-                        : Pattern_s[tmp + (1 << itv.length()) - 1];
+    const UInt32 *ptr = (Threads.rule == FREESTYLE || (Threads.rule == RENJU && p == WHITE)) ? Pattern_f[tmp + (1 << itv.length()) - 1] : Pattern_s[tmp + (1 << itv.length()) - 1];
 
     // The first element contains merged material info
     UInt32 ele = *ptr, mat;
@@ -291,13 +300,12 @@ void Board::line_update<DEC>(Piece p, Move m, Direction d, const Interval &itv) 
 }
 
 void Board::F3Packs_update() {
-    Int16 F3cnt[PIECE_NB] = { 0, 0 };
-    auto it = F3Stack[pieceCnt].begin();
+    Int16 F3cnt[PIECE_NUM] = {0, 0};
+    auto  it               = F3Stack[pieceCnt].begin();
 
     while (it != F3Stack[pieceCnt].end()) {
         // Update each F3 pack
-        Threads.rule == RENJU && it->piece == BLACK ? it->update<RENJU>(*this)
-                                                    : it->update<FREESTYLE>(*this);
+        Threads.rule == RENJU && it->piece == BLACK ? it->update<RENJU>(*this) : it->update<FREESTYLE>(*this);
 
         // Erase if not valid after update
         if (!it->valid())
@@ -307,11 +315,11 @@ void Board::F3Packs_update() {
     }
 
     // Re-update F3 in material
-    for (auto p = Piece(0); p != PIECE_NB; ++p)
+    for (auto p = Piece(0); p != PIECE_NUM; ++p)
         material[pieceCnt][p][F3] = F3cnt[p];
 
     // Re-update F3 in materialInc
-    for (auto p = Piece(0); p != PIECE_NB; ++p)
+    for (auto p = Piece(0); p != PIECE_NUM; ++p)
         materialInc[p][F3] = material[pieceCnt][p][F3] - material[pieceCnt - 1][p][F3];
 }
 
@@ -319,28 +327,28 @@ void Board::update_material_see(Move m) {
     // Reset materialInc. Make material array, score array, F3 stack and B4d stack grow.
     materialInc.fill(0);
     material[pieceCnt] = material[pieceCnt - 1];
-    score[pieceCnt] = score[pieceCnt - 1];
-    F3Stack[pieceCnt] = F3Stack[pieceCnt - 1];
+    score[pieceCnt]    = score[pieceCnt - 1];
+    F3Stack[pieceCnt]  = F3Stack[pieceCnt - 1];
     B4dStack[pieceCnt] = B4dStack[pieceCnt - 1];
 
     // Save related see array elements in see stack for restoring
-    for (auto p = Piece(0); p != PIECE_NB; ++p)
-        for (auto d = Direction(0); d != DIRECTION_NB; ++d)
+    for (auto p = Piece(0); p != PIECE_NUM; ++p)
+        for (auto d = Direction(0); d != DIRECTION_NUM; ++d)
             seeStack[pieceCnt - 1][p][d] = see[p][index_of(m, d)];
 
     // Substract old info on four directions
-    for (auto p = Piece(0); p != PIECE_NB; ++p)
-        for (auto d = Direction(0); d != DIRECTION_NB; ++d)
+    for (auto p = Piece(0); p != PIECE_NUM; ++p)
+        for (auto d = Direction(0); d != DIRECTION_NUM; ++d)
             line_update<DEC>(p, m, d, interval[p][index_of(m, d)][index_on(m, d)]);
 
     // Update vector board
     update_vectorBoard(m);
 
-    int iof, ion;
+    int      iof, ion;
     Interval tmpitv;
 
     // Update line info on four directions
-    for (auto d = Direction(0); d != DIRECTION_NB; ++d) {
+    for (auto d = Direction(0); d != DIRECTION_NUM; ++d) {
         iof = index_of(m, d);
         ion = index_on(m, d);
 
@@ -354,8 +362,8 @@ void Board::update_material_see(Move m) {
     }
 
     // Add materialInc to material
-    for (auto p = Piece(0); p != PIECE_NB; ++p)
-        for (auto i = Material(0); i != MATERIAL_NB; ++i)
+    for (auto p = Piece(0); p != PIECE_NUM; ++p)
+        for (auto i = Material(0); i != MATERIAL_NUM; ++i)
             material[pieceCnt][p][i] += materialInc[p][i];
 
     // Update F3 packs
@@ -364,15 +372,15 @@ void Board::update_material_see(Move m) {
 
 // Copy the backup info in seeStack to the related see elements
 void Board::restore_see(Move m) {
-    for (auto p = Piece(0); p != PIECE_NB; ++p)
-        for (auto d = Direction(0); d != DIRECTION_NB; ++d)
+    for (auto p = Piece(0); p != PIECE_NUM; ++p)
+        for (auto d = Direction(0); d != DIRECTION_NUM; ++d)
             see[p][index_of(m, d)] = seeStack[pieceCnt][p][d];
 }
 
 void Board::update_interval(Move m) {
     int iof, ion;
 
-    for (auto d = Direction(0); d != DIRECTION_NB; ++d) {
+    for (auto d = Direction(0); d != DIRECTION_NUM; ++d) {
         iof = index_of(m, d);
         ion = index_on(m, d);
 
@@ -387,7 +395,7 @@ void Board::update_interval(Move m) {
 void Board::restore_interval(Move m) {
     int iof, ion;
 
-    for (auto d = Direction(0); d != DIRECTION_NB; ++d) {
+    for (auto d = Direction(0); d != DIRECTION_NUM; ++d) {
         iof = index_of(m, d);
         ion = index_on(m, d);
 
@@ -422,7 +430,7 @@ void Board::do_move(Move m) {
     assert(0 <= pieceCnt && pieceCnt < MOVE_SIZE);
 
     // The order of the following function calls are critical
-    board[m] = sideToMove;
+    board[m]              = sideToMove;
     pieceList[pieceCnt++] = m;
     update_material_see(m);
     update_interval(m);
@@ -435,8 +443,8 @@ void Board::do_move(Move m) {
 void Board::do_null_move() {
     assert(!contains_null_move());
 
-    sideToMove = ~sideToMove;
-    oppoToMove = ~oppoToMove;
+    sideToMove    = ~sideToMove;
+    oppoToMove    = ~oppoToMove;
     nullMoveIndex = pieceCnt;
 }
 
@@ -446,8 +454,8 @@ void Board::undo_move() {
     // The order of the following function calls are critical
     sideToMove = ~sideToMove;
     oppoToMove = ~oppoToMove;
-    Move m = pieceList[--pieceCnt];
-    board[m] = EMPTY;
+    Move m     = pieceList[--pieceCnt];
+    board[m]   = EMPTY;
     restore_see(m);
     restore_vectorBoard(m);
     restore_interval(m);
@@ -458,8 +466,8 @@ void Board::undo_move() {
 void Board::undo_null_move() {
     assert(contains_null_move());
 
-    sideToMove = ~sideToMove;
-    oppoToMove = ~oppoToMove;
+    sideToMove    = ~sideToMove;
+    oppoToMove    = ~oppoToMove;
     nullMoveIndex = -1;
 }
 
@@ -477,10 +485,7 @@ Piece Board::check_wld_already() const {
 
     // A bug exists here: We fail to recognize the cases like forming two F3 and
     // eliminating one F3 at the same time
-    if (   (Threads.rule == RENJU)
-        && (query(BLACK, C6) > 0
-        ||  query_inc(BLACK, F4) + query_inc(BLACK, B4) >= 2
-        ||  query_inc(BLACK, F3) >= 2))
+    if ((Threads.rule == RENJU) && (query(BLACK, C6) > 0 || query_inc(BLACK, F4) + query_inc(BLACK, B4) >= 2 || query_inc(BLACK, F3) >= 2))
         return WHITE;
 
     return PIECE_NONE;
@@ -538,10 +543,10 @@ bool Board::is_foul(Move m) {
 // Reset the board to empty status. The reset order is critical.
 void Board::reset() {
     // Reset member variables
-    pieceCnt = 0;
-    sideToMove = BLACK;
-    oppoToMove = ~sideToMove;
-    zkey = 0u;
+    pieceCnt      = 0;
+    sideToMove    = BLACK;
+    oppoToMove    = ~sideToMove;
+    zkey          = 0u;
     nullMoveIndex = -1;
 
     // Fill these arrays with zeros
@@ -558,18 +563,18 @@ void Board::reset() {
         board[m] = is_ok(m) ? EMPTY : PIECE_OUT;
 
     // Initialize interval array
-    for (auto p = Piece(0); p != PIECE_NB; ++p)
+    for (auto p = Piece(0); p != PIECE_NUM; ++p)
         for (auto m = Move(0); m != MOVE_CAPACITY; ++m)
             if (is_ok(m))
-                for (auto d = Direction(0); d != DIRECTION_NB; ++d) {
+                for (auto d = Direction(0); d != DIRECTION_NUM; ++d) {
                     interval[p][index_of(m, d)][index_on(m, d)].set_begin(0);
                     interval[p][index_of(m, d)][index_on(m, d)].set_end(distance_between(start_of(m, d), end_of(m, d)) + 1);
                 }
 
     // Initialize see array. This array must be initialized because it is non-empty
     // even though there is no piece on the board.
-    for (auto p = Piece(0); p != PIECE_NB; ++p)
-        for (auto d = Direction(0); d != DIRECTION_NB; ++d)
+    for (auto p = Piece(0); p != PIECE_NUM; ++p)
+        for (auto d = Direction(0); d != DIRECTION_NUM; ++d)
             for (Move m = Move(0); m != MOVE_CAPACITY; ++m)
                 if (is_ok(m))
                     line_update<INC>(p, m, ~d, interval[p][index_of(m, ~d)][index_on(m, ~d)]);
@@ -602,21 +607,25 @@ std::ostream &operator<<(std::ostream &os, Board &bd) {
         std::cout << std::left << std::setw(2) << static_cast<char>('A' + i) << std::right;
 
     // Display piece list
-    std::cout << std::endl << bd.pieceCnt << (bd.pieceCnt < 2 ? " move " : " moves ");
+    std::cout << std::endl
+              << bd.pieceCnt << (bd.pieceCnt < 2 ? " move " : " moves ");
 
     for (auto i = Move(0); i != bd.pieceCnt; ++i)
         std::cout << bd.pieceList[i] << " ";
 
     // Display side to move
-    std::cout << std::endl << "side to move " << bd.sideToMove;
+    std::cout << std::endl
+              << "side to move " << bd.sideToMove;
 
     // Display materials
-    std::cout << std::endl << "      C6 C5 F4 B4 F3 B3 F2 B2 F1 B1";
+    std::cout << std::endl
+              << "      C6 C5 F4 B4 F3 B3 F2 B2 F1 B1";
 
-    for (auto p = Piece(0); p != PIECE_NB; ++p) {
-        std::cout << std::endl << p;
+    for (auto p = Piece(0); p != PIECE_NUM; ++p) {
+        std::cout << std::endl
+                  << p;
 
-        for (auto i = Material(0); i != MATERIAL_NB; ++i)
+        for (auto i = Material(0); i != MATERIAL_NUM; ++i)
             std::cout << std::setw(3) << bd.query(p, i);
     }
 

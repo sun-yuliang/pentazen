@@ -10,14 +10,16 @@
 
 #pragma once
 
-#include <array>
-#include <vector>
-
 #include "movelist.h"
 #include "type.h"
 
-enum SideType { US, OPP };
-enum Operation { INC, DEC };
+#include <array>
+#include <vector>
+
+enum SideType { US,
+                OPP };
+enum Operation { INC,
+                 DEC };
 
 class Board;
 
@@ -28,7 +30,7 @@ template <typename T, int Size, int... Sizes>
 struct NArray : public std::array<NArray<T, Sizes...>, Size> {
     // Fill the array with v
     void fill(const T &v) {
-        T *p = reinterpret_cast<T*>(this);
+        T *p = reinterpret_cast<T *>(this);
         std::fill(p, p + sizeof(*this) / sizeof(T), v);
     }
 };
@@ -39,12 +41,25 @@ struct NArray<T, Size> : public std::array<T, Size> {};
 // Interval struct stores a begin and an end index with some basic functions,
 // working like iterators
 struct Interval {
-    void init(int bg, int ed) { begin_p = bg; end_p = ed; }
-    int  begin() const        { return begin_p; }
-    int  end() const          { return end_p; }
-    int  length() const       { return end_p - begin_p; }
-    void set_begin(int bg)    { begin_p = bg; }
-    void set_end(int ed)      { end_p = ed; }
+    void init(int bg, int ed) {
+        begin_p = bg;
+        end_p   = ed;
+    }
+    int begin() const {
+        return begin_p;
+    }
+    int end() const {
+        return end_p;
+    }
+    int length() const {
+        return end_p - begin_p;
+    }
+    void set_begin(int bg) {
+        begin_p = bg;
+    }
+    void set_end(int ed) {
+        end_p = ed;
+    }
 
 private:
     int begin_p;
@@ -57,25 +72,26 @@ struct F3Pack {
     static constexpr int F4a_SIZE = 2;
     static constexpr int F3d_SIZE = 3;
 
-    Piece piece;
-    Move move;
+    Piece     piece;
+    Move      move;
     Direction direction;
-    Move F4a[F4a_SIZE];
-    Move F3d[F3d_SIZE];
-    int vind;
+    Move      F4a[F4a_SIZE];
+    Move      F3d[F3d_SIZE];
+    int       vind;
 
     F3Pack(Piece p, Move m, Direction d, int ind);
     bool valid() const;
-    template <Rule> void update(const Board &bd);
+    template <Rule>
+    void update(const Board &bd);
 };
 
 typedef std::vector<F3Pack> F3Packs;
 
 inline F3Pack::F3Pack(Piece p, Move m, Direction d, int ind) {
-    piece = p;
-    move = m;
+    piece     = p;
+    move      = m;
     direction = d;
-    vind = ind;
+    vind      = ind;
     memset(F4a, 0, sizeof(F4a));
     memset(F3d, 0, sizeof(F3d));
 }
@@ -114,36 +130,37 @@ public:
     bool is_empty(Move m) const;
     Move last_move(int n) const;
     Move defend_B4() const;
-    int query(Piece p, Material m) const;
-    int query_inc(Piece p, Material m) const;
-    int query_vcf(Piece p, Move m) const;
-    template <SideType, Operation> int query(Piece p, Move m, Material mat) const;
+    int  query(Piece p, Material m) const;
+    int  query_inc(Piece p, Material m) const;
+    int  query_vcf(Piece p, Move m) const;
+    template <SideType, Operation>
+    int   query(Piece p, Move m, Material mat) const;
     Score see_of(Move m) const;
     Score evaluate() const;
-    bool is_quiet() const;
-    bool is_quiet(Move m) const;
-    bool is_foul(Move m);
+    bool  is_quiet() const;
+    bool  is_quiet(Move m) const;
+    bool  is_foul(Move m);
     Piece check_wld_already() const;
     Piece check_wld(int &offset) const;
-    bool contains_null_move() const;
+    bool  contains_null_move() const;
 
 public:
     // Data members
-    int pieceCnt;
-    Piece sideToMove;
-    Piece oppoToMove;
+    int    pieceCnt;
+    Piece  sideToMove;
+    Piece  oppoToMove;
     UInt64 zkey;
-    int nullMoveIndex;
+    int    nullMoveIndex;
 
 private:
     // Helper tables
-    static NArray<int,   MOVE_CAPACITY,    DIRECTION_NB>  indexOfTable;
-    static NArray<int,   MOVE_CAPACITY,    DIRECTION_NB>  indexOnTable;
-    static NArray<Score, 16384>                           seeTable;
+    static NArray<int, MOVE_CAPACITY, DIRECTION_NUM> indexOfTable;
+    static NArray<int, MOVE_CAPACITY, DIRECTION_NUM> indexOnTable;
+    static NArray<Score, 16384>                      seeTable;
 
     // High level helpers
-    int index_of(Move m, Direction d) const;
-    int index_on(Move m, Direction d) const;
+    int  index_of(Move m, Direction d) const;
+    int  index_on(Move m, Direction d) const;
     void update_vectorBoard(Move m);
     void restore_vectorBoard(Move m);
     void update_material_see(Move m);
@@ -153,25 +170,25 @@ private:
     void update_movelist(Move m);
 
     // Low level helpers
-    int query_vectorBoard(Piece p, int vind, const Interval &itv) const;
+    int  query_vectorBoard(Piece p, int vind, const Interval &itv) const;
     bool query_see(Piece p, int vind, int sind, UInt32 mask) const;
     template <Operation>
     void line_update(Piece p, Move m, Direction d, const Interval &itv);
     void F3Packs_update();
 
     // Multi-dimensional array members
-    NArray <Move,           MOVE_SIZE>                                             pieceList;
-    NArray <Piece,          MOVE_CAPACITY>                                         board;
-    NArray <Int16,          PIECE_NB,     MATERIAL_NB>                             materialInc;
-    NArray <Int16,          STACK_SIZE,   PIECE_NB,     MATERIAL_NB>               material;
-    NArray <Score,          STACK_SIZE,   PIECE_NB>                                score;
-    NArray <UInt32,         STACK_SIZE,   PIECE_NB,     DIRECTION_NB, BOARD_SIDE>  seeStack;
-    NArray <UInt32,         PIECE_NB,     VECTOR_SIZE,  BOARD_SIDE>                see;
-    NArray <UInt32,         PIECE_NB,     VECTOR_SIZE>                             vectorBoard;
-    NArray <Interval,       PIECE_NB,     VECTOR_SIZE,  BOARD_SIDE>                interval;
-    NArray <MoveList<Move>, STACK_SIZE>                                            mListStack;
-    NArray <F3Packs,        STACK_SIZE>                                            F3Stack;
-    NArray <Move,           STACK_SIZE>                                            B4dStack;
+    NArray<Move, MOVE_SIZE>                                          pieceList;
+    NArray<Piece, MOVE_CAPACITY>                                     board;
+    NArray<Int16, PIECE_NUM, MATERIAL_NUM>                           materialInc;
+    NArray<Int16, STACK_SIZE, PIECE_NUM, MATERIAL_NUM>               material;
+    NArray<Score, STACK_SIZE, PIECE_NUM>                             score;
+    NArray<UInt32, STACK_SIZE, PIECE_NUM, DIRECTION_NUM, BOARD_SIDE> seeStack;
+    NArray<UInt32, PIECE_NUM, VECTOR_SIZE, BOARD_SIDE>               see;
+    NArray<UInt32, PIECE_NUM, VECTOR_SIZE>                           vectorBoard;
+    NArray<Interval, PIECE_NUM, VECTOR_SIZE, BOARD_SIDE>             interval;
+    NArray<MoveList<Move>, STACK_SIZE>                               mListStack;
+    NArray<F3Packs, STACK_SIZE>                                      F3Stack;
+    NArray<Move, STACK_SIZE>                                         B4dStack;
 };
 
 std::ostream &operator<<(std::ostream &os, const Board &bd);
@@ -203,12 +220,12 @@ inline int Board::index_on(Move m, Direction d) const {
 }
 
 inline void Board::update_vectorBoard(Move m) {
-    for (auto d = Direction(0); d != DIRECTION_NB; ++d)
+    for (auto d = Direction(0); d != DIRECTION_NUM; ++d)
         set_bit<UInt32>(vectorBoard[sideToMove][index_of(m, d)], index_on(m, d));
 }
 
 inline void Board::restore_vectorBoard(Move m) {
-    for (auto d = Direction(0); d != DIRECTION_NB; ++d)
+    for (auto d = Direction(0); d != DIRECTION_NUM; ++d)
         reset_bit<UInt32>(vectorBoard[sideToMove][index_of(m, d)], index_on(m, d));
 }
 
@@ -233,31 +250,33 @@ inline int Board::query_vcf(Piece p, Move m) const {
 
     int ret = 0;
 
-    for (auto d = Direction(0); d != DIRECTION_NB; ++d)
+    for (auto d = Direction(0); d != DIRECTION_NUM; ++d)
         ret += query_see(p, index_of(m, d), index_on(m, d), 1u << 31);
 
     return ret;
 }
 
-template <> inline int Board::query<US, INC>(Piece p, Move m, Material mat) const {
+template <>
+inline int Board::query<US, INC>(Piece p, Move m, Material mat) const {
     assert(is_ok(m));
     assert(C6 <= mat && mat <= B1);
 
     int ret = 0;
 
-    for (auto d = Direction(0); d != DIRECTION_NB; ++d)
+    for (auto d = Direction(0); d != DIRECTION_NUM; ++d)
         ret += query_see(p, index_of(m, d), index_on(m, d), 1u << mat);
 
     return ret;
 }
 
-template <> inline int Board::query<OPP, DEC>(Piece p, Move m, Material mat) const {
+template <>
+inline int Board::query<OPP, DEC>(Piece p, Move m, Material mat) const {
     assert(is_ok(m));
     assert(B4 <= mat && mat <= B1);
 
     int ret = 0;
 
-    for (auto d = Direction(0); d != DIRECTION_NB; ++d)
+    for (auto d = Direction(0); d != DIRECTION_NUM; ++d)
         ret += query_see(~p, index_of(m, d), index_on(m, d), 1u << (mat + 21));
 
     return ret;
@@ -267,9 +286,8 @@ template <> inline int Board::query<OPP, DEC>(Piece p, Move m, Material mat) con
 inline Score Board::see_of(Move m) const {
     Score ret = SCORE_ZERO;
 
-    for (auto d = Direction(0); d != DIRECTION_NB; ++d)
-        ret += seeTable[get_bits<UInt32>(see[sideToMove][index_of(m, d)][index_on(m, d)], 3, 17)]
-             - seeTable[get_bits<UInt32>(see[oppoToMove][index_of(m, d)][index_on(m, d)], 17, 31)];
+    for (auto d = Direction(0); d != DIRECTION_NUM; ++d)
+        ret += seeTable[get_bits<UInt32>(see[sideToMove][index_of(m, d)][index_on(m, d)], 3, 17)] - seeTable[get_bits<UInt32>(see[oppoToMove][index_of(m, d)][index_on(m, d)], 17, 31)];
 
     return ret;
 }
@@ -280,22 +298,18 @@ inline Score Board::evaluate() const {
         return SCORE_ZERO;
 
     else if (pieceCnt == nullMoveIndex + 1)
-        return (score[pieceCnt - 2][sideToMove] + score[pieceCnt][sideToMove]
-              - score[pieceCnt - 2][oppoToMove] - score[pieceCnt][oppoToMove]) / 2;
+        return (score[pieceCnt - 2][sideToMove] + score[pieceCnt][sideToMove] - score[pieceCnt - 2][oppoToMove] - score[pieceCnt][oppoToMove]) / 2;
 
     else
-        return (score[pieceCnt - 1][sideToMove] + score[pieceCnt][sideToMove]
-              - score[pieceCnt - 1][oppoToMove] - score[pieceCnt][oppoToMove]) / 2;
+        return (score[pieceCnt - 1][sideToMove] + score[pieceCnt][sideToMove] - score[pieceCnt - 1][oppoToMove] - score[pieceCnt][oppoToMove]) / 2;
 }
 
 inline bool Board::is_quiet() const {
-    return query(BLACK, B4) || query(BLACK, F3)
-        || query(WHITE, B4) || query(WHITE, F3) ? false : true;
+    return query(BLACK, B4) || query(BLACK, F3) || query(WHITE, B4) || query(WHITE, F3) ? false : true;
 }
 
 inline bool Board::is_quiet(Move m) const {
-    return query<US, INC>(sideToMove, m, B4)
-        || query<US, INC>(sideToMove, m, F3) ? false : true;
+    return query<US, INC>(sideToMove, m, B4) || query<US, INC>(sideToMove, m, F3) ? false : true;
 }
 
 inline bool Board::contains_null_move() const {
