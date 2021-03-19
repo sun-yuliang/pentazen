@@ -1,23 +1,4 @@
-# object and exe file
-*.o
 *.exe
-
-# vscode file
+*.o
 *.vscode
-log
-
-# editplus file
-*.bak
-
-# txt file
-*.txt
-
-# test file
-test
-in*
-out*
-*.in
-*.out
-
-# main table
-maintable*
+pattern_*.h

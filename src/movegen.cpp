@@ -10,33 +10,31 @@
 
 #include "movegen.h"
 
-MoveGen::MoveGen(Board *bd, Stage stg, Move ttm, bool rnode, Move *karr, Move cm)
-{
-    picked = 0;
-    pbd = bd;
-    ttMove = ttm != MOVE_NONE && pbd->mListStack[pbd->pieceCnt].contains(ttm) ? ttm : MOVE_NONE;
-    stage = stg + (ttMove == MOVE_NONE);
+MoveGen::MoveGen(Board *bd, Stage stg, Move ttm, bool rnode, Move *karr, Move cm) {
+    picked   = 0;
+    pbd      = bd;
+    ttMove   = ttm != MOVE_NONE && pbd->mListStack[pbd->pieceCnt].contains(ttm) ? ttm : MOVE_NONE;
+    stage    = stg + (ttMove == MOVE_NONE);
     rootNode = rnode;
 
-    if (karr != nullptr)
-    {
+    if (karr != nullptr) {
         killers[0] = karr[0];
         killers[1] = karr[1];
     }
     counterMove = cm;
 }
 
-// Return the heuristic score for move picking
-Score MoveGen::score_of(Move m)
-{
+// MoveGen::score_of() returns the heuristic score for move picking
+Score MoveGen::score_of(Move m) {
     Score score = pbd->see_of(m);
-    bool near[4];
+    bool  is_near[4];
 
     for (auto i = 0; i != 4; ++i)
-        near[i] = pbd->pieceCnt >= i + 1 ? distance_between(m, pbd->last_move(i + 1)) <= 4 : true;
+        is_near[i] = pbd->pieceCnt >= i + 1 ? distance_between(m, pbd->last_move(i + 1)) <= 4 : true;
 
     // Distant penalty
-    score /= !(near[0] + near[1] + near[2] + near[3]) ? 4 : !(near[0] + near[1]) ? 2 : 1;
+    score /= !(is_near[0] + is_near[1] + is_near[2] + is_near[3]) ? 4 : !(is_near[0] + is_near[1]) ? 2 :
+                                                                                                     1;
 
     // Killer and counter move bonus
     score += (m == killers[0] || m == killers[1] || m == counterMove) ? REFUTATION_BONUS : SCORE_ZERO;
@@ -47,8 +45,8 @@ Score MoveGen::score_of(Move m)
 // MoveGen::Generate<WLD> generates one move to win or lose with its actual score.
 // It should only be called when pbd->check_wld(offset) does not return PIECE_NONE
 // and offset is greater than 0. This function is not time critical.
-template <> ExtMove MoveGen::generate<WLD>()
-{
+template <>
+ExtMove MoveGen::generate<WLD>() {
     int offset;
 
     assert(pbd->check_wld(offset) != PIECE_NONE);
@@ -57,52 +55,38 @@ template <> ExtMove MoveGen::generate<WLD>()
     pbd->check_wld(offset);
 
     // If we have F4 or B4, we form C5 to win
-    if (   pbd->query(pbd->sideToMove, F4) > 0
-        || pbd->query(pbd->sideToMove, B4) > 0)
-    {
+    if (pbd->query(pbd->sideToMove, F4) > 0 || pbd->query(pbd->sideToMove, B4) > 0)
         for (auto &m : pbd->mListStack[pbd->pieceCnt])
-            if (pbd->query<US, INC>(pbd->sideToMove, m, C5) > 0)
-            {
+            if (pbd->query<US, INC>(pbd->sideToMove, m, C5) > 0) {
                 movelist.insert(m, SCORE_WIN - offset);
                 return *begin();
             }
-    }
 
-    // If opponent has F4, we defend and lose
+    // If opponent has F4, we defend and lose. Cannot call pbd->query in this case
     if (pbd->query(pbd->oppoToMove, F4) > 0)
-    {
-        // Cannot call pbd->query in this case
-        for (auto &m : pbd->mListStack[pbd->pieceCnt])
-        {
+        for (auto &m : pbd->mListStack[pbd->pieceCnt]) {
             pbd->do_move(m);
-            if (pbd->query_inc(pbd->sideToMove, F4) < 0)
-            {
+            if (pbd->query_inc(pbd->sideToMove, F4) < 0) {
                 pbd->undo_move();
                 movelist.insert(m, -SCORE_WIN + offset);
                 return *begin();
             }
             pbd->undo_move();
         }
-    }
 
     // If opponent has several B4, we defend and lose
-    if (pbd->query(pbd->oppoToMove, B4) >= 2)
-    {
+    if (pbd->query(pbd->oppoToMove, B4) >= 2) {
         movelist.insert(pbd->defend_B4(), -SCORE_WIN + offset);
         return *begin();
     }
 
     // If we have F3 and neither has B4, we form F4 to win
-    if (   pbd->query(pbd->sideToMove, F3) > 0
-        && pbd->query(pbd->oppoToMove, B4) == 0)
-    {
+    if (pbd->query(pbd->sideToMove, F3) > 0 && pbd->query(pbd->oppoToMove, B4) == 0)
         for (auto &i : pbd->F3Stack[pbd->pieceCnt])
-            if (i.piece == pbd->sideToMove)
-            {
+            if (i.piece == pbd->sideToMove) {
                 movelist.insert(i.F4a[0], SCORE_WIN - offset);
                 return *begin();
             }
-    }
 
     // Should not reach here because the win move or lose move must exist
     assert(false);
@@ -111,8 +95,8 @@ template <> ExtMove MoveGen::generate<WLD>()
 }
 
 // MoveGen::generate<DEFEND_B4> generates one move to defend opponent's B4
-template <> ExtMove MoveGen::generate<DEFEND_B4>()
-{
+template <>
+ExtMove MoveGen::generate<DEFEND_B4>() {
     assert(is_ok(pbd->defend_B4()));
 
     movelist.insert(pbd->defend_B4());
@@ -124,8 +108,8 @@ template <> ExtMove MoveGen::generate<DEFEND_B4>()
 
 // MoveGen::generate<DEFEND_F3> generates moves to defend opponent's F3 or form
 // side to move's B4.
-template <> ExtMove MoveGen::generate<DEFEND_F3>()
-{
+template <>
+ExtMove MoveGen::generate<DEFEND_F3>() {
     // Generate defending F3 moves from F3 pack. Calling the query function may
     // give wrong result. Add bonus so that these moves can be picked first.
     for (auto &i : pbd->F3Stack[pbd->pieceCnt])
@@ -143,8 +127,8 @@ template <> ExtMove MoveGen::generate<DEFEND_F3>()
 }
 
 // MoveGen::generate<ALL> generates all possible moves
-template <> ExtMove MoveGen::generate<ALL>()
-{
+template <>
+ExtMove MoveGen::generate<ALL>() {
     for (auto &m : pbd->mListStack[pbd->pieceCnt])
         movelist.insert(m, score_of(m));
 
@@ -156,8 +140,8 @@ template <> ExtMove MoveGen::generate<ALL>()
 // MoveGen::generate<MAIN> generates all possible moves using different ways
 // automatically, with their heuristic score. Call this function when wld is
 // uncertain.
-template <> ExtMove MoveGen::generate<MAIN>()
-{
+template <>
+ExtMove MoveGen::generate<MAIN>() {
     if (pbd->query(pbd->oppoToMove, B4) > 0)
         generate<DEFEND_B4>();
 
@@ -173,8 +157,8 @@ template <> ExtMove MoveGen::generate<MAIN>()
 }
 
 // MoveGen::generate<TT_MOVE> adds one legal tt move to the movelist
-template <> ExtMove MoveGen::generate<TT_MOVE>()
-{
+template <>
+ExtMove MoveGen::generate<TT_MOVE>() {
     movelist.insert(ttMove);
 
     assert(size() > 0);
@@ -183,77 +167,51 @@ template <> ExtMove MoveGen::generate<TT_MOVE>()
 }
 
 // MoveGen::generate<VCF_ROOT> generates moves for VCF search root node
-template <> ExtMove MoveGen::generate<VCF_ROOT>()
-{
-    // If opponent has B4
-    if (pbd->query(pbd->oppoToMove, B4) > 0)
-    {
-        // We defend and form F4 or B4
-        if (   pbd->query<US, INC>(pbd->sideToMove, pbd->defend_B4(), F4) > 0
-            || pbd->query<US, INC>(pbd->sideToMove, pbd->defend_B4(), B4) > 0)
+template <>
+ExtMove MoveGen::generate<VCF_ROOT>() {
+    if (pbd->query(pbd->oppoToMove, B4) > 0) {
+        // If opponent has B4, we defend and form F4 or B4
+        if (pbd->query<US, INC>(pbd->sideToMove, pbd->defend_B4(), F4) > 0 || pbd->query<US, INC>(pbd->sideToMove, pbd->defend_B4(), B4) > 0)
             movelist.insert(pbd->defend_B4());
-    }
-
-    else
-    {
+    } else {
         // We form B4
         for (auto &m : pbd->mListStack[pbd->pieceCnt])
-            if (    pbd->query<US, INC>(pbd->sideToMove, m, B4) > 0
-                && (pbd->query<US, INC>(pbd->sideToMove, m, B4) >= 2
-                ||  pbd->query<US, INC>(pbd->sideToMove, m, F3) > 0
-                ||  pbd->query<US, INC>(pbd->sideToMove, m, B3) > 0
-                ||  pbd->query_vcf(pbd->sideToMove, m) > 0))
+            if (pbd->query<US, INC>(pbd->sideToMove, m, B4) > 0 && (pbd->query<US, INC>(pbd->sideToMove, m, B4) >= 2 || pbd->query<US, INC>(pbd->sideToMove, m, F3) > 0 || pbd->query<US, INC>(pbd->sideToMove, m, B3) > 0 || pbd->query_vcf(pbd->sideToMove, m) > 0))
                 movelist.insert(m, pbd->see_of(m));
     }
-
     return *begin();
 }
 
 // MoveGen::generate<VCF_ROOT> generates moves for VCF search child node
-template <> ExtMove MoveGen::generate<VCF_CHILD>()
-{
+template <>
+ExtMove MoveGen::generate<VCF_CHILD>() {
     Move m;
 
-    // If opponent has B4
-    if (pbd->query(pbd->oppoToMove, B4) > 0)
-    {
-        // We defend and form F4 or B4
-        if (   pbd->query<US, INC>(pbd->sideToMove, pbd->defend_B4(), F4) > 0
-            || pbd->query<US, INC>(pbd->sideToMove, pbd->defend_B4(), B4) > 0)
+    if (pbd->query(pbd->oppoToMove, B4) > 0) {
+        // If opponent has B4, we defend and form F4 or B4
+        if (pbd->query<US, INC>(pbd->sideToMove, pbd->defend_B4(), F4) > 0 || pbd->query<US, INC>(pbd->sideToMove, pbd->defend_B4(), B4) > 0)
             movelist.insert(pbd->defend_B4());
-    }
-
-    else
-    {
+    } else {
         // We form B4 in neighborhood
-        for (auto &i : N4)
-        {
+        for (auto &i : N4) {
             m = pbd->last_move(2) + i;
 
-            if (    pbd->is_empty(m)
-                &&  pbd->query<US, INC>(pbd->sideToMove, m, B4) > 0
-                && (pbd->query<US, INC>(pbd->sideToMove, m, B4) >= 2
-                ||  pbd->query<US, INC>(pbd->sideToMove, m, F3) > 0
-                ||  pbd->query<US, INC>(pbd->sideToMove, m, B3) > 0
-                ||  pbd->query_vcf(pbd->sideToMove, m) > 0))
+            if (pbd->is_empty(m) && pbd->query<US, INC>(pbd->sideToMove, m, B4) > 0 && (pbd->query<US, INC>(pbd->sideToMove, m, B4) >= 2 || pbd->query<US, INC>(pbd->sideToMove, m, F3) > 0 || pbd->query<US, INC>(pbd->sideToMove, m, B3) > 0 || pbd->query_vcf(pbd->sideToMove, m) > 0))
                 movelist.insert(m, pbd->see_of(m));
         }
     }
-
     return *begin();
 }
 
 // MoveGen::next_move() is the most important function of the MoveGen class. It
 // returns a new move every time it is called until there are no more moves left,
 // picking the move with the highest score from a list of generated moves.
-ExtMove MoveGen::next_move()
-{
+ExtMove MoveGen::next_move() {
     iterator bestIt;
-    ExtMove bestEm;
+    ExtMove  bestEm;
 
 top:
-    switch (stage)
-    {
+    switch (stage) {
     case MAIN_TT:
     case VCF_TT:
         generate<TT_MOVE>();
@@ -278,8 +236,7 @@ top:
     case MAIN_PICK:
     case VCF_PICK:
         // No available moves
-        if (current() == end())
-        {
+        if (current() == end()) {
             ++stage;
             goto top;
         }
@@ -310,8 +267,7 @@ top:
     return {MOVE_NONE, SCORE_NONE};
 }
 
-std::ostream &operator<<(std::ostream &os, const MoveGen &mg)
-{
+std::ostream &operator<<(std::ostream &os, const MoveGen &mg) {
     std::cout << mg.movelist;
     return os;
 }

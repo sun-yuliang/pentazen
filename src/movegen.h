@@ -13,13 +13,25 @@
 #include "search.h"
 
 enum GenType {
-    WLD, DEFEND_B4, DEFEND_F3, ALL, MAIN,
-    TT_MOVE, VCF_ROOT, VCF_CHILD
+    WLD,
+    DEFEND_B4,
+    DEFEND_F3,
+    ALL,
+    MAIN,
+    TT_MOVE,
+    VCF_ROOT,
+    VCF_CHILD
 };
 
 enum Stage {
-    MAIN_TT, MAIN_INIT, MAIN_PICK, MAIN_END,
-    VCF_TT, VCF_INIT, VCF_PICK, VCF_END,
+    MAIN_TT,
+    MAIN_INIT,
+    MAIN_PICK,
+    MAIN_END,
+    VCF_TT,
+    VCF_INIT,
+    VCF_PICK,
+    VCF_END,
 };
 
 ENABLE_ADDITION_OPERATORS_ON(Stage)
@@ -27,45 +39,50 @@ ENABLE_ADDITION_OPERATORS_ON(Stage)
 // MoveGen class is used to generate moves as the requested type and pick one
 // move at a time from the current position.
 class MoveGen {
-
     friend std::ostream &operator<<(std::ostream &os, const MoveGen &mg);
 
 public:
-    typedef MoveList<ExtMove>::iterator iterator;
+    typedef MoveList<ExtMove>::iterator             iterator;
     typedef const MoveList<ExtMove>::const_iterator const_iterator;
-    typedef MoveList<ExtMove>::size_type size_type;
+    typedef MoveList<ExtMove>::size_type            size_type;
 
     MoveGen(Board *bd,
             Stage  stg   = MAIN_TT,
             Move   ttm   = MOVE_NONE,
             bool   rnode = false,
-            Move  *karr  = nullptr,
+            Move * karr  = nullptr,
             Move   cm    = MOVE_NONE);
 
     MoveGen(const MoveGen &) = delete;
     MoveGen &operator=(const MoveGen &) = delete;
 
-    iterator begin() { return movelist.begin(); }
-    iterator end() { return movelist.end(); }
-    iterator current() { return movelist.begin() + picked; }
-    const_iterator begin() const { return movelist.begin(); }
-    const_iterator end() const { return movelist.end(); }
-    const_iterator current() const { return movelist.begin() + picked; }
-    int size() const { return movelist.size(); }
+    iterator begin() {
+        return movelist.begin();
+    }
+    iterator end() {
+        return movelist.end();
+    }
+    iterator current() {
+        return movelist.begin() + picked;
+    }
+    int size() const {
+        return movelist.size();
+    }
 
-    template <GenType T> ExtMove generate();
+    template <GenType T>
+    ExtMove generate();
     ExtMove next_move();
 
 private:
     MoveList<ExtMove> movelist;
-    int picked;
+    int               picked;
 
     Board *pbd;
-    Stage stage;
-    Move ttMove;
-    bool rootNode;
-    Move killers[2];
-    Move counterMove;
+    Stage  stage;
+    Move   ttMove;
+    bool   rootNode;
+    Move   killers[2];
+    Move   counterMove;
 
     Score score_of(Move m);
 };

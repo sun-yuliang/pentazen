@@ -5,7 +5,7 @@
  *  / /    /  ___/ / / / / /_/ /_/ / /____/  ___/ / / /
  * /_/     \____/_/ /_/ /___/\__,_/______/\____/_/ /_/
  *
- * PentaZen helper program, by Sun Yuliang.
+ * PentaZen pattern generator, by Sun Yuliang.
  */
 
 #include "line.h"
@@ -13,21 +13,22 @@
 #include <iostream>
 
 // Global material table
-int MatTable[MAT_TABLE_SIZE][MATERIAL_NB];
+int MatTable[MAT_TABLE_SIZE][MATERIAL_NUM];
 
 namespace {
 
 // Output the whole table in c header file format
-void output_to_c_header()
-{
+void output_to_c_header_file() {
     Line line;
 
-    std::cout << "#include <stdint.h>" << std::endl << std::endl;
-    std::cout << "static uint32_t MainTable[" << MAT_TABLE_SIZE << "][" << MAX_LINE_LEN + 1 << "] = {";
+    std::string table_name = TARGET_RULE == FREESTYLE ? "Pattern_f" : "Pattern_s";
+
+    std::cout << "#include <stdint.h>" << std::endl
+              << std::endl;
+    std::cout << "static uint32_t " << table_name << "[" << MAT_TABLE_SIZE << "][" << MAX_LINE_LEN + 1 << "] = { ";
 
     for (auto i = 0; i <= MAX_LINE_LEN; ++i)
-        for (auto j = 0; j != (1 << i); ++j)
-        {
+        for (auto j = 0; j != (1 << i); ++j) {
             line.set(j, i);
             std::cout << (i != 0 ? ",\n" : "\n") << "    { " << merged_material_info(line);
 
@@ -40,36 +41,21 @@ void output_to_c_header()
     std::cout << "\n};" << std::endl;
 }
 
-// For debug
-void output_debug(const int len)
-{
-    Line line;
-
-    for (auto i = 0; i != (1 << len); ++i)
-    {
-        line.set(i, len);
-        std::cout << line << " ";
-
-        for (auto m = 0; m != MATERIAL_NB; ++m)
-            std::cout << MatTable[line.index()][m] << " ";
-
-        std::cout << std::endl;
-    }
-}
-
 } // namespace
 
-int main()
-{
-#if 1
-    generate(FREESTYLE);
-    output_to_c_header();
-#endif
+int main() {
+    generate(TARGET_RULE);
 
-#if 0
-    generate(STANDARD);
-    output_debug(15);
-#endif
+    output_to_c_header_file();
+
+    // Line line;
+    // for (auto i = 0; i != (1 << MAX_LINE_LEN); ++i) {
+    //     line.set(i, MAX_LINE_LEN);
+    //     std::cout << line << " ";
+    //     for (auto m = 0; m != MATERIAL_NUM; ++m)
+    //         std::cout << MatTable[line.index()][m] << " ";
+    //     std::cout << std::endl;
+    // }
 
     return 0;
 }

@@ -8,11 +8,18 @@
  * PentaZen, a Gomoku/Renju playing engine developed by Sun Yuliang.
  */
 
-#include "protocol.h"
+#include "misc.h"
 
-int main()
-{
-    loop();
+// Used to serialize access to std::cout to avoid multiple threads writing at
+// the same time.
+std::ostream &operator<<(std::ostream &os, SyncCout sc) {
+    static std::mutex m;
 
-    return 0;
+    if (sc == IO_LOCK)
+        m.lock();
+
+    if (sc == IO_UNLOCK)
+        m.unlock();
+
+    return os;
 }
