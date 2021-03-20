@@ -13,7 +13,6 @@
 #include "board.h"
 #include "search.h"
 
-#include <atomic>
 #include <condition_variable>
 #include <mutex>
 #include <thread>
@@ -42,7 +41,8 @@ public:
 
     // Single thread level data members
     Board                    bd;
-    Depth                    ply, itDepth;
+    Depth                    ply, plyMax, itDepth;
+    UInt64                   nodeCnt;
     Pv                       rootPv;
     SearchStack              ss;
     CounterMoveHistory       counterMoves;
@@ -91,15 +91,20 @@ struct ThreadPool : public std::vector<Thread *> {
     void do_move(int r, int f);
     void do_move(const std::string &str);
     void undo_move();
+
+    Depth   get_ply_max();
+    UInt64  get_node_cnt();
+    Score   get_rem_score();
+    Depth   get_rem_depth();
+    Thread *get_best_thread();
+    void    set_best_thread_with_rem(Thread *th, Score s, Depth d);
+
     void update_turn_time();
 
     // Data members shared between all threads
     Rule rule       = FREESTYLE;
     bool yxprotocol = false;
-
-    bool                terminate;
-    Depth               plyMax;
-    std::atomic<UInt64> nodeCnt;
+    bool terminate;
 
     TimePoint timeoutTurn  = 2147483647;
     TimePoint timeoutMatch = 2147483647;
@@ -110,6 +115,11 @@ struct ThreadPool : public std::vector<Thread *> {
     TimePoint turnTimeMin;
 
     TimeManagement timer;
+
+private:
+    std::mutex  mutex;
+    RootExtMove rem;
+    Thread *    bestThread;
 };
 
 extern ThreadPool Threads;
