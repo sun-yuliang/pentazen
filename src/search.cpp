@@ -107,7 +107,9 @@ void Thread::reset_alphabeta() {
 
 // Thread::reset_search() should be called before the whole search
 void Thread::reset_search() {
+    plyMax  = DEPTH_ZERO;
     itDepth = Depth(MIN_ITERATIVE_DEPTH);
+    nodeCnt = 0;
     rootBests.clear();
     reset_alphabeta();
 }
@@ -125,21 +127,24 @@ void Thread::print_message() const {
     assert(is_ok(rem.score));
     assert(rem.depth > DEPTH_ZERO);
 
-    sync_cout << "MESSAGE dep " << rem.depth << "-" << std::max(Threads.plyMax, rem.depth);
+    Depth  plyMax  = Threads.get_ply_max();
+    UInt64 nodeCnt = Threads.get_node_cnt() + 1; // add one to ensure positive
 
-    rem.score > SCORE_WIN_THRESHOLD ? std::cout << " sc "
+    sync_cout << "MESSAGE dep " << rem.depth << "-" << std::max(rem.depth, plyMax);
+
+    rem.score > SCORE_WIN_THRESHOLD ? std::cout << " ev "
                                                 << "+v" << SCORE_WIN - rem.score :
-    rem.score < -SCORE_WIN_THRESHOLD ? std::cout << " sc "
+    rem.score < -SCORE_WIN_THRESHOLD ? std::cout << " ev "
                                                  << "-v" << SCORE_WIN + rem.score :
-                                       std::cout << " sc " << rem.score;
+                                       std::cout << " ev " << rem.score;
 
-    Threads.nodeCnt >= 10000000000000 ? std::cout << " nd " << (Threads.nodeCnt + 1) / 1000000000000 << "t" : Threads.nodeCnt >= 10000000000 ? std::cout << " nd " << (Threads.nodeCnt + 1) / 1000000000 << "g" :
-                                                                                                          Threads.nodeCnt >= 10000000        ? std::cout << " nd " << (Threads.nodeCnt + 1) / 1000000 << "m" :
-                                                                                                          Threads.nodeCnt >= 10000           ? std::cout << " nd " << (Threads.nodeCnt + 1) / 1000 << "k" :
-                                                                                                                                               std::cout << " nd " << Threads.nodeCnt + 1;
+    nodeCnt >= 10000000000000 ? std::cout << " nd " << nodeCnt / 1000000000000 << "t" : nodeCnt >= 10000000000 ? std::cout << " nd " << nodeCnt / 1000000000 << "g" :
+                                                                                    nodeCnt >= 10000000        ? std::cout << " nd " << nodeCnt / 1000000 << "m" :
+                                                                                    nodeCnt >= 10000           ? std::cout << " nd " << nodeCnt / 1000 << "k" :
+                                                                                                                 std::cout << " nd " << nodeCnt;
 
     std::cout << " tm " << Threads.timer.elapsed() + 1;
-    std::cout << " sp " << (Threads.nodeCnt + 1) / (Threads.timer.elapsed() + 1); // add one to avoid divided by 0
+    std::cout << " sp " << nodeCnt / (Threads.timer.elapsed() + 1); // add one to avoid divided by 0
 
     if (Threads.yxprotocol && !is_empty(rem.pv)) {
         std::cout << " pv";
@@ -325,15 +330,15 @@ template <NodeType NT>
 Score Thread::alphabeta(Score alpha, Score beta, Depth depth, bool cautious) {
     // Check stop search
     if (Threads.terminate)
-        return ply & 1 ? SCORE_WIN : -SCORE_WIN;
+        return ply & 1u ? SCORE_WIN : -SCORE_WIN;
 
     // Check timeout
-    if ((Threads.nodeCnt & 1023) == 1023 && Threads.timer.elapsed() > Threads.turnTime)
+    if ((nodeCnt & 511u) == 511u && Threads.timer.elapsed() > Threads.turnTime)
         Threads.terminate = true;
 
     // Update search stats
-    Threads.plyMax = std::max(ply, Threads.plyMax);
-    ++Threads.nodeCnt;
+    plyMax = std::max(plyMax, ply);
+    ++nodeCnt;
 
     const bool PvNode   = NT == PV;
     const bool rootNode = ply == 0;
@@ -569,8 +574,8 @@ Score Thread::vcf(Depth depth, bool rootNode) {
 
     if (!rootNode) {
         // Update search stats
-        Threads.plyMax = std::max(ply, Threads.plyMax);
-        ++Threads.nodeCnt;
+        plyMax = std::max(plyMax, ply);
+        ++nodeCnt;
 
         // Check for win/lose/draw
         if ((piece = bd.check_wld(offset)) != PIECE_NONE)

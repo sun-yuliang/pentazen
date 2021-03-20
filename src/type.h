@@ -15,7 +15,7 @@
 #include <algorithm>
 
 #define ENGINE_NAME "PentaZen"
-#define ENGINE_VERSION "0.4.0"
+#define ENGINE_VERSION "0.4.1"
 #define ENGINE_AUTHOR "Sun Yuliang"
 
 #define BOARD_SIDE_EQUALS_15

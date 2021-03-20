@@ -136,8 +136,6 @@ void ThreadPool::think_and_move() {
         th->reset_search();
 
     terminate = false;
-    plyMax    = DEPTH_ZERO;
-    nodeCnt   = 0;
 
     main()->start_searching();
 }
@@ -181,6 +179,20 @@ void ThreadPool::do_move(const std::string &str) {
 void ThreadPool::undo_move() {
     for (Thread *th : *this)
         th->bd.undo_move();
+}
+
+Depth ThreadPool::get_ply_max() {
+    Depth dep = DEPTH_ZERO;
+    for (Thread *th : *this)
+        dep = std::max(dep, th->plyMax);
+    return dep;
+}
+
+UInt64 ThreadPool::get_node_cnt() {
+    UInt64 cnt = 0;
+    for (Thread *th : *this)
+        cnt += th->nodeCnt;
+    return cnt;
 }
 
 void ThreadPool::update_turn_time() {
