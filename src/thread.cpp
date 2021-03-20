@@ -135,6 +135,7 @@ void ThreadPool::think_and_move() {
     for (Thread *th : *this)
         th->reset_search();
 
+    set_best_thread_with_rem(main(), SCORE_ZERO, DEPTH_ZERO);
     terminate = false;
 
     main()->start_searching();
@@ -193,6 +194,28 @@ UInt64 ThreadPool::get_node_cnt() {
     for (Thread *th : *this)
         cnt += th->nodeCnt;
     return cnt;
+}
+
+Score ThreadPool::get_rem_score() {
+    std::lock_guard<std::mutex> lk(mutex);
+    return rem.score;
+}
+
+Depth ThreadPool::get_rem_depth() {
+    std::lock_guard<std::mutex> lk(mutex);
+    return rem.depth;
+}
+
+Thread *ThreadPool::get_best_thread() {
+    std::lock_guard<std::mutex> lk(mutex);
+    return bestThread;
+}
+
+void ThreadPool::set_best_thread_with_rem(Thread *th, Score s, Depth d) {
+    std::lock_guard<std::mutex> lk(mutex);
+    bestThread = th;
+    rem.score  = s;
+    rem.depth  = d;
 }
 
 void ThreadPool::update_turn_time() {

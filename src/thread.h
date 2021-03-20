@@ -92,9 +92,14 @@ struct ThreadPool : public std::vector<Thread *> {
     void do_move(const std::string &str);
     void undo_move();
 
-    Depth  get_ply_max();
-    UInt64 get_node_cnt();
-    void   update_turn_time();
+    Depth   get_ply_max();
+    UInt64  get_node_cnt();
+    Score   get_rem_score();
+    Depth   get_rem_depth();
+    Thread *get_best_thread();
+    void    set_best_thread_with_rem(Thread *th, Score s, Depth d);
+
+    void update_turn_time();
 
     // Data members shared between all threads
     Rule rule       = FREESTYLE;
@@ -110,6 +115,11 @@ struct ThreadPool : public std::vector<Thread *> {
     TimePoint turnTimeMin;
 
     TimeManagement timer;
+
+private:
+    std::mutex  mutex;
+    RootExtMove rem;
+    Thread *    bestThread;
 };
 
 extern ThreadPool Threads;

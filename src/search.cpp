@@ -130,7 +130,8 @@ void Thread::print_message() const {
     Depth  plyMax  = Threads.get_ply_max();
     UInt64 nodeCnt = Threads.get_node_cnt() + 1; // add one to ensure positive
 
-    sync_cout << "MESSAGE dep " << rem.depth << "-" << std::max(rem.depth, plyMax);
+    sync_cout << "MESSAGE"
+              << " dep " << rem.depth << "-" << std::max(rem.depth, plyMax);
 
     rem.score > SCORE_WIN_THRESHOLD ? std::cout << " ev "
                                                 << "+v" << SCORE_WIN - rem.score :
@@ -138,10 +139,10 @@ void Thread::print_message() const {
                                                  << "-v" << SCORE_WIN + rem.score :
                                        std::cout << " ev " << rem.score;
 
-    nodeCnt >= 10000000000000 ? std::cout << " nd " << nodeCnt / 1000000000000 << "t" : nodeCnt >= 10000000000 ? std::cout << " nd " << nodeCnt / 1000000000 << "g" :
-                                                                                    nodeCnt >= 10000000        ? std::cout << " nd " << nodeCnt / 1000000 << "m" :
-                                                                                    nodeCnt >= 10000           ? std::cout << " nd " << nodeCnt / 1000 << "k" :
-                                                                                                                 std::cout << " nd " << nodeCnt;
+    nodeCnt < 10000 ? std::cout << " nd " << nodeCnt : nodeCnt < 10000000   ? std::cout << " nd " << nodeCnt / 1000 << "k" :
+                                                   nodeCnt < 10000000000    ? std::cout << " nd " << nodeCnt / 1000000 << "m" :
+                                                   nodeCnt < 10000000000000 ? std::cout << " nd " << nodeCnt / 1000000000 << "g" :
+                                                                              std::cout << " nd " << nodeCnt / 1000000000000 << "t";
 
     std::cout << " tm " << Threads.timer.elapsed() + 1;
     std::cout << " sp " << nodeCnt / (Threads.timer.elapsed() + 1); // add one to avoid divided by 0
@@ -213,18 +214,18 @@ void MainThread::search() {
         Thread::search();
     }
 
-    Threads.terminate = true;
-
     // Wait until all other threads stop searching
     for (auto &th : Threads)
         if (th != this)
             th->wait_for_search_finished();
 
+    Move bestMove = Threads.get_best_thread()->rootBests.back().pv[0];
+
     // Update the boards in all threads
-    Threads.do_move(rootBests.back().pv[0]);
+    Threads.do_move(bestMove);
 
     // Output the result
-    sync_cout << rank_of(rootBests.back().pv[0]) << "," << file_of(rootBests.back().pv[0]) << sync_endl;
+    sync_cout << rank_of(bestMove) << "," << file_of(bestMove) << sync_endl;
 }
 
 // Thread::search() is the main iterative deepening loop. It calls alphabeta()
@@ -234,13 +235,12 @@ void Thread::search() {
     RootExtMove rem;
     Score       score;
     Depth       lastBestDepth = DEPTH_ZERO;
-    MainThread *mainThread    = (this == Threads.main() ? Threads.main() : nullptr);
     double      timeIncrease  = 1.0;
     bool        validResult = true, breakSearch = false, bestMoveChanges = false;
 
     while (true) {
         // Distribute search depths across the helper threads
-        if (!mainThread) {
+        if (this != Threads.main()) {
             int i = (idx - 1) % 20;
             if (((itDepth + SkipPhase[i]) / SkipSize[i]) % 2) {
                 ++itDepth;
@@ -257,7 +257,8 @@ void Thread::search() {
             validResult = false;
 
         // Stop the iteration if we have exceeded the time limit or have found the
-        // win or lose move
+        // win or lose move. In yixin board, stop the iteration after itDepth reaches
+        // the remaining move number when the game is a certain win or lose.
         if (Threads.terminate || (abs(rem.score) > SCORE_WIN_THRESHOLD && (!Threads.yxprotocol || itDepth >= int(SCORE_WIN - abs(rem.score)))))
             breakSearch = true;
 
@@ -277,13 +278,28 @@ void Thread::search() {
             // Save the result
             rootBests.emplace_back(rem);
 
+            // Update the best thread
+            if (rem.depth > Threads.get_rem_depth()) {
+                if (abs(Threads.get_rem_score()) > SCORE_WIN_THRESHOLD) {
+                    if (abs(rem.score) > SCORE_WIN_THRESHOLD)
+                        Threads.set_best_thread_with_rem(this, rem.score, rem.depth);
+                } else {
+                    Threads.set_best_thread_with_rem(this, rem.score, rem.depth);
+                }
+            }
+
             // Yixin board real time analysis: best move
-            if (Threads.yxprotocol && mainThread)
+            if (Threads.yxprotocol && this == Threads.get_best_thread())
                 sync_cout << "MESSAGE REALTIME BEST " << rank_of(rem.pv[0]) << "," << file_of(rem.pv[0]) << sync_endl;
         }
 
         if (!breakSearch && itDepth < DEPTH_ITERATIVE_MAX) {
-            if (mainThread) {
+            // Print every iteration message in yixin board
+            if (Threads.yxprotocol && this == Threads.get_best_thread())
+                print_message();
+
+            // Adjust turn time
+            if (this == Threads.main()) {
                 // If the best move is stable over several iterations, reduce time accordingly
                 if (itDepth >= 15 * ONE_PLY && itDepth > lastBestDepth * 5)
                     timeIncrease *= 0.8;
@@ -303,10 +319,6 @@ void Thread::search() {
                 Threads.turnTime = Threads.turnTime > Threads.turnTimeMax ? Threads.turnTimeMax : Threads.turnTime < Threads.turnTimeMin ? Threads.turnTimeMin :
                                                                                                                                            Threads.turnTime;
 
-                // Print every iteration message in yixin board
-                if (Threads.yxprotocol)
-                    print_message();
-
                 // Terminate if we do not have enough time for the next iteration
                 if (Threads.timer.elapsed() > Threads.turnTime * 1.0) {
                     Threads.terminate = true;
@@ -315,11 +327,13 @@ void Thread::search() {
             }
 
             ++itDepth;
-        } else
+        } else {
+            Threads.terminate = true;
             break;
+        }
     }
 
-    if (mainThread) {
+    if (this == Threads.get_best_thread()) {
         assert(rootBests.size() > 0);
         print_message();
     }
