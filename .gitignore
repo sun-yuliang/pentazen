@@ -1,4 +1,5 @@
 *.exe
 *.o
+*.pyc
 *.vscode
 pattern_*.h
