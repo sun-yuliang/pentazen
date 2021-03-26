@@ -320,7 +320,7 @@ void Thread::search() {
                                                                                                                                            Threads.turnTime;
 
                 // Terminate if we do not have enough time for the next iteration
-                if (Threads.timer.elapsed() > Threads.turnTime * 1.0) {
+                if (Threads.timer.elapsed() > Threads.turnTime * 0.7) {
                     Threads.terminate = true;
                     break;
                 }

@@ -7,9 +7,16 @@ import time
 AIPath = "C:/Users/sunyu/gomoku/PentaZen-Cpp/test/exe/pbrain-"
 
 # AI list, with AI name, timeout_turn, target/benchmark info
-p = 2
+p = 25
 AIs = [
-    ["PentaZen", 100 * p, "t"],
+    ["PentaZen-1.0", 100 * p, "t"],
+    ["PentaZen-0.9", 100 * p, "t"],
+    ["PentaZen-0.8", 100 * p, "t"],
+    ["PentaZen-0.7", 100 * p, "t"],
+    ["PentaZen-0.6", 100 * p, "t"],
+    ["PentaZen-0.5", 100 * p, "t"],
+    ["PentaZen-0.4", 100 * p, "t"],
+    ["PentaZen-0.3", 100 * p, "t"],
     ["AlphaGomoku64", 200 * p, "b"],
     ["deepfire-x64", 200 * p, "b"],
     ["embryo20_s", 200 * p, "b"],
