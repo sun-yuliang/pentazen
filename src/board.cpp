@@ -413,61 +413,73 @@ void Board::update_movelist(Move m) {
             mListStack[pieceCnt].insert(m + i);
 }
 
-void Board::do_move(int r, int f) {
-    assert(0 <= r && r < BOARD_SIDE);
-    assert(0 <= f && f < BOARD_SIDE);
-
-    do_move(make_move(r, f));
-}
-
-void Board::do_move(const std::string &s) {
-    do_move(BOARD_SIDE - stoi(s.substr(1, s.size() - 1)), toupper(s[0]) - 'A');
-}
-
+// Board::do_move() updates the board after making a move. Update order is critical.
 void Board::do_move(Move m) {
     assert(is_ok(m));
     assert(is_empty(m));
     assert(0 <= pieceCnt && pieceCnt < MOVE_SIZE);
 
-    // The order of the following function calls are critical
+    // Late interval update
+    if (pieceCnt >= 1 && !updatedInterval[pieceCnt]) {
+        if (nullMoveIndex != pieceCnt) {
+            switch_side_to_move();
+            update_interval(last_move(1));
+            switch_side_to_move();
+            updatedInterval[pieceCnt] = true;
+        } else {
+            update_interval(last_move(1));
+            updatedInterval[pieceCnt] = true;
+        }
+    }
+
+    // Late movelist update
+    if (pieceCnt >= 1 && !updatedMoveList[pieceCnt]) {
+        update_movelist(last_move(1));
+        updatedMoveList[pieceCnt] = true;
+    }
+
+    // Realtime update
     board[m]              = sideToMove;
     pieceList[pieceCnt++] = m;
     update_material_see(m);
-    update_interval(m);
-    update_movelist(m);
+    // update_interval(m);
+    // update_movelist(m);
     key ^= Zobrists[sideToMove][m];
-    sideToMove = ~sideToMove;
-    oppoToMove = ~oppoToMove;
+    switch_side_to_move();
+
+    // Record later updates
+    updatedInterval[pieceCnt] = false;
+    updatedMoveList[pieceCnt] = false;
+}
+
+// Board::undo_move() restores the board after taking a piece. Restore order is critical.
+void Board::undo_move() {
+    assert(0 < pieceCnt && pieceCnt <= MOVE_SIZE);
+
+    switch_side_to_move();
+    Move lastMove   = pieceList[--pieceCnt];
+    board[lastMove] = EMPTY;
+    restore_see(lastMove);
+    restore_vectorBoard(lastMove);
+
+    if (updatedInterval[pieceCnt + 1])
+        restore_interval(lastMove);
+
+    materialInc.fill(0);
+    key ^= Zobrists[sideToMove][lastMove];
 }
 
 void Board::do_null_move() {
     assert(!contains_null_move());
 
-    sideToMove    = ~sideToMove;
-    oppoToMove    = ~oppoToMove;
+    switch_side_to_move();
     nullMoveIndex = pieceCnt;
-}
-
-void Board::undo_move() {
-    assert(0 < pieceCnt && pieceCnt <= MOVE_SIZE);
-
-    // The order of the following function calls are critical
-    sideToMove = ~sideToMove;
-    oppoToMove = ~oppoToMove;
-    Move m     = pieceList[--pieceCnt];
-    board[m]   = EMPTY;
-    restore_see(m);
-    restore_vectorBoard(m);
-    restore_interval(m);
-    materialInc.fill(0);
-    key ^= Zobrists[sideToMove][m];
 }
 
 void Board::undo_null_move() {
     assert(contains_null_move());
 
-    sideToMove    = ~sideToMove;
-    oppoToMove    = ~oppoToMove;
+    switch_side_to_move();
     nullMoveIndex = -1;
 }
 
@@ -546,14 +558,16 @@ void Board::reset() {
     pieceCnt      = 0;
     sideToMove    = BLACK;
     oppoToMove    = ~sideToMove;
-    key           = 0u;
     nullMoveIndex = -1;
+    key           = 0;
 
     // Fill these arrays with zeros
     material.fill(0);
     score.fill(SCORE_ZERO);
     see.fill(0);
     vectorBoard.fill(0);
+    updatedInterval.fill(0);
+    updatedMoveList.fill(0);
 
     // Reset the initial move list
     mListStack[pieceCnt].reset();
@@ -578,6 +592,9 @@ void Board::reset() {
             for (Move m = Move(0); m != MOVE_CAPACITY; ++m)
                 if (is_ok(m))
                     line_update<INC>(p, m, ~d, interval[p][index_of(m, ~d)][index_on(m, ~d)]);
+
+    updatedInterval[pieceCnt] = true;
+    updatedMoveList[pieceCnt] = true;
 }
 
 // Print the board for test and debug.

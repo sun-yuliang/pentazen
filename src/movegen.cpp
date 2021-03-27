@@ -11,10 +11,16 @@
 #include "movegen.h"
 
 MoveGen::MoveGen(Board *bd, Stage stg, Move ttm, bool rnode, Move *karr, Move cm) {
+    // Late movelist update
+    if (!bd->updatedMoveList[bd->pieceCnt]) {
+        bd->update_movelist(bd->last_move(1));
+        bd->updatedMoveList[bd->pieceCnt] = true;
+    }
+
     picked   = 0;
     pbd      = bd;
     ttMove   = ttm != MOVE_NONE && pbd->mListStack[pbd->pieceCnt].contains(ttm) ? ttm : MOVE_NONE;
-    stage    = stg + (ttMove == MOVE_NONE);
+    stage    = stg + int(ttMove == MOVE_NONE);
     rootNode = rnode;
 
     if (karr != nullptr) {

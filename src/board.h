@@ -118,10 +118,8 @@ public:
 
     // Do and undo move functions
     void do_move(Move m);
-    void do_move(int r, int f);
-    void do_move(const std::string &s);
-    void do_null_move();
     void undo_move();
+    void do_null_move();
     void undo_null_move();
 
     // Other functions
@@ -139,18 +137,19 @@ public:
     Score evaluate() const;
     bool  is_quiet() const;
     bool  is_quiet(Move m) const;
-    bool  is_foul(Move m);
     Piece check_wld_already() const;
     Piece check_wld(int &offset) const;
+    void  switch_side_to_move();
     bool  contains_null_move() const;
+    bool  is_foul(Move m);
 
 public:
     // Data members
     int        pieceCnt;
     Piece      sideToMove;
     Piece      oppoToMove;
-    ZobristKey key;
     int        nullMoveIndex;
+    ZobristKey key;
 
 private:
     // Helper tables
@@ -189,6 +188,8 @@ private:
     NArray<MoveList<Move>, STACK_SIZE>                                 mListStack;
     NArray<F3Packs, STACK_SIZE>                                        F3Stack;
     NArray<Move, STACK_SIZE>                                           B4dStack;
+    NArray<bool, STACK_SIZE>                                           updatedInterval;
+    NArray<bool, STACK_SIZE>                                           updatedMoveList;
 };
 
 std::ostream &operator<<(std::ostream &os, const Board &bd);
@@ -310,6 +311,11 @@ inline bool Board::is_quiet() const {
 
 inline bool Board::is_quiet(Move m) const {
     return query<US, INC>(sideToMove, m, B4) || query<US, INC>(sideToMove, m, F3) ? false : true;
+}
+
+inline void Board::switch_side_to_move() {
+    sideToMove = ~sideToMove;
+    oppoToMove = ~oppoToMove;
 }
 
 inline bool Board::contains_null_move() const {
