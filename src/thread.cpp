@@ -67,6 +67,14 @@ void Thread::wait_for_search_finished() {
 // Thread::idle_loop() is where the thread is parked, blocked on the
 // condition variable, when it has no work to do.
 void Thread::idle_loop() {
+    // If OS already scheduled us on a different group than 0 then don't overwrite
+    // the choice, eventually we are one of many one-threaded processes running on
+    // some Windows NUMA hardware, for instance in fishtest. To make it simple,
+    // just check if running threads are below a threshold, in this case all this
+    // NUMA machinery is not needed.
+    if (Threads.threadNum > 8)
+        bindThisThread(idx);
+
     while (true) {
         std::unique_lock<std::mutex> lk(mutex);
         searching = false;
@@ -86,6 +94,8 @@ void Thread::idle_loop() {
 // Created and launched threads will immediately go to sleep in idle_loop.
 // Upon resizing, threads are recreated to allow for binding if necessary.
 void ThreadPool::set(size_t requested) {
+    threadNum = requested;
+
     if (size() > 0) { // destroy any existing thread(s)
         main()->wait_for_search_finished();
 
@@ -189,8 +199,8 @@ Depth ThreadPool::get_ply_max() {
     return dep;
 }
 
-UInt64 ThreadPool::get_node_cnt() {
-    UInt64 cnt = 0;
+uint64_t ThreadPool::get_node_cnt() {
+    uint64_t cnt = 0;
     for (Thread *th : *this)
         cnt += th->nodeCnt;
     return cnt;

@@ -166,7 +166,7 @@ Board::Board() {
 
     // Calculate see table
     seeTable.fill(SCORE_ZERO);
-    for (UInt16 i = 0; i != 16384; ++i) {
+    for (uint16_t i = 0; i != 16384; ++i) {
         for (auto m = B4; m <= B1; ++m)
             if (i & (1u << (m - 3)))
                 seeTable[i] += SeeHelper[m];
@@ -186,7 +186,7 @@ Board::Board() {
     PRNG rng(1070372);
     for (auto i = 0; i != PIECE_NUM; ++i)
         for (auto j = 0; j != MOVE_CAPACITY; ++j)
-            Zobrists[i][j] = rng.rand<UInt64>();
+            Zobrists[i][j] = rng.rand<uint64_t>();
 
     // Reset the board
     reset();
@@ -218,14 +218,14 @@ void Board::line_update<INC>(Piece p, Move m, Direction d, const Interval &itv) 
     }
 
     // Get main table entry pointer
-    const UInt32 *ptr = (Threads.rule == FREESTYLE || (Threads.rule == RENJU && p == WHITE)) ? Pattern_f[query_vectorBoard(p, iof, itv) + (1 << itv.length()) - 1] : Pattern_s[query_vectorBoard(p, iof, itv) + (1 << itv.length()) - 1];
+    const uint32_t *ptr = (Threads.rule == FREESTYLE || (Threads.rule == RENJU && p == WHITE)) ? Pattern_f[query_vectorBoard(p, iof, itv) + (1 << itv.length()) - 1] : Pattern_s[query_vectorBoard(p, iof, itv) + (1 << itv.length()) - 1];
 
     F3Pack pack(p, m, d, iof);
     bool   formF3 = false;
     int    ind1 = 0, ind2 = 0;
 
     // The first element contains merged material info
-    UInt32 ele = *ptr++, mat;
+    uint32_t ele = *ptr++, mat;
 
     // Update materialInc and score
     while ((mat = (ele & 0xf)) != MATERIAL_NONE) {
@@ -286,10 +286,10 @@ void Board::line_update<DEC>(Piece p, Move m, Direction d, const Interval &itv) 
         return;
 
     // Get main table entry pointer
-    const UInt32 *ptr = (Threads.rule == FREESTYLE || (Threads.rule == RENJU && p == WHITE)) ? Pattern_f[tmp + (1 << itv.length()) - 1] : Pattern_s[tmp + (1 << itv.length()) - 1];
+    const uint32_t *ptr = (Threads.rule == FREESTYLE || (Threads.rule == RENJU && p == WHITE)) ? Pattern_f[tmp + (1 << itv.length()) - 1] : Pattern_s[tmp + (1 << itv.length()) - 1];
 
     // The first element contains merged material info
-    UInt32 ele = *ptr, mat;
+    uint32_t ele = *ptr, mat;
 
     // Update materialInc and score
     while ((mat = (ele & 0xf)) != MATERIAL_NONE) {
@@ -300,8 +300,8 @@ void Board::line_update<DEC>(Piece p, Move m, Direction d, const Interval &itv) 
 }
 
 void Board::F3Packs_update() {
-    Int16 F3cnt[PIECE_NUM] = {0, 0};
-    auto  it               = F3Stack[pieceCnt].begin();
+    int16_t F3cnt[PIECE_NUM] = {0, 0};
+    auto    it               = F3Stack[pieceCnt].begin();
 
     while (it != F3Stack[pieceCnt].end()) {
         // Update each F3 pack
@@ -435,7 +435,7 @@ void Board::do_move(Move m) {
     update_material_see(m);
     update_interval(m);
     update_movelist(m);
-    zkey ^= Zobrists[sideToMove][m];
+    key ^= Zobrists[sideToMove][m];
     sideToMove = ~sideToMove;
     oppoToMove = ~oppoToMove;
 }
@@ -460,7 +460,7 @@ void Board::undo_move() {
     restore_vectorBoard(m);
     restore_interval(m);
     materialInc.fill(0);
-    zkey ^= Zobrists[sideToMove][m];
+    key ^= Zobrists[sideToMove][m];
 }
 
 void Board::undo_null_move() {
@@ -546,7 +546,7 @@ void Board::reset() {
     pieceCnt      = 0;
     sideToMove    = BLACK;
     oppoToMove    = ~sideToMove;
-    zkey          = 0u;
+    key           = 0u;
     nullMoveIndex = -1;
 
     // Fill these arrays with zeros

@@ -42,7 +42,7 @@ public:
     // Single thread level data members
     Board                    bd;
     Depth                    ply, plyMax, itDepth;
-    UInt64                   nodeCnt;
+    uint64_t                 nodeCnt;
     Pv                       rootPv;
     SearchStack              ss;
     CounterMoveHistory       counterMoves;
@@ -92,19 +92,20 @@ struct ThreadPool : public std::vector<Thread *> {
     void do_move(const std::string &str);
     void undo_move();
 
-    Depth   get_ply_max();
-    UInt64  get_node_cnt();
-    Score   get_rem_score();
-    Depth   get_rem_depth();
-    Thread *get_best_thread();
-    void    set_best_thread_with_rem(Thread *th, Score s, Depth d);
+    Depth    get_ply_max();
+    uint64_t get_node_cnt();
+    Score    get_rem_score();
+    Depth    get_rem_depth();
+    Thread * get_best_thread();
+    void     set_best_thread_with_rem(Thread *th, Score s, Depth d);
 
     void update_turn_time();
 
     // Data members shared between all threads
-    Rule rule       = FREESTYLE;
-    bool yxprotocol = false;
-    bool terminate;
+    Rule   rule       = FREESTYLE;
+    bool   yxprotocol = false;
+    bool   terminate  = false;
+    size_t threadNum  = 1;
 
     TimePoint timeoutTurn  = 2147483647;
     TimePoint timeoutMatch = 2147483647;

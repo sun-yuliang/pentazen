@@ -7,16 +7,9 @@ import time
 AIPath = "C:/Users/sunyu/gomoku/PentaZen-Cpp/test/exe/pbrain-"
 
 # AI list, with AI name, timeout_turn, target/benchmark info
-p = 25
+p = 2
 AIs = [
-    ["PentaZen-1.0", 100 * p, "t"],
-    ["PentaZen-0.9", 100 * p, "t"],
-    ["PentaZen-0.8", 100 * p, "t"],
-    ["PentaZen-0.7", 100 * p, "t"],
-    ["PentaZen-0.6", 100 * p, "t"],
-    ["PentaZen-0.5", 100 * p, "t"],
-    ["PentaZen-0.4", 100 * p, "t"],
-    ["PentaZen-0.3", 100 * p, "t"],
+    ["PentaZen", 100 * p, "t"],
     ["AlphaGomoku64", 200 * p, "b"],
     ["deepfire-x64", 200 * p, "b"],
     ["embryo20_s", 200 * p, "b"],
@@ -134,28 +127,22 @@ def print_result():
 
     # Construct table fields
     x = prettytable.PrettyTable(align="c", hrules=prettytable.ALL, padding_width=1)
-    first_row = [""]
+    first_row = ["", "WIN", "LOSE"]
 
     for ai in sorted_ais:
-        name = ai[0:3] + "." + ai[-2:]
+        name = ai[0:3] + "." + ai[-3:]
         first_row.append(name.upper())
-    first_row.append("WIN")
-    first_row.append("LOSE")
     x.field_names = first_row
 
     # fill in scores
     for ai_1 in sorted_ais:
-        row = []
-        name = ai_1
-        row.append(name.upper())
+        row = [ai_1.upper(), StatDict[ai_1]["win"], StatDict[ai_1]["lose"]]
         for ai_2 in sorted_ais:
             if ai_1 == ai_2:
                 score = "-"
             else:
                 score = str(ScoreDict[ai_1][ai_2]) + ":" + str(ScoreDict[ai_2][ai_1])
             row.append(score)
-        row.append(StatDict[ai_1]["win"])
-        row.append(StatDict[ai_1]["lose"])
         x.add_row(row)
 
     print "================================================================================"

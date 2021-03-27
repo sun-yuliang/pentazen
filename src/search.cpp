@@ -127,8 +127,8 @@ void Thread::print_message() const {
     assert(is_ok(rem.score));
     assert(rem.depth > DEPTH_ZERO);
 
-    Depth  plyMax  = Threads.get_ply_max();
-    UInt64 nodeCnt = Threads.get_node_cnt() + 1; // add one to ensure positive
+    Depth    plyMax  = Threads.get_ply_max();
+    uint64_t nodeCnt = Threads.get_node_cnt() + 1; // add one to ensure positive
 
     sync_cout << "MESSAGE"
               << " dep " << rem.depth << "-" << std::max(rem.depth, plyMax);
@@ -169,6 +169,9 @@ void MainThread::search() {
     int         offset;
     bool        skipSearch = false;
 
+    // New round of search
+    TT.new_search();
+
     // Check if first move
     if (!skipSearch && bd.empty()) {
         rem.score = SCORE_ZERO;
@@ -202,9 +205,6 @@ void MainThread::search() {
         rootBests.emplace_back(rem);
         print_message();
     } else {
-        // New round of search
-        TT.new_search();
-
         // Start non-main threads
         for (Thread *th : Threads)
             if (th != this)
@@ -415,7 +415,7 @@ Score Thread::alphabeta(Score alpha, Score beta, Depth depth, bool cautious) {
 
     // Transposition table lookup
     if (!bd.contains_null_move()) {
-        tte     = TT.probe(bd.zkey, ttHit);
+        tte     = TT.probe(bd.key, ttHit);
         ttMove  = rootNode && !rootBests.empty() ? rootBests.back().pv[0] : ttHit ? tte->move() :
                                                                                     MOVE_NONE;
         ttScore = rootNode && !rootBests.empty() ? rootBests.back().score : ttHit ? score_from_tt(tte->score(), ply) :
@@ -471,7 +471,7 @@ Score Thread::alphabeta(Score alpha, Score beta, Depth depth, bool cautious) {
     if (!ttMove && !bd.contains_null_move() && depth >= 6 * ONE_PLY) {
         alphabeta<NT>(alpha, beta, depth / 2, cautious);
 
-        tte     = TT.probe(bd.zkey, ttHit);
+        tte     = TT.probe(bd.key, ttHit);
         ttMove  = ttHit ? tte->move() : MOVE_NONE;
         ttScore = ttHit ? score_from_tt(tte->score(), ply) : SCORE_NONE;
     }
@@ -571,7 +571,7 @@ moves_loop:
         Bound bound = bestScore >= beta ? BOUND_LOWER : PvNode && bestMove ? BOUND_EXACT :
                                                                              BOUND_UPPER;
 
-        tte->save(bd.zkey, bestMove, score_to_tt(bestScore, ply), bound, depth);
+        tte->save(bd.key, bestMove, score_to_tt(bestScore, ply), bound, false, depth);
     }
 
     assert(is_ok(bestScore));
