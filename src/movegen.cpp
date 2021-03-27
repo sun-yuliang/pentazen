@@ -33,16 +33,18 @@ MoveGen::MoveGen(Board *bd, Stage stg, Move ttm, bool rnode, Move *karr, Move cm
 // MoveGen::score_of() returns the heuristic score for move picking
 Score MoveGen::score_of(Move m) {
     Score score = pbd->see_of(m);
-    bool  is_near[4];
+    int   dist[4];
 
     for (auto i = 0; i != 4; ++i)
-        is_near[i] = pbd->pieceCnt >= i + 1 ? distance_between(m, pbd->last_move(i + 1)) <= 4 : true;
+        dist[i] = pbd->pieceCnt >= i + 1 ? distance_between(m, pbd->last_move(i + 1)) : 0;
 
-    // Distant penalty
-    score /= !(is_near[0] + is_near[1] + is_near[2] + is_near[3]) ? 4 : !(is_near[0] + is_near[1]) ? 2 :
-                                                                                                     1;
+    // Multiply distant weight
+    if (dist[0] > 4 && dist[1] > 4 && dist[2] > 4 && dist[3] > 4)
+        score *= 0.25;
+    else if (dist[0] > 4 && dist[1] > 4)
+        score *= 0.5;
 
-    // Killer and counter move bonus
+    // Add killer move and counter move bonus
     score += (m == killers[0] || m == killers[1] || m == counterMove) ? REFUTATION_BONUS : SCORE_ZERO;
 
     return score;

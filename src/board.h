@@ -128,20 +128,26 @@ public:
     bool is_empty(Move m) const;
     Move last_move(int n) const;
     Move defend_B4() const;
-    int  query(Piece p, Material m) const;
-    int  query_inc(Piece p, Material m) const;
-    int  query_vcf(Piece p, Move m) const;
+
+    int query(Piece p, Material m) const;
+    int query_inc(Piece p, Material m) const;
     template <SideType, Operation>
-    int   query(Piece p, Move m, Material mat) const;
+    int query(Piece p, Move m, Material mat) const;
+    int query_vcf(Piece p, Move m) const;
+
     Score see_of(Move m) const;
     Score evaluate() const;
+
     bool  is_quiet() const;
     bool  is_quiet(Move m) const;
     Piece check_wld_already() const;
     Piece check_wld(int &offset) const;
-    void  switch_side_to_move();
-    bool  contains_null_move() const;
-    bool  is_foul(Move m);
+
+    void switch_side_to_move();
+    bool contains_null_move() const;
+    bool is_foul(Move m);
+
+    ZobristKey key_after(Move m) const;
 
 public:
     // Data members
