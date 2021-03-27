@@ -180,7 +180,7 @@ if __name__ == '__main__':
         for setting in settings:
             executor.submit(run_game, setting)
 
+    print_result()
+
     endTime = time.asctime(time.localtime(time.time()))
     print "end", endTime
-
-    print_result()

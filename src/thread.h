@@ -88,8 +88,6 @@ struct ThreadPool : public std::vector<Thread *> {
     bool is_empty(Move m) const;
     bool is_foul(Move m) const;
     void do_move(Move m);
-    void do_move(int r, int f);
-    void do_move(const std::string &str);
     void undo_move();
 
     Depth    get_ply_max();

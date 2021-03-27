@@ -177,16 +177,6 @@ void ThreadPool::do_move(Move m) {
         th->bd.do_move(m);
 }
 
-void ThreadPool::do_move(int r, int f) {
-    for (Thread *th : *this)
-        th->bd.do_move(r, f);
-}
-
-void ThreadPool::do_move(const std::string &str) {
-    for (Thread *th : *this)
-        th->bd.do_move(str);
-}
-
 void ThreadPool::undo_move() {
     for (Thread *th : *this)
         th->bd.undo_move();
