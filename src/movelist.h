@@ -43,17 +43,17 @@ public:
         memset(bitboard, 0, sizeof(bitboard));
     }
     bool contains(Move m) const {
-        return bitboard[m >> 6] & (UInt64(1) << (m & 63));
+        return bitboard[m >> 6] & (uint64_t(1) << (m & 63u));
     }
     void insert(Move m) {
-        bitboard[m >> 6] |= (UInt64(1) << (m & 63));
+        bitboard[m >> 6] |= (uint64_t(1) << (m & 63u));
     }
     void remove(Move m) {
-        bitboard[m >> 6] &= ~(UInt64(1) << (m & 63));
+        bitboard[m >> 6] &= ~(uint64_t(1) << (m & 63u));
     }
 
 private:
-    UInt64 bitboard[BITBOARD_SIZE];
+    uint64_t bitboard[BITBOARD_SIZE];
 };
 
 // MoveList class is a templated class storing Moves or ExtMoves.

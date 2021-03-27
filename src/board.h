@@ -146,11 +146,11 @@ public:
 
 public:
     // Data members
-    int    pieceCnt;
-    Piece  sideToMove;
-    Piece  oppoToMove;
-    UInt64 zkey;
-    int    nullMoveIndex;
+    int        pieceCnt;
+    Piece      sideToMove;
+    Piece      oppoToMove;
+    ZobristKey key;
+    int        nullMoveIndex;
 
 private:
     // Helper tables
@@ -171,24 +171,24 @@ private:
 
     // Low level helpers
     int  query_vectorBoard(Piece p, int vind, const Interval &itv) const;
-    bool query_see(Piece p, int vind, int sind, UInt32 mask) const;
+    bool query_see(Piece p, int vind, int sind, uint32_t mask) const;
     template <Operation>
     void line_update(Piece p, Move m, Direction d, const Interval &itv);
     void F3Packs_update();
 
     // Multi-dimensional array members
-    NArray<Move, MOVE_SIZE>                                          pieceList;
-    NArray<Piece, MOVE_CAPACITY>                                     board;
-    NArray<Int16, PIECE_NUM, MATERIAL_NUM>                           materialInc;
-    NArray<Int16, STACK_SIZE, PIECE_NUM, MATERIAL_NUM>               material;
-    NArray<Score, STACK_SIZE, PIECE_NUM>                             score;
-    NArray<UInt32, STACK_SIZE, PIECE_NUM, DIRECTION_NUM, BOARD_SIDE> seeStack;
-    NArray<UInt32, PIECE_NUM, VECTOR_SIZE, BOARD_SIDE>               see;
-    NArray<UInt32, PIECE_NUM, VECTOR_SIZE>                           vectorBoard;
-    NArray<Interval, PIECE_NUM, VECTOR_SIZE, BOARD_SIDE>             interval;
-    NArray<MoveList<Move>, STACK_SIZE>                               mListStack;
-    NArray<F3Packs, STACK_SIZE>                                      F3Stack;
-    NArray<Move, STACK_SIZE>                                         B4dStack;
+    NArray<Move, MOVE_SIZE>                                            pieceList;
+    NArray<Piece, MOVE_CAPACITY>                                       board;
+    NArray<int16_t, PIECE_NUM, MATERIAL_NUM>                           materialInc;
+    NArray<int16_t, STACK_SIZE, PIECE_NUM, MATERIAL_NUM>               material;
+    NArray<Score, STACK_SIZE, PIECE_NUM>                               score;
+    NArray<uint32_t, STACK_SIZE, PIECE_NUM, DIRECTION_NUM, BOARD_SIDE> seeStack;
+    NArray<uint32_t, PIECE_NUM, VECTOR_SIZE, BOARD_SIDE>               see;
+    NArray<uint32_t, PIECE_NUM, VECTOR_SIZE>                           vectorBoard;
+    NArray<Interval, PIECE_NUM, VECTOR_SIZE, BOARD_SIDE>               interval;
+    NArray<MoveList<Move>, STACK_SIZE>                                 mListStack;
+    NArray<F3Packs, STACK_SIZE>                                        F3Stack;
+    NArray<Move, STACK_SIZE>                                           B4dStack;
 };
 
 std::ostream &operator<<(std::ostream &os, const Board &bd);
@@ -221,19 +221,19 @@ inline int Board::index_on(Move m, Direction d) const {
 
 inline void Board::update_vectorBoard(Move m) {
     for (auto d = Direction(0); d != DIRECTION_NUM; ++d)
-        set_bit<UInt32>(vectorBoard[sideToMove][index_of(m, d)], index_on(m, d));
+        set_bit<uint32_t>(vectorBoard[sideToMove][index_of(m, d)], index_on(m, d));
 }
 
 inline void Board::restore_vectorBoard(Move m) {
     for (auto d = Direction(0); d != DIRECTION_NUM; ++d)
-        reset_bit<UInt32>(vectorBoard[sideToMove][index_of(m, d)], index_on(m, d));
+        reset_bit<uint32_t>(vectorBoard[sideToMove][index_of(m, d)], index_on(m, d));
 }
 
 inline int Board::query_vectorBoard(Piece p, int vind, const Interval &itv) const {
-    return get_bits<UInt32>(vectorBoard[p][vind], itv.begin(), itv.end());
+    return get_bits<uint32_t>(vectorBoard[p][vind], itv.begin(), itv.end());
 }
 
-inline bool Board::query_see(Piece p, int vind, int sind, UInt32 mask) const {
+inline bool Board::query_see(Piece p, int vind, int sind, uint32_t mask) const {
     return see[p][vind][sind] & mask;
 }
 
@@ -287,7 +287,7 @@ inline Score Board::see_of(Move m) const {
     Score ret = SCORE_ZERO;
 
     for (auto d = Direction(0); d != DIRECTION_NUM; ++d)
-        ret += seeTable[get_bits<UInt32>(see[sideToMove][index_of(m, d)][index_on(m, d)], 3, 17)] - seeTable[get_bits<UInt32>(see[oppoToMove][index_of(m, d)][index_on(m, d)], 17, 31)];
+        ret += seeTable[get_bits<uint32_t>(see[sideToMove][index_of(m, d)][index_on(m, d)], 3, 17)] - seeTable[get_bits<uint32_t>(see[oppoToMove][index_of(m, d)][index_on(m, d)], 17, 31)];
 
     return ret;
 }

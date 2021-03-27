@@ -15,7 +15,7 @@
 #include <algorithm>
 
 #define ENGINE_NAME "PentaZen"
-#define ENGINE_VERSION "0.4.2"
+#define ENGINE_VERSION "0.4.3"
 #define ENGINE_AUTHOR "Sun Yuliang"
 
 #define BOARD_SIDE_EQUALS_15
@@ -39,19 +39,11 @@ constexpr int BOARD_BOUNDARY      = 4;
 constexpr int STACK_SIZE          = BOARD_SIDE * BOARD_SIDE + 1;
 constexpr int VECTOR_SIZE         = BOARD_SIDE * 6 - 2;
 
-typedef int8_t   Int8;
-typedef int16_t  Int16;
-typedef int32_t  Int32;
-typedef int64_t  Int64;
-typedef uint8_t  UInt8;
-typedef uint16_t UInt16;
-typedef uint32_t UInt32;
-typedef uint64_t UInt64;
-typedef UInt64   ZobristKey;
+typedef uint64_t ZobristKey;
 
 static_assert(MIN_ITERATIVE_DEPTH <= MAX_ITERATIVE_DEPTH, "min iterative depth is too large");
 static_assert(MAX_ITERATIVE_DEPTH <= 126, "max iterative depth is too large");
-static_assert(sizeof(int) == sizeof(Int32), "int should be 32 bits");
+static_assert(sizeof(int) == sizeof(int32_t), "int should be 32 bits");
 
 enum Rule {
     FREESTYLE = 0,
@@ -59,7 +51,7 @@ enum Rule {
     RENJU     = 4
 };
 
-enum Move : UInt16 {
+enum Move : uint16_t {
     MOVE_NONE     = 0, // must be 0
     MOVE_SIZE     = BOARD_SIDE * BOARD_SIDE,
     MOVE_CAPACITY = BOARD_SIDE_CAPACITY * BOARD_SIDE_CAPACITY
@@ -99,7 +91,7 @@ enum Material {
     MATERIAL_NONE = 15
 };
 
-enum Score : Int16 {
+enum Score : int16_t {
     SCORE_ZERO          = 0,
     SCORE_DRAW          = 0,
     SCORE_WIN           = 32000,
@@ -127,14 +119,14 @@ enum Score : Int16 {
     B1SeeScore = 1
 };
 
-enum Bound : UInt8 {
+enum Bound : uint8_t {
     BOUND_NONE  = 0,
     BOUND_UPPER = 1,
     BOUND_LOWER = 2,
     BOUND_EXACT = BOUND_UPPER | BOUND_LOWER,
 };
 
-enum Depth : Int8 {
+enum Depth : int8_t {
     ONE_PLY             = 1,
     DEPTH_ZERO          = 0,
     DEPTH_ITERATIVE_MIN = MIN_ITERATIVE_DEPTH,
