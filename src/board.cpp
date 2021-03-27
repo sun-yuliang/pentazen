@@ -413,7 +413,7 @@ void Board::update_movelist(Move m) {
             mListStack[pieceCnt].insert(m + i);
 }
 
-// Board::do_move() updates the board after making a move. Update order is critical.
+// Update the board after making a move. Update order is critical.
 void Board::do_move(Move m) {
     assert(is_ok(m));
     assert(is_empty(m));
@@ -452,7 +452,7 @@ void Board::do_move(Move m) {
     updatedMoveList[pieceCnt] = false;
 }
 
-// Board::undo_move() restores the board after taking a piece. Restore order is critical.
+// Restore the board after taking a piece. Restore order is critical.
 void Board::undo_move() {
     assert(0 < pieceCnt && pieceCnt <= MOVE_SIZE);
 
@@ -469,6 +469,7 @@ void Board::undo_move() {
     key ^= Zobrists[sideToMove][lastMove];
 }
 
+// Make a null move by switching side to move
 void Board::do_null_move() {
     assert(!contains_null_move());
 
@@ -476,6 +477,7 @@ void Board::do_null_move() {
     nullMoveIndex = pieceCnt;
 }
 
+// Unmake a null move by switching side to move
 void Board::undo_null_move() {
     assert(contains_null_move());
 
@@ -550,6 +552,11 @@ bool Board::is_foul(Move m) {
         undo_null_move();
 
     return ret;
+}
+
+// Return the zobrist key after making the move
+ZobristKey Board::key_after(Move m) const {
+    return key ^ Zobrists[sideToMove][m];
 }
 
 // Reset the board to empty status. The reset order is critical.

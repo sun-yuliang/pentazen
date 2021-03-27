@@ -492,6 +492,9 @@ moves_loop:
                 break;
         }
 
+        // Speculative prefetch as early as possible
+        prefetch(TT.first_entry(bd.key_after(em.move)));
+
         // Calculate new depth for this move
         newDepth = depth - (defendB4 ? DEPTH_ZERO : ONE_PLY);
 
