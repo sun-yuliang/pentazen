@@ -31,7 +31,7 @@ NArray<Score, 16384>                      Board::seeTable;
 
 namespace {
 
-ZobristKey Zobrists[PIECE_NUM][MOVE_CAPACITY];
+NArray<ZobristKey, PIECE_NUM, MOVE_CAPACITY> Zobrists;
 
 constexpr Score ScoreHelper[MATERIAL_NUM] = {
     SCORE_ZERO,
@@ -59,7 +59,6 @@ constexpr Score SeeHelper[MATERIAL_NUM] = {
     B1SeeScore,
 };
 
-// Helper functions
 Move start_of(Move m, Direction d) {
     while (is_ok(m - D[d]))
         m -= D[d];
@@ -155,40 +154,12 @@ void F3Pack::update<RENJU>(const Board &bd) {
 }
 
 Board::Board() {
-    // Calculate index of and index on table. They must be generated at first
-    // or some other tables will not be initialized correctly.
-    for (auto m = Move(0); m != MOVE_CAPACITY; ++m)
-        for (auto d = Direction(0); d != DIRECTION_NUM; ++d)
-            if (is_ok(m)) {
-                indexOfTable[m][d] = index_of_helper(m, d);
-                indexOnTable[m][d] = index_on_helper(m, d);
-            }
-
-    // Calculate see table
-    seeTable.fill(SCORE_ZERO);
-    for (uint16_t i = 0; i != 16384; ++i) {
-        for (auto m = B4; m <= B1; ++m)
-            if (i & (1u << (m - 3)))
-                seeTable[i] += SeeHelper[m];
-
-        for (auto m = B4; m <= B1; ++m) {
-            // Neglect B4 and F3 defending score because we do not use see value to
-            // generate or pick these moves
-            if (m == B4 || m == F3)
-                continue;
-
-            if (i & (1u << (m + 4)))
-                seeTable[i] -= SeeHelper[m];
-        }
+    mutex.lock();
+    if (tableGenerated == false) {
+        table_init();
     }
+    mutex.unlock();
 
-    // Generate Zobrists table
-    PRNG rng(1070372);
-    for (auto i = 0; i != PIECE_NUM; ++i)
-        for (auto j = 0; j != MOVE_CAPACITY; ++j)
-            Zobrists[i][j] = rng.rand<uint64_t>();
-
-    // Reset the board
     reset();
 }
 
@@ -203,6 +174,10 @@ Board &Board::operator=(const Board &bd) {
     for (auto i = 0; i != bd.pieceCnt; ++i)
         do_move(bd.pieceList[i]);
     return *this;
+}
+
+ZobristKey Board::key_after(Move m) const {
+    return key ^ Zobrists[sideToMove][m];
 }
 
 template <>
@@ -554,9 +529,42 @@ bool Board::is_foul(Move m) {
     return ret;
 }
 
-// Return the zobrist key after making the move
-ZobristKey Board::key_after(Move m) const {
-    return key ^ Zobrists[sideToMove][m];
+// Generate helper tables. Must be called once before reset the board.
+void Board::table_init() {
+    // Calculate index of and index on table. They must be generated at first
+    // or some other tables will not be initialized correctly.
+    for (auto m = Move(0); m != MOVE_CAPACITY; ++m)
+        for (auto d = Direction(0); d != DIRECTION_NUM; ++d)
+            if (is_ok(m)) {
+                indexOfTable[m][d] = index_of_helper(m, d);
+                indexOnTable[m][d] = index_on_helper(m, d);
+            }
+
+    // Calculate see table
+    seeTable.fill(SCORE_ZERO);
+    for (uint16_t i = 0; i != 16384; ++i) {
+        for (auto m = B4; m <= B1; ++m)
+            if (i & (1u << (m - 3)))
+                seeTable[i] += SeeHelper[m];
+
+        for (auto m = B4; m <= B1; ++m) {
+            // Neglect B4 and F3 defending score because we do not use see value to
+            // generate or pick these moves
+            if (m == B4 || m == F3)
+                continue;
+
+            if (i & (1u << (m + 4)))
+                seeTable[i] -= SeeHelper[m];
+        }
+    }
+
+    // Generate Zobrists table
+    PRNG rng(1070372);
+    for (auto i = 0; i != PIECE_NUM; ++i)
+        for (auto j = 0; j != MOVE_CAPACITY; ++j)
+            Zobrists[i][j] = rng.rand<uint64_t>();
+
+    tableGenerated = true;
 }
 
 // Reset the board to empty status. The reset order is critical.

@@ -116,45 +116,43 @@ public:
     Board(const Board &bd);
     Board &operator=(const Board &bd);
 
-    // Do and undo move functions
+    void reset();
+
+    bool is_empty() const;
+    bool is_empty(Move m) const;
+    bool contains_null_move() const;
+    Move last_move(int n) const;
+    Move defend_B4() const;
+    void switch_side_to_move();
+
+    ZobristKey key_after(Move m) const;
+
+    int query(Piece p, Material m) const;
+    int query_inc(Piece p, Material m) const;
+    int query_vcf(Piece p, Move m) const;
+    template <SideType, Operation>
+    int  query(Piece p, Move m, Material mat) const;
+    bool is_quiet() const;
+    bool is_quiet(Move m) const;
+
+    Score see_of(Move m) const;
+    Score evaluate() const;
+
     void do_move(Move m);
     void undo_move();
     void do_null_move();
     void undo_null_move();
 
-    // Other functions
-    void reset();
-    bool empty() const;
-    bool is_empty(Move m) const;
-    Move last_move(int n) const;
-    Move defend_B4() const;
-
-    int query(Piece p, Material m) const;
-    int query_inc(Piece p, Material m) const;
-    template <SideType, Operation>
-    int query(Piece p, Move m, Material mat) const;
-    int query_vcf(Piece p, Move m) const;
-
-    Score see_of(Move m) const;
-    Score evaluate() const;
-
-    bool  is_quiet() const;
-    bool  is_quiet(Move m) const;
     Piece check_wld_already() const;
     Piece check_wld(int &offset) const;
-
-    void switch_side_to_move();
-    bool contains_null_move() const;
-    bool is_foul(Move m);
-
-    ZobristKey key_after(Move m) const;
+    bool  is_foul(Move m);
 
 public:
     // Data members
     int        pieceCnt;
+    int        nullMoveIndex;
     Piece      sideToMove;
     Piece      oppoToMove;
-    int        nullMoveIndex;
     ZobristKey key;
 
 private:
@@ -180,6 +178,7 @@ private:
     template <Operation>
     void line_update(Piece p, Move m, Direction d, const Interval &itv);
     void F3Packs_update();
+    void table_init();
 
     // Multi-dimensional array members
     NArray<Move, MOVE_SIZE>                                            pieceList;
@@ -196,16 +195,23 @@ private:
     NArray<Move, STACK_SIZE>                                           B4dStack;
     NArray<bool, STACK_SIZE>                                           updatedInterval;
     NArray<bool, STACK_SIZE>                                           updatedMoveList;
+
+    bool       tableGenerated = false;
+    std::mutex mutex;
 };
 
 std::ostream &operator<<(std::ostream &os, const Board &bd);
 
-inline bool Board::empty() const {
+inline bool Board::is_empty() const {
     return pieceCnt == 0;
 }
 
 inline bool Board::is_empty(Move m) const {
     return board[m] == EMPTY;
+}
+
+inline bool Board::contains_null_move() const {
+    return nullMoveIndex != -1;
 }
 
 inline Move Board::last_move(int n) const {
@@ -218,30 +224,9 @@ inline Move Board::defend_B4() const {
     return B4dStack[pieceCnt];
 }
 
-inline int Board::index_of(Move m, Direction d) const {
-    return indexOfTable[m][d];
-}
-
-inline int Board::index_on(Move m, Direction d) const {
-    return indexOnTable[m][d];
-}
-
-inline void Board::update_vectorBoard(Move m) {
-    for (auto d = Direction(0); d != DIRECTION_NUM; ++d)
-        set_bit<uint32_t>(vectorBoard[sideToMove][index_of(m, d)], index_on(m, d));
-}
-
-inline void Board::restore_vectorBoard(Move m) {
-    for (auto d = Direction(0); d != DIRECTION_NUM; ++d)
-        reset_bit<uint32_t>(vectorBoard[sideToMove][index_of(m, d)], index_on(m, d));
-}
-
-inline int Board::query_vectorBoard(Piece p, int vind, const Interval &itv) const {
-    return get_bits<uint32_t>(vectorBoard[p][vind], itv.begin(), itv.end());
-}
-
-inline bool Board::query_see(Piece p, int vind, int sind, uint32_t mask) const {
-    return see[p][vind][sind] & mask;
+inline void Board::switch_side_to_move() {
+    sideToMove = ~sideToMove;
+    oppoToMove = ~oppoToMove;
 }
 
 inline int Board::query(Piece p, Material m) const {
@@ -289,6 +274,14 @@ inline int Board::query<OPP, DEC>(Piece p, Move m, Material mat) const {
     return ret;
 }
 
+inline bool Board::is_quiet() const {
+    return query(BLACK, B4) || query(BLACK, F3) || query(WHITE, B4) || query(WHITE, F3) ? false : true;
+}
+
+inline bool Board::is_quiet(Move m) const {
+    return query<US, INC>(sideToMove, m, B4) || query<US, INC>(sideToMove, m, F3) ? false : true;
+}
+
 // Return see value of the move.
 inline Score Board::see_of(Move m) const {
     Score ret = SCORE_ZERO;
@@ -311,21 +304,28 @@ inline Score Board::evaluate() const {
         return (score[pieceCnt - 1][sideToMove] + score[pieceCnt][sideToMove] - score[pieceCnt - 1][oppoToMove] - score[pieceCnt][oppoToMove]) / 2;
 }
 
-inline bool Board::is_quiet() const {
-    return query(BLACK, B4) || query(BLACK, F3) || query(WHITE, B4) || query(WHITE, F3) ? false : true;
+inline int Board::index_of(Move m, Direction d) const {
+    return indexOfTable[m][d];
 }
 
-inline bool Board::is_quiet(Move m) const {
-    return query<US, INC>(sideToMove, m, B4) || query<US, INC>(sideToMove, m, F3) ? false : true;
+inline int Board::index_on(Move m, Direction d) const {
+    return indexOnTable[m][d];
 }
 
-inline void Board::switch_side_to_move() {
-    sideToMove = ~sideToMove;
-    oppoToMove = ~oppoToMove;
+inline void Board::update_vectorBoard(Move m) {
+    for (auto d = Direction(0); d != DIRECTION_NUM; ++d)
+        set_bit<uint32_t>(vectorBoard[sideToMove][index_of(m, d)], index_on(m, d));
 }
 
-inline bool Board::contains_null_move() const {
-    return nullMoveIndex != -1;
+inline void Board::restore_vectorBoard(Move m) {
+    for (auto d = Direction(0); d != DIRECTION_NUM; ++d)
+        reset_bit<uint32_t>(vectorBoard[sideToMove][index_of(m, d)], index_on(m, d));
 }
 
-void board_init();
+inline int Board::query_vectorBoard(Piece p, int vind, const Interval &itv) const {
+    return get_bits<uint32_t>(vectorBoard[p][vind], itv.begin(), itv.end());
+}
+
+inline bool Board::query_see(Piece p, int vind, int sind, uint32_t mask) const {
+    return see[p][vind][sind] & mask;
+}
