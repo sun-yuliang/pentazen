@@ -173,7 +173,7 @@ void MainThread::search() {
     TT.new_search();
 
     // Check if first move
-    if (!skipSearch && bd.empty()) {
+    if (!skipSearch && bd.is_empty()) {
         rem.score = SCORE_ZERO;
         rem.depth = ONE_PLY;
         update_pv(&rem.pv, make_move(BOARD_SIDE / 2, BOARD_SIDE / 2));

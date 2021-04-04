@@ -32,9 +32,13 @@ void loop() {
     int               num, r, f;
     char              comma;
 
-    // Startup
+    // Generate tables first
     search_init();
+
+    // Initialize thread pool with board
     Threads.set(1);
+
+    // Initialize tt with default size
     TT.resize(TT_SIZE);
 
     // Print engine info
