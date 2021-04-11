@@ -503,10 +503,16 @@ Piece Board::check_wld(int &offset) const {
         return oppoToMove;
     }
 
-    // side to move has F3 and both do not have B4
+    // side to move has F3 and both do not have F4 or B4
     if (query(sideToMove, F3) > 0 && query(oppoToMove, B4) == 0) {
         offset = 3;
         return sideToMove;
+    }
+
+    // oppo to move has one B4 with F3 and side to move cannot form B4 after defending
+    if (query(oppoToMove, B4) > 0 && query(oppoToMove, F3) > 0 && query<US, INC>(sideToMove, defend_B4(), B4) <= 0) {
+        offset = 4;
+        return oppoToMove;
     }
 
     return PIECE_NONE;

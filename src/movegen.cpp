@@ -51,8 +51,9 @@ Score MoveGen::score_of(Move m) {
 }
 
 // MoveGen::Generate<WLD> generates one move to win or lose with its actual score.
-// It should only be called when pbd->check_wld(offset) does not return PIECE_NONE
-// and offset is greater than 0. This function is not time critical.
+// It should only be called when pbd->check_wld() does not return PIECE_NONE and
+// offset is greater than 0. The state machine must be correspond to the one in
+// pbd->check_wld. This function is not time critical.
 template <>
 ExtMove MoveGen::generate<WLD>() {
     int offset;
@@ -70,7 +71,7 @@ ExtMove MoveGen::generate<WLD>() {
                 return *begin();
             }
 
-    // If opponent has F4, we defend and lose. Cannot call pbd->query in this case
+    // If opponent has F4, we defend and lose. Cannot call pbd->query in this case.
     if (pbd->query(pbd->oppoToMove, F4) > 0)
         for (auto &m : pbd->mListStack[pbd->pieceCnt]) {
             pbd->do_move(m);
@@ -96,7 +97,13 @@ ExtMove MoveGen::generate<WLD>() {
                 return *begin();
             }
 
-    // Should not reach here because the win move or lose move must exist
+    // If opponent has one B4 with F3 and we cannot form B4 after defending, we defend and lose
+    if (pbd->query(pbd->oppoToMove, B4) > 0 && pbd->query(pbd->oppoToMove, F3) > 0 && pbd->query<US, INC>(pbd->sideToMove, pbd->defend_B4(), B4) <= 0) {
+        movelist.insert(pbd->defend_B4(), -SCORE_WIN + offset);
+        return *begin();
+    }
+
+    // Should not reach here because the win or lose move must exist
     assert(false);
 
     return {MOVE_NONE, SCORE_NONE};

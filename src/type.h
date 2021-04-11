@@ -15,7 +15,7 @@
 #include <algorithm>
 
 #define ENGINE_NAME "PentaZen"
-#define ENGINE_VERSION "0.4.6"
+#define ENGINE_VERSION "0.4.7"
 #define ENGINE_AUTHOR "Sun Yuliang"
 
 #define BOARD_SIDE_EQUALS_15
@@ -99,24 +99,25 @@ enum Score : int16_t {
     SCORE_NONE          = 32002,
     SCORE_WIN_THRESHOLD = SCORE_WIN - STACK_SIZE,
 
+    B4Score = 139,
+    F3Score = 414,
+    B3Score = 101,
+    F2Score = 101,
+    B2Score = 37,
+    F1Score = 39,
+    B1Score = 3,
+
+    B4SeeScore = 2048,
+    F3SeeScore = 2048,
+    B3SeeScore = 256,
+    F2SeeScore = 256,
+    B2SeeScore = 16,
+    F1SeeScore = 16,
+    B1SeeScore = 1,
+
     SEE_THRESHOLD    = 12,
     DEFEND_F3_BONUS  = 1024,
     REFUTATION_BONUS = 1536,
-
-    B4Score    = 364,
-    B4SeeScore = 2048,
-    F3Score    = 364,
-    F3SeeScore = 2048,
-    B3Score    = 102,
-    B3SeeScore = 256,
-    F2Score    = 102,
-    F2SeeScore = 256,
-    B2Score    = 21,
-    B2SeeScore = 16,
-    F1Score    = 23,
-    F1SeeScore = 16,
-    B1Score    = 4,
-    B1SeeScore = 1
 };
 
 enum Bound : uint8_t {
