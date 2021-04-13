@@ -31,6 +31,12 @@ typedef bool (*fun1_t)(LOGICAL_PROCESSOR_RELATIONSHIP,
 typedef bool (*fun2_t)(USHORT, PGROUP_AFFINITY);
 typedef bool (*fun3_t)(HANDLE, CONST GROUP_AFFINITY*, PGROUP_AFFINITY);
 }
+#elif __APPLE__
+    #include <TargetConditionals.h>
+
+    #if defined(TARGET_OS_OSX)
+    // macos
+    #endif
 #endif
 
 #include "misc.h"
@@ -81,6 +87,8 @@ void* std_aligned_alloc(size_t alignment, size_t size) {
     return posix_memalign(&mem, alignment, size) ? nullptr : mem;
 #elif defined(_WIN32)
     return _mm_malloc(size, alignment);
+#elif defined(TARGET_OS_OSX)
+    return aligned_alloc(alignment, size);
 #else
     return std::aligned_alloc(alignment, size);
 #endif
