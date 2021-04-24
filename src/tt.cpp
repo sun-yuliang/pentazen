@@ -22,7 +22,7 @@ void TTEntry::save(ZobristKey k, Move m, Score s, Bound b, bool pv, Depth d) {
         move16 = m;
 
     // Overwrite less valuable entries
-    if (b == BOUND_EXACT || (uint32_t)k != key32 || d > depth8 - 4 * ONE_PLY) {
+    if (b == BOUND_EXACT || (uint32_t)k != key32 || d > depth8 - 4) {
         key32     = (uint32_t)k;
         score16   = s;
         genBound8 = (Bound)(TT.generation8 | uint8_t(pv) << 2 | b);

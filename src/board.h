@@ -120,7 +120,6 @@ public:
 
     bool is_empty() const;
     bool is_empty(Move m) const;
-    bool contains_null_move() const;
     Move last_move(int n) const;
     Move defend_B4() const;
     void switch_side_to_move();
@@ -140,8 +139,6 @@ public:
 
     void do_move(Move m);
     void undo_move();
-    void do_null_move();
-    void undo_null_move();
 
     Piece check_wld_already() const;
     Piece check_wld(int &offset) const;
@@ -150,7 +147,6 @@ public:
 public:
     // Data members
     int        pieceCnt;
-    int        nullMoveIndex;
     Piece      sideToMove;
     Piece      oppoToMove;
     ZobristKey key;
@@ -208,10 +204,6 @@ inline bool Board::is_empty() const {
 
 inline bool Board::is_empty(Move m) const {
     return board[m] == EMPTY;
-}
-
-inline bool Board::contains_null_move() const {
-    return nullMoveIndex != -1;
 }
 
 inline Move Board::last_move(int n) const {
@@ -294,14 +286,7 @@ inline Score Board::see_of(Move m) const {
 
 // Return static evaluation for side to move
 inline Score Board::evaluate() const {
-    if (pieceCnt == 0)
-        return SCORE_ZERO;
-
-    else if (pieceCnt == nullMoveIndex + 1)
-        return (score[pieceCnt - 2][sideToMove] + score[pieceCnt][sideToMove] - score[pieceCnt - 2][oppoToMove] - score[pieceCnt][oppoToMove]) / 2;
-
-    else
-        return (score[pieceCnt - 1][sideToMove] + score[pieceCnt][sideToMove] - score[pieceCnt - 1][oppoToMove] - score[pieceCnt][oppoToMove]) / 2;
+    return pieceCnt > 0 ? (score[pieceCnt][sideToMove] - score[pieceCnt][oppoToMove] + score[pieceCnt - 1][sideToMove] - score[pieceCnt - 1][oppoToMove]) / 2 : SCORE_ZERO;
 }
 
 inline int Board::index_of(Move m, Direction d) const {

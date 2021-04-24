@@ -395,20 +395,15 @@ void Board::do_move(Move m) {
     assert(0 <= pieceCnt && pieceCnt < MOVE_SIZE);
 
     // Late interval update
-    if (pieceCnt >= 1 && !updatedInterval[pieceCnt]) {
-        if (nullMoveIndex != pieceCnt) {
-            switch_side_to_move();
-            update_interval(last_move(1));
-            switch_side_to_move();
-            updatedInterval[pieceCnt] = true;
-        } else {
-            update_interval(last_move(1));
-            updatedInterval[pieceCnt] = true;
-        }
+    if (pieceCnt > 0 && !updatedInterval[pieceCnt]) {
+        switch_side_to_move();
+        update_interval(last_move(1));
+        switch_side_to_move();
+        updatedInterval[pieceCnt] = true;
     }
 
     // Late movelist update
-    if (pieceCnt >= 1 && !updatedMoveList[pieceCnt]) {
+    if (pieceCnt > 0 && !updatedMoveList[pieceCnt]) {
         update_movelist(last_move(1));
         updatedMoveList[pieceCnt] = true;
     }
@@ -442,22 +437,6 @@ void Board::undo_move() {
 
     materialInc.fill(0);
     key ^= Zobrists[sideToMove][lastMove];
-}
-
-// Make a null move by switching side to move
-void Board::do_null_move() {
-    assert(!contains_null_move());
-
-    switch_side_to_move();
-    nullMoveIndex = pieceCnt;
-}
-
-// Unmake a null move by switching side to move
-void Board::undo_null_move() {
-    assert(contains_null_move());
-
-    switch_side_to_move();
-    nullMoveIndex = -1;
 }
 
 // Return the winning/losing/drawing piece if the game is already over. Return
@@ -515,16 +494,17 @@ Piece Board::check_wld(int &offset) const {
 // Return true if the move is foul
 bool Board::is_foul(Move m) {
     bool ret;
+    bool needToSwitch = sideToMove != BLACK;
 
-    if (sideToMove != BLACK)
-        do_null_move();
+    if (needToSwitch)
+        switch_side_to_move();
 
     do_move(m);
     ret = query_inc(BLACK, F3) >= 2 || query_inc(BLACK, F4) + query_inc(BLACK, B4) >= 2 || query_inc(BLACK, C6) > 0 ? true : false;
     undo_move();
 
-    if (sideToMove != BLACK)
-        undo_null_move();
+    if (needToSwitch)
+        switch_side_to_move();
 
     return ret;
 }
@@ -570,11 +550,10 @@ void Board::table_init() {
 // Reset the board to empty status. The reset order is critical.
 void Board::reset() {
     // Reset member variables
-    pieceCnt      = 0;
-    sideToMove    = BLACK;
-    oppoToMove    = ~sideToMove;
-    nullMoveIndex = -1;
-    key           = 0;
+    pieceCnt   = 0;
+    sideToMove = BLACK;
+    oppoToMove = ~sideToMove;
+    key        = 0;
 
     // Fill these arrays with zeros
     material.fill(0);
