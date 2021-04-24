@@ -414,13 +414,11 @@ Score Thread::alphabeta(Score alpha, Score beta, Depth depth, bool cautious) {
     ss[ply + 2].killers[0] = ss[ply + 2].killers[1] = MOVE_NONE;
 
     // Transposition table lookup
-    if (!bd.contains_null_move()) {
-        tte     = TT.probe(bd.key, ttHit);
-        ttMove  = rootNode && !rootBests.empty() ? rootBests.back().pv[0] : ttHit ? tte->move() :
-                                                                                    MOVE_NONE;
-        ttScore = rootNode && !rootBests.empty() ? rootBests.back().score : ttHit ? score_from_tt(tte->score(), ply) :
-                                                                                    SCORE_NONE;
-    }
+    tte     = TT.probe(bd.key, ttHit);
+    ttMove  = rootNode && !rootBests.empty() ? rootBests.back().pv[0] : ttHit ? tte->move() :
+                                                                                MOVE_NONE;
+    ttScore = rootNode && !rootBests.empty() ? rootBests.back().score : ttHit ? score_from_tt(tte->score(), ply) :
+                                                                                SCORE_NONE;
 
     // TT cutoff: win move
     if (!PvNode && ttHit && ttScore > SCORE_WIN_THRESHOLD && tte->bound() & BOUND_LOWER) {
@@ -457,18 +455,8 @@ Score Thread::alphabeta(Score alpha, Score beta, Depth depth, bool cautious) {
     if (!rootNode && depth <= 6 * ONE_PLY && staticScore - futility_margin(depth) >= beta && staticScore < SCORE_WIN_THRESHOLD) // Do not return not verified wins
         return staticScore;
 
-    // Null move pruning
-    if (!PvNode && !bd.contains_null_move() && quietNode && depth >= 9 * ONE_PLY && staticScore >= beta) {
-        bd.do_null_move();
-        Score nullScore = -alphabeta<NonPV>(-beta, -beta + 1, depth / 2, cautious);
-        bd.undo_null_move();
-
-        if (nullScore >= beta)
-            return nullScore;
-    }
-
     // Internal iterative deepening
-    if (!ttMove && !bd.contains_null_move() && depth >= 6 * ONE_PLY) {
+    if (!ttMove && depth >= 7 * ONE_PLY) {
         alphabeta<NT>(alpha, beta, depth / 2, cautious);
 
         tte     = TT.probe(bd.key, ttHit);
@@ -570,12 +558,9 @@ moves_loop:
         update_history(bestMove);
 
     // Save results in TT
-    if (!bd.contains_null_move()) {
-        Bound bound = bestScore >= beta ? BOUND_LOWER : PvNode && bestMove ? BOUND_EXACT :
-                                                                             BOUND_UPPER;
-
-        tte->save(bd.key, bestMove, score_to_tt(bestScore, ply), bound, false, depth);
-    }
+    Bound bound = bestScore >= beta ? BOUND_LOWER : PvNode && bestMove ? BOUND_EXACT :
+                                                                         BOUND_UPPER;
+    tte->save(bd.key, bestMove, score_to_tt(bestScore, ply), bound, false, depth);
 
     assert(is_ok(bestScore));
 
