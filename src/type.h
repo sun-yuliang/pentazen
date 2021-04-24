@@ -48,13 +48,13 @@ static_assert(sizeof(int) == sizeof(int32_t), "int should be 32 bits");
 enum Rule {
     FREESTYLE = 0,
     STANDARD  = 1,
-    RENJU     = 4
+    RENJU     = 4,
 };
 
 enum Move : uint16_t {
     MOVE_NONE     = 0, // must be 0
     MOVE_SIZE     = BOARD_SIDE * BOARD_SIDE,
-    MOVE_CAPACITY = BOARD_SIDE_CAPACITY * BOARD_SIDE_CAPACITY
+    MOVE_CAPACITY = BOARD_SIDE_CAPACITY * BOARD_SIDE_CAPACITY,
 };
 
 // BLACK refers to the first move side, not necessary to be black.
@@ -65,7 +65,7 @@ enum Piece {
     EMPTY      = 2,
     PIECE_OUT  = 3,
     PIECE_DRAW = 4,
-    PIECE_NONE = 5
+    PIECE_NONE = 5,
 };
 
 enum Direction {
@@ -73,7 +73,7 @@ enum Direction {
     D_ADIAG,
     D_FILE,
     D_MDIAG,
-    DIRECTION_NUM = 4
+    DIRECTION_NUM = 4,
 };
 
 enum Material {
@@ -88,7 +88,7 @@ enum Material {
     F1,
     B1,
     MATERIAL_NUM  = 10,
-    MATERIAL_NONE = 15
+    MATERIAL_NONE = 15,
 };
 
 enum Score : int16_t {
@@ -99,24 +99,25 @@ enum Score : int16_t {
     SCORE_NONE          = 32002,
     SCORE_WIN_THRESHOLD = SCORE_WIN - STACK_SIZE,
 
+    B4Score = 364,
+    F3Score = 364,
+    B3Score = 102,
+    F2Score = 102,
+    B2Score = 21,
+    F1Score = 23,
+    B1Score = 4,
+
+    B4SeeScore = 2048,
+    F3SeeScore = 2048,
+    B3SeeScore = 256,
+    F2SeeScore = 256,
+    B2SeeScore = 16,
+    F1SeeScore = 16,
+    B1SeeScore = 1,
+
     SEE_THRESHOLD    = 12,
     DEFEND_F3_BONUS  = 1024,
     REFUTATION_BONUS = 1536,
-
-    B4Score    = 364,
-    B4SeeScore = 2048,
-    F3Score    = 364,
-    F3SeeScore = 2048,
-    B3Score    = 102,
-    B3SeeScore = 256,
-    F2Score    = 102,
-    F2SeeScore = 256,
-    B2Score    = 21,
-    B2SeeScore = 16,
-    F1Score    = 23,
-    F1SeeScore = 16,
-    B1Score    = 4,
-    B1SeeScore = 1
 };
 
 enum Bound : uint8_t {
@@ -127,12 +128,11 @@ enum Bound : uint8_t {
 };
 
 enum Depth : int8_t {
-    ONE_PLY             = 1,
     DEPTH_ZERO          = 0,
     DEPTH_ITERATIVE_MIN = MIN_ITERATIVE_DEPTH,
     DEPTH_ITERATIVE_MAX = MAX_ITERATIVE_DEPTH,
     DEPTH_MAX           = 126,
-    DEPTH_NUM           = 127
+    DEPTH_NUM           = 127,
 };
 
 constexpr int D[4] = {
@@ -143,7 +143,23 @@ constexpr int D[4] = {
 };
 
 constexpr int N2[16] = {
-    -D[3] - D[3], -D[2] - D[2], -D[1] - D[1], -D[3], -D[2], -D[1], -D[0] - D[0], -D[0], D[0], D[0] + D[0], D[1], D[2], D[3], D[1] + D[1], D[2] + D[2], D[3] + D[3]};
+    -D[3] - D[3],
+    -D[2] - D[2],
+    -D[1] - D[1],
+    -D[3],
+    -D[2],
+    -D[1],
+    -D[0] - D[0],
+    -D[0],
+    D[0],
+    D[0] + D[0],
+    D[1],
+    D[2],
+    D[3],
+    D[1] + D[1],
+    D[2] + D[2],
+    D[3] + D[3],
+};
 
 constexpr int N4[32] = {
     -D[3] - D[3] - D[3] - D[3],

@@ -15,7 +15,6 @@
 #pragma pack(push, 2)
 
 // TTEntry struct is the 10 bytes transposition table entry, defined as below:
-//
 // key        32 bit
 // move       16 bit
 // score      16 bit
