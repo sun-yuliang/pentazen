@@ -157,6 +157,9 @@ if __name__ == '__main__':
     startTime = time.asctime(time.localtime(time.time()))
     print "start", startTime
 
+    for ai in AIs:
+        print ai
+
     # Initialize stat and score dictionaries
     for ai in AIs:
         dict_2d_update(StatDict, ai[0], "win", 0.0)
