@@ -14,7 +14,7 @@ target = pentazen
 
 # Global settings
 CXX = g++
-CXXFLAGS = -Wall -Wextra -pedantic -static -std=c++11
+CXXFLAGS = -Wall -Wextra -pedantic -static -std=c++17
 BINDIR = .\bin
 
 # Target
