@@ -45,7 +45,7 @@ Score MoveGen::score_of(Move m) {
         score *= 0.5;
 
     // Add killer move and counter move bonus
-    score += (m == killers[0] || m == killers[1] || m == counterMove) ? REFUTATION_BONUS : SCORE_ZERO;
+    score += (m == killers[0] || m == killers[1] || m == counterMove) ? BONUS_REFUTATION : SCORE_ZERO;
 
     return score;
 }
@@ -122,8 +122,8 @@ ExtMove MoveGen::generate<DEFEND_F3>() {
     // give wrong result. Add bonus so that these moves can be picked first.
     for (auto &i : pbd->F3Stack[pbd->pieceCnt])
         for (auto &m : i.F3d)
-            if (m)
-                movelist.insert(m, score_of(m) + DEFEND_F3_BONUS);
+            if (m != MOVE_NONE)
+                movelist.insert(m, score_of(m) + BONUS_F3D);
 
     for (auto &m : pbd->mListStack[pbd->pieceCnt])
         if (pbd->query<US, INC>(pbd->sideToMove, m, B4) > 0)
