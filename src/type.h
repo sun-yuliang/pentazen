@@ -15,16 +15,14 @@
 #include <algorithm>
 
 #define ENGINE_NAME "PentaZen"
-#define ENGINE_VERSION "0.4.8"
+#define ENGINE_VERSION "0.4.9"
 #define ENGINE_AUTHOR "Sun Yuliang"
 
 #define BOARD_SIDE_EQUALS_15
 // #define BOARD_SIDE_EQUALS_20
 
 // Search and board constants
-constexpr bool OUTPUT_MESSAGE      = 1;
-constexpr int  MIN_ITERATIVE_DEPTH = 1;
-constexpr int  MAX_ITERATIVE_DEPTH = 126;
+constexpr bool OUTPUT_MESSAGE = 1;
 #ifdef BOARD_SIDE_EQUALS_20
 constexpr int BOARD_SIDE = 20;
 constexpr int TT_SIZE    = 128;
@@ -41,8 +39,6 @@ constexpr int VECTOR_SIZE         = BOARD_SIDE * 6 - 2;
 
 typedef uint64_t ZobristKey;
 
-static_assert(MIN_ITERATIVE_DEPTH <= MAX_ITERATIVE_DEPTH, "min iterative depth is too large");
-static_assert(MAX_ITERATIVE_DEPTH <= 126, "max iterative depth is too large");
 static_assert(sizeof(int) == sizeof(int32_t), "int should be 32 bits");
 
 enum Rule {
@@ -116,8 +112,8 @@ enum Score : int16_t {
     B1SeeScore = 1,
 
     SEE_THRESHOLD    = 12,
-    DEFEND_F3_BONUS  = 1024,
-    REFUTATION_BONUS = 1536,
+    BONUS_F3D        = 1024,
+    BONUS_REFUTATION = 1536,
 };
 
 enum Bound : uint8_t {
@@ -129,10 +125,11 @@ enum Bound : uint8_t {
 
 enum Depth : int8_t {
     DEPTH_ZERO          = 0,
-    DEPTH_ITERATIVE_MIN = MIN_ITERATIVE_DEPTH,
-    DEPTH_ITERATIVE_MAX = MAX_ITERATIVE_DEPTH,
-    DEPTH_MAX           = 126,
-    DEPTH_NUM           = 127,
+    DEPTH_ITERATIVE_MIN = 1,
+    DEPTH_ITERATIVE_MAX = 100,
+    DEPTH_MAX           = 120,
+    DEPTH_NUM           = DEPTH_MAX + 1,
+    DEPTH_NONE          = 127,
 };
 
 constexpr int D[4] = {
