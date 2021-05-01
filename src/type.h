@@ -15,7 +15,7 @@
 #include <algorithm>
 
 #define ENGINE_NAME "PentaZen"
-#define ENGINE_VERSION "0.4.9"
+#define ENGINE_VERSION "0.4.10"
 #define ENGINE_AUTHOR "Sun Yuliang"
 
 #define BOARD_SIDE_EQUALS_15
@@ -97,11 +97,11 @@ enum Score : int16_t {
 
     B4Score = 364,
     F3Score = 364,
-    B3Score = 102,
-    F2Score = 102,
-    B2Score = 21,
-    F1Score = 23,
-    B1Score = 4,
+    B3Score = 99,
+    F2Score = 99,
+    B2Score = 29,
+    F1Score = 31,
+    B1Score = 8,
 
     B4SeeScore = 2048,
     F3SeeScore = 2048,

@@ -187,3 +187,43 @@ if __name__ == '__main__':
 
     endTime = time.asctime(time.localtime(time.time()))
     print "end", endTime
+'''
+if __name__ == '__main__':
+    # Restore and print result table
+    for ai in AIs:
+        dict_2d_update(StatDict, ai[0], "win", 0.0)
+        dict_2d_update(StatDict, ai[0], "lose", 0.0)
+    for ai_1 in AIs:
+        for ai_2 in AIs:
+            dict_2d_update(ScoreDict, ai_1[0], ai_2[0], 0.0)
+            dict_2d_update(ScoreDict, ai_2[0], ai_1[0], 0.0)
+
+    with open("0.out", "r") as f:
+        while True:
+            line = f.readline()
+            if len(line) <= 0:
+                break
+            if "vs" in line:
+                arr = str.split(line)
+                ai_1 = arr[0]
+                ai_2 = arr[3]
+                line = f.readline()
+                arr = str.split(line)
+                if arr[2] == "wins":
+                    if ai_1 != arr[1]:
+                        tmp = ai_1
+                        ai_1 = ai_2
+                        ai_2 = tmp
+                    StatDict[ai_1]["win"] += 1.0
+                    StatDict[ai_2]["lose"] += 1.0
+                    ScoreDict[ai_1][ai_2] += 1.0
+                else:
+                    StatDict[ai_1]["win"] += 0.5
+                    StatDict[ai_1]["lose"] += 0.5
+                    StatDict[ai_2]["win"] += 0.5
+                    StatDict[ai_2]["lose"] += 0.5
+                    ScoreDict[ai_2][ai_1] += 0.5
+                    ScoreDict[ai_1][ai_2] += 0.5
+
+    print_result()
+'''
