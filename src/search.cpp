@@ -25,12 +25,8 @@ constexpr int SkipPhase[20] = {0, 1, 0, 1, 2, 3, 0, 1, 2, 3, 4, 5, 0, 1, 2, 3, 4
 int   FutilityMoveCount[2][DEPTH_NUM];    // [quiet][depth]
 Depth Reduction[2][DEPTH_NUM][MOVE_SIZE]; // [pv][depth][moveCnt]
 
-constexpr Score razor_margin(Depth d) {
-    return Score(75 * int(d) + 50);
-}
-
 constexpr Score futility_margin(Depth d) {
-    return Score(35 * int(d));
+    return Score(45 * int(d));
 }
 
 constexpr bool is_empty(const Pv &pv) {
@@ -455,7 +451,7 @@ Score Thread::alphabeta(Score alpha, Score beta, Depth depth, bool cautious) {
         staticScore = ttScore;
 
     // Razoring
-    if (depth < 5 && staticScore <= alpha - razor_margin(depth))
+    if (!rootNode && depth < 5 && staticScore + futility_margin(depth) <= alpha)
         return alphabeta<NT>(alpha, beta, DEPTH_ZERO, cautious);
 
     // Extended Futility pruning
