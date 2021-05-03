@@ -45,7 +45,8 @@ Score MoveGen::score_of(Move m) {
         score *= 0.5;
 
     // Add killer move and counter move bonus
-    score += (m == killers[0] || m == killers[1] || m == counterMove) ? BONUS_REFUTATION : SCORE_ZERO;
+    if (m == killers[0] || m == killers[1] || m == counterMove)
+        score += BONUS_REFUTATION;
 
     return score;
 }
@@ -184,7 +185,7 @@ ExtMove MoveGen::generate<VCF_ROOT>() {
     } else {
         // We form B4
         for (auto &m : pbd->mListStack[pbd->pieceCnt])
-            if (pbd->query<US, INC>(pbd->sideToMove, m, B4) > 0 && (pbd->query<US, INC>(pbd->sideToMove, m, B4) >= 2 || pbd->query<US, INC>(pbd->sideToMove, m, F3) > 0 || pbd->query<US, INC>(pbd->sideToMove, m, B3) > 0 || pbd->query_vcf(pbd->sideToMove, m) > 0))
+            if (pbd->query<US, INC>(pbd->sideToMove, m, B4) > 0 && pbd->can_vcf(pbd->sideToMove, m))
                 movelist.insert(m, pbd->see_of(m));
     }
     return *begin();
@@ -204,7 +205,7 @@ ExtMove MoveGen::generate<VCF_CHILD>() {
         for (auto &i : N4) {
             m = pbd->last_move(2) + i;
 
-            if (pbd->is_empty(m) && pbd->query<US, INC>(pbd->sideToMove, m, B4) > 0 && (pbd->query<US, INC>(pbd->sideToMove, m, B4) >= 2 || pbd->query<US, INC>(pbd->sideToMove, m, F3) > 0 || pbd->query<US, INC>(pbd->sideToMove, m, B3) > 0 || pbd->query_vcf(pbd->sideToMove, m) > 0))
+            if (pbd->is_empty(m) && pbd->query<US, INC>(pbd->sideToMove, m, B4) > 0 && pbd->can_vcf(pbd->sideToMove, m))
                 movelist.insert(m, pbd->see_of(m));
         }
     }

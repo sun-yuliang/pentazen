@@ -217,6 +217,8 @@ void MainThread::search() {
 
     Move bestMove = Threads.get_best_thread()->rootBests.back().pv[0];
 
+    // bd.show_move_order();
+
     // Update the boards in all threads
     Threads.do_move(bestMove);
 

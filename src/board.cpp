@@ -10,6 +10,7 @@
 
 #include "board.h"
 
+#include "movegen.h"
 #include "thread.h"
 
 #include <iomanip>
@@ -507,6 +508,24 @@ bool Board::is_foul(Move m) {
         switch_side_to_move();
 
     return ret;
+}
+
+// Print move ordering for debug
+void Board::show_move_order() {
+    MoveGen mg(this);
+    ExtMove em;
+    int     offset;
+
+    if (this->is_empty() || this->check_wld_already() != PIECE_NONE) {
+        return;
+    } else if (this->check_wld(offset) != PIECE_NONE) {
+        sync_cout << "MESSAGE " << mg.generate<WLD>() << sync_endl;
+    } else {
+        sync_cout << "MESSAGE ";
+        while ((em = mg.next_move()).move != MOVE_NONE)
+            std::cout << em << " ";
+        std::cout << sync_endl;
+    }
 }
 
 // Generate helper tables. Must be called once before reset the board.

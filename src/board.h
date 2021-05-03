@@ -128,9 +128,10 @@ public:
 
     int query(Piece p, Material m) const;
     int query_inc(Piece p, Material m) const;
-    int query_vcf(Piece p, Move m) const;
     template <SideType, Operation>
     int  query(Piece p, Move m, Material mat) const;
+    int  query_vcf_line(Piece p, Move m) const;
+    bool can_vcf(Piece p, Move m) const;
     bool is_quiet() const;
     bool is_quiet(Move m) const;
 
@@ -143,6 +144,9 @@ public:
     Piece check_wld_already() const;
     Piece check_wld(int &offset) const;
     bool  is_foul(Move m);
+
+    // For debug
+    void show_move_order();
 
 public:
     // Data members
@@ -229,17 +233,6 @@ inline int Board::query_inc(Piece p, Material m) const {
     return materialInc[p][m];
 }
 
-inline int Board::query_vcf(Piece p, Move m) const {
-    assert(is_ok(m));
-
-    int ret = 0;
-
-    for (auto d = Direction(0); d != DIRECTION_NUM; ++d)
-        ret += query_see(p, index_of(m, d), index_on(m, d), 1u << 31);
-
-    return ret;
-}
-
 template <>
 inline int Board::query<US, INC>(Piece p, Move m, Material mat) const {
     assert(is_ok(m));
@@ -264,6 +257,23 @@ inline int Board::query<OPP, DEC>(Piece p, Move m, Material mat) const {
         ret += query_see(~p, index_of(m, d), index_on(m, d), 1u << (mat + 21));
 
     return ret;
+}
+
+inline int Board::query_vcf_line(Piece p, Move m) const {
+    assert(is_ok(m));
+
+    int ret = 0;
+
+    for (auto d = Direction(0); d != DIRECTION_NUM; ++d)
+        ret += query_see(p, index_of(m, d), index_on(m, d), 1u << 31);
+
+    return ret;
+}
+
+inline bool Board::can_vcf(Piece p, Move m) const {
+    assert(is_ok(m));
+
+    return query<US, INC>(p, m, B4) >= 2 || query<US, INC>(p, m, F3) > 0 || query<US, INC>(p, m, B3) > 0 || query_vcf_line(p, m) > 0;
 }
 
 inline bool Board::is_quiet() const {
