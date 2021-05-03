@@ -384,7 +384,7 @@ void Board::update_movelist(Move m) {
     mListStack[pieceCnt] = mListStack[pieceCnt - 1];
     mListStack[pieceCnt].remove(m);
 
-    for (auto &i : N2)
+    for (auto &i : N3)
         if (is_empty(m + i))
             mListStack[pieceCnt].insert(m + i);
 }
