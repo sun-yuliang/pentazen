@@ -87,7 +87,7 @@ void search_init() {
 
     for (auto d = 1; d != DEPTH_NUM; ++d)
         for (auto mc = 1; mc != MOVE_SIZE; ++mc) {
-            double r = log(d) * log(mc) / 2.5;
+            double r = log(d) * log(mc) / 2.0;
 
             Reduction[NonPV][d][mc] = Depth(int(round(r)));
             Reduction[PV][d][mc]    = std::max(Reduction[NonPV][d][mc] - 1, DEPTH_ZERO);
