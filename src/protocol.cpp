@@ -167,8 +167,7 @@ void loop() {
             sync_cout << "MESSAGE INFO MAX_HASH_SIZE 24\n"
                       << "MESSAGE INFO MAX_THREAD_NUM 32" << sync_endl;
         }
-
-        /*
+#ifndef NDEBUG
         else if (cmd == "D") {
             std::cin >> r >> comma >> f;
             if (!is_ok(move = make_move(r, f))) {
@@ -178,12 +177,11 @@ void loop() {
             Threads.do_move(move);
         }
 
-        else if (cmd == "U") {
+        else if (cmd == "U")
             Threads.undo_move();
-        }
 
-        else if (cmd == "P") {
+        else if (cmd == "P")
             sync_cout << Threads.main()->bd << sync_endl;
-*/
+#endif
     }
 }
