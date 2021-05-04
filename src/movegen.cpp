@@ -10,7 +10,7 @@
 
 #include "movegen.h"
 
-MoveGen::MoveGen(Board *bd, Stage stg, Move ttm, bool rnode, Move *karr, Move cm) {
+MoveGen::MoveGen(Board *bd, Stage stg, Move ttm, bool rnode, Depth p, Move *karr, Move cm) {
     // Late movelist update
     if (!bd->updatedMoveList[bd->pieceCnt]) {
         bd->update_movelist(bd->last_move(1));
@@ -22,6 +22,7 @@ MoveGen::MoveGen(Board *bd, Stage stg, Move ttm, bool rnode, Move *karr, Move cm
     ttMove   = ttm != MOVE_NONE && pbd->mListStack[pbd->pieceCnt].contains(ttm) ? ttm : MOVE_NONE;
     stage    = stg + int(ttMove == MOVE_NONE);
     rootNode = rnode;
+    ply      = p;
 
     if (karr != nullptr) {
         killers[0] = karr[0];
@@ -137,9 +138,26 @@ ExtMove MoveGen::generate<DEFEND_F3>() {
 
 // MoveGen::generate<ALL> generates all possible moves
 template <>
-ExtMove MoveGen::generate<ALL>() {
+ExtMove MoveGen::generate<DEFAULT>() {
     for (auto &m : pbd->mListStack[pbd->pieceCnt])
         movelist.insert(m, score_of(m));
+
+    assert(size() > 0);
+
+    return *begin();
+}
+
+// MoveGen::generate<LARGE> generates all possible moves with a larger neighbor
+template <>
+ExtMove MoveGen::generate<LARGE>() {
+    Move m;
+
+    for (auto i = 0; i != pbd->pieceCnt; ++i) {
+        m = pbd->pieceList[i];
+        for (auto &i : N3)
+            if (pbd->is_empty(m + i) && !movelist.contains(m + i))
+                movelist.insert(m + i, score_of(m + i));
+    }
 
     assert(size() > 0);
 
@@ -157,8 +175,11 @@ ExtMove MoveGen::generate<MAIN>() {
     else if (pbd->query(pbd->oppoToMove, F3) > 0)
         generate<DEFEND_F3>();
 
+    else if (ply < 2 && pbd->pieceCnt < 5)
+        generate<LARGE>();
+
     else
-        generate<ALL>();
+        generate<DEFAULT>();
 
     assert(size() > 0);
 

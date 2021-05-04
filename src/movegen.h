@@ -16,7 +16,8 @@ enum GenType {
     WLD,
     DEFEND_B4,
     DEFEND_F3,
-    ALL,
+    DEFAULT,
+    LARGE,
     MAIN,
     TT_MOVE,
     VCF_ROOT,
@@ -50,6 +51,7 @@ public:
             Stage  stg   = MAIN_TT,
             Move   ttm   = MOVE_NONE,
             bool   rnode = false,
+            Depth  ply   = DEPTH_NONE,
             Move * karr  = nullptr,
             Move   cm    = MOVE_NONE);
 
@@ -81,6 +83,7 @@ private:
     Stage  stage;
     Move   ttMove;
     bool   rootNode;
+    Depth  ply;
     Move   killers[2];
     Move   counterMove;
 

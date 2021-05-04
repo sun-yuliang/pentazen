@@ -640,7 +640,7 @@ std::ostream &operator<<(std::ostream &os, Board &bd) {
     std::cout << std::endl
               << bd.pieceCnt << (bd.pieceCnt < 2 ? " move " : " moves ");
 
-    for (auto i = Move(0); i != bd.pieceCnt; ++i)
+    for (auto i = 0; i != bd.pieceCnt; ++i)
         std::cout << bd.pieceList[i] << " ";
 
     // Display side to move

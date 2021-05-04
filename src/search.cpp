@@ -471,7 +471,7 @@ Score Thread::alphabeta(Score alpha, Score beta, Depth depth, bool cautious) {
 
 moves_loop:
     Move    cm = bd.pieceCnt >= 1 ? counterMoves[bd.last_move(1)] : MOVE_NONE;
-    MoveGen mg(&bd, MAIN_TT, ttMove, false, ss[ply].killers, cm);
+    MoveGen mg(&bd, MAIN_TT, ttMove, false, ply, ss[ply].killers, cm);
 
     // Loop through all moves until no moves remain or a beta cutoff occurs
     while ((em = mg.next_move()).move != MOVE_NONE) {
