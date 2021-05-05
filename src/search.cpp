@@ -527,7 +527,7 @@ moves_loop:
             score = -alphabeta<PV>(-beta, -alpha, newDepth, cautious);
 
         // Do verification search if we find a win move
-        if (PvNode && !cautious && score > SCORE_WIN_THRESHOLD) {
+        if (PvNode && ply >= 2 && !cautious && score > SCORE_WIN_THRESHOLD) {
             Score s = -alphabeta<PV>(-SCORE_WIN_THRESHOLD, -SCORE_WIN_THRESHOLD + 1, newDepth, true);
 
             // If fails low, do cautious re-search
