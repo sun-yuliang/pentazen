@@ -15,7 +15,7 @@
 #include <algorithm>
 
 #define ENGINE_NAME "PentaZen"
-#define ENGINE_VERSION "0.4.13"
+#define ENGINE_VERSION "0.4.14"
 #define ENGINE_AUTHOR "Sun Yuliang"
 
 #define BOARD_SIDE_EQUALS_15
@@ -156,6 +156,41 @@ constexpr int N2[16] = {
     D[1] + D[1],
     D[2] + D[2],
     D[3] + D[3],
+};
+
+constexpr int N3[32] = {
+    -D[3] - D[3] - D[3],
+    -D[2] - D[2] - D[2],
+    -D[1] - D[1] - D[1],
+    -D[3] - D[3],
+    -D[3] - D[2],
+    -D[2] - D[2],
+    -D[2] - D[1],
+    -D[1] - D[1],
+    -D[3] - D[0],
+    -D[3],
+    -D[2],
+    -D[1],
+    -D[1] + D[0],
+    -D[0] - D[0] - D[0],
+    -D[0] - D[0],
+    -D[0],
+    D[0],
+    D[0] + D[0],
+    D[0] + D[0] + D[0],
+    D[1] - D[0],
+    D[1],
+    D[2],
+    D[3],
+    D[3] + D[0],
+    D[1] + D[1],
+    D[1] + D[2],
+    D[2] + D[2],
+    D[3] + D[2],
+    D[3] + D[3],
+    D[1] + D[1] + D[1],
+    D[2] + D[2] + D[2],
+    D[3] + D[3] + D[3],
 };
 
 constexpr int N4[32] = {
