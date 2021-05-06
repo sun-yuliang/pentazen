@@ -230,8 +230,7 @@ void MainThread::search() {
 void Thread::search() {
     RootExtMove rem;
     Score       score;
-    Depth       lastBestDepth = DEPTH_ZERO;
-    double      timeIncrease  = 1.0;
+    double      timeIncrease;
     bool        validResult = true, breakSearch = false, bestMoveChanges = false;
 
     while (true) {
@@ -264,12 +263,8 @@ void Thread::search() {
             assert(is_ok(rem.score));
 
             // Record if best move changes
-            if (rootBests.empty() || rem.pv[0] != rootBests.back().pv[0]) {
-                lastBestDepth = itDepth;
-
-                if (itDepth >= 11)
-                    bestMoveChanges = true;
-            }
+            if (itDepth >= 7 && (rootBests.empty() || rem.pv[0] != rootBests.back().pv[0]))
+                bestMoveChanges = true;
 
             // Save the result
             rootBests.emplace_back(rem);
@@ -296,24 +291,21 @@ void Thread::search() {
 
             // Adjust turn time
             if (this == Threads.main()) {
-                // If the best move is stable over several iterations, reduce time accordingly
-                if (itDepth >= 15 && itDepth > lastBestDepth * 5)
-                    timeIncrease *= 0.8;
+                timeIncrease = 1.0;
 
-                // If the best move changes, increase time to default
+                // If the best move changes, reset turn time to max
                 if (bestMoveChanges) {
-                    timeIncrease *= 100;
-                    bestMoveChanges = false;
+                    Threads.turnTime = Threads.turnTimeMax;
+                    bestMoveChanges  = false;
                 }
 
-                // If the best move remains, reduce time gradually
-                else if (itDepth >= 11)
-                    timeIncrease *= 0.98;
+                // If the best move remains, reduce turn time gradually
+                else if (itDepth >= 7)
+                    timeIncrease *= 0.95;
 
                 // Update turn time
                 Threads.turnTime = static_cast<TimePoint>(Threads.turnTime * timeIncrease);
-                Threads.turnTime = Threads.turnTime > Threads.turnTimeMax ? Threads.turnTimeMax : Threads.turnTime < Threads.turnTimeMin ? Threads.turnTimeMin :
-                                                                                                                                           Threads.turnTime;
+                Threads.turnTime = std::clamp(Threads.turnTime, Threads.turnTimeMin, Threads.turnTimeMax);
 
                 // Terminate if we do not have enough time for the next iteration
                 if (Threads.timer.elapsed() > Threads.turnTime * 0.7) {
