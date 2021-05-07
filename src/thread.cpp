@@ -219,11 +219,9 @@ void ThreadPool::set_best_thread_with_rem(Thread *th, Score s, Depth d) {
 }
 
 void ThreadPool::update_turn_time() {
-    turnTimeMin = std::min(timeoutMatch / 120, timeoutTurn);
     turnTime    = std::min(timeoutMatch / 120, timeoutTurn);
     turnTimeMax = std::min(timeoutMatch / 120, timeoutTurn);
 
-    // turnTimeMin = std::max(std::min((timeLeft - 10000) / 15, timeoutTurn) - 50, TimePoint(50));
-    // turnTime    = std::max(std::min((timeLeft - 10000) / 5, timeoutTurn) - 50, TimePoint(50));
-    // turnTimeMax = std::max(std::min((timeLeft - 10000) / 5, timeoutTurn) - 50, TimePoint(50));
+    // turnTime    = std::max(std::min((timeLeft - 10000) / 6, timeoutTurn) - 50, TimePoint(50));
+    // turnTimeMax = std::max(std::min((timeLeft - 10000) / 6, timeoutTurn) - 50, TimePoint(50));
 }

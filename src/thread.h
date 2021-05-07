@@ -108,10 +108,8 @@ struct ThreadPool : public std::vector<Thread *> {
     TimePoint timeoutTurn  = 2147483647;
     TimePoint timeoutMatch = 2147483647;
     TimePoint timeLeft     = 2147483647;
-
     TimePoint turnTime;
     TimePoint turnTimeMax;
-    TimePoint turnTimeMin;
 
     TimeManagement timer;
 

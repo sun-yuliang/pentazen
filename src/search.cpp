@@ -230,7 +230,6 @@ void MainThread::search() {
 void Thread::search() {
     RootExtMove rem;
     Score       score;
-    double      timeIncrease;
     bool        validResult = true, breakSearch = false, bestMoveChanges = false;
 
     while (true) {
@@ -263,7 +262,7 @@ void Thread::search() {
             assert(is_ok(rem.score));
 
             // Record if best move changes
-            if (itDepth >= 7 && (rootBests.empty() || rem.pv[0] != rootBests.back().pv[0]))
+            if (rootBests.empty() || rem.pv[0] != rootBests.back().pv[0])
                 bestMoveChanges = true;
 
             // Save the result
@@ -291,8 +290,6 @@ void Thread::search() {
 
             // Adjust turn time
             if (this == Threads.main()) {
-                timeIncrease = 1.0;
-
                 // If the best move changes, reset turn time to max
                 if (bestMoveChanges) {
                     Threads.turnTime = Threads.turnTimeMax;
@@ -300,12 +297,8 @@ void Thread::search() {
                 }
 
                 // If the best move remains, reduce turn time gradually
-                else if (itDepth >= 7)
-                    timeIncrease *= 0.95;
-
-                // Update turn time
-                Threads.turnTime = static_cast<TimePoint>(Threads.turnTime * timeIncrease);
-                Threads.turnTime = std::clamp(Threads.turnTime, Threads.turnTimeMin, Threads.turnTimeMax);
+                else if (itDepth >= 5)
+                    Threads.turnTime *= 0.97;
 
                 // Terminate if we do not have enough time for the next iteration
                 if (Threads.timer.elapsed() > Threads.turnTime * 0.7) {
