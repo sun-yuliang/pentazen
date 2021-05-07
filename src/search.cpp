@@ -263,7 +263,7 @@ void Thread::search() {
             assert(is_ok(rem.score));
 
             // Record if best move changes
-            if (itDepth >= 7 && (rootBests.empty() || rem.pv[0] != rootBests.back().pv[0]))
+            if (rootBests.empty() || rem.pv[0] != rootBests.back().pv[0])
                 bestMoveChanges = true;
 
             // Save the result
@@ -300,8 +300,8 @@ void Thread::search() {
                 }
 
                 // If the best move remains, reduce turn time gradually
-                else if (itDepth >= 7)
-                    timeIncrease *= 0.95;
+                else if (itDepth >= 5)
+                    timeIncrease *= 0.97;
 
                 // Update turn time
                 Threads.turnTime = static_cast<TimePoint>(Threads.turnTime * timeIncrease);
