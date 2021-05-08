@@ -285,8 +285,12 @@ void Board::F3Packs_update() {
         // Erase if not valid after update
         if (!it->valid())
             it = F3Stack[pieceCnt].erase(it);
-        else
-            ++F3cnt[it++->piece];
+        else {
+            ++F3cnt[it->piece];
+            if (it->gen <= 0)
+                ++F3FormedCnt[it->piece]; // Record exact F3 formed number for foul judgement
+            it++->gen += 1;
+        }
     }
 
     // Re-update F3 in material
@@ -301,6 +305,7 @@ void Board::F3Packs_update() {
 void Board::update_material_see(Move m) {
     // Reset materialInc. Make material array, score array, F3 stack and B4d stack grow.
     materialInc.fill(0);
+    F3FormedCnt.fill(0);
     material[pieceCnt] = material[pieceCnt - 1];
     score[pieceCnt]    = score[pieceCnt - 1];
     F3Stack[pieceCnt]  = F3Stack[pieceCnt - 1];
@@ -436,6 +441,7 @@ void Board::undo_move() {
         restore_interval(lastMove);
 
     materialInc.fill(0);
+    F3FormedCnt.fill(0);
     key ^= Zobrists[sideToMove][lastMove];
 }
 
@@ -451,9 +457,7 @@ Piece Board::check_wld_already() const {
     if (pieceCnt >= MOVE_SIZE)
         return PIECE_DRAW;
 
-    // A bug exists here: We fail to recognize the cases like forming two F3 and
-    // eliminating one F3 at the same time
-    if ((Threads.rule == RENJU) && (query(BLACK, C6) > 0 || query_inc(BLACK, F4) + query_inc(BLACK, B4) >= 2 || query_inc(BLACK, F3) >= 2))
+    if ((Threads.rule == RENJU) && (query(BLACK, C6) > 0 || query_inc(BLACK, F4) + query_inc(BLACK, B4) >= 2 || F3FormedCnt[BLACK] >= 2))
         return WHITE;
 
     return PIECE_NONE;
@@ -500,7 +504,7 @@ bool Board::is_foul(Move m) {
         switch_side_to_move();
 
     do_move(m);
-    ret = query_inc(BLACK, F3) >= 2 || query_inc(BLACK, F4) + query_inc(BLACK, B4) >= 2 || query_inc(BLACK, C6) > 0 ? true : false;
+    ret = (Threads.rule == RENJU) && (query(BLACK, C6) > 0 || query_inc(BLACK, F4) + query_inc(BLACK, B4) >= 2 || F3FormedCnt[BLACK] >= 2) ? true : false;
     undo_move();
 
     if (needToSwitch)
