@@ -281,7 +281,6 @@ top:
         ++picked;
 
         assert(is_ok(bestEm.move));
-        assert(pbd->mListStack[pbd->pieceCnt].contains(bestEm.move));
 
         return bestEm;
 
