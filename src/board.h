@@ -78,6 +78,7 @@ struct F3Pack {
     Move      F4a[F4a_SIZE];
     Move      F3d[F3d_SIZE];
     int       vind;
+    int       gen;
 
     F3Pack(Piece p, Move m, Direction d, int ind);
     bool valid() const;
@@ -92,6 +93,7 @@ inline F3Pack::F3Pack(Piece p, Move m, Direction d, int ind) {
     move      = m;
     direction = d;
     vind      = ind;
+    gen       = 0;
     memset(F4a, 0, sizeof(F4a));
     memset(F3d, 0, sizeof(F3d));
 }
@@ -191,6 +193,7 @@ private:
     NArray<Move, STACK_SIZE>                                           B4dStack;
     NArray<bool, STACK_SIZE>                                           updatedInterval;
     NArray<bool, STACK_SIZE>                                           updatedMoveList;
+    NArray<int, PIECE_NUM>                                             F3FormedCnt;
 
     bool       tableGenerated = false;
     std::mutex mutex;
