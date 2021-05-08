@@ -63,6 +63,8 @@ void loop() {
             Threads.think_and_move();
 
         else if (cmd == "BOARD" || cmd == "YXBOARD") {
+            Threads.reset();
+
             std::cin >> sub_cmd;
             to_upper(sub_cmd);
 
@@ -78,8 +80,48 @@ void loop() {
                 std::cin >> sub_cmd;
                 to_upper(sub_cmd);
             }
+
             if (cmd == "BOARD")
                 Threads.think_and_move();
+        }
+
+        else if (cmd == "SWAP2BOARD") {
+            Threads.reset();
+
+            // Update settings for experimental competition
+            TT.resize(1024);
+            Threads.set(14);
+            Threads.set_rule(STANDARD);
+            Threads.experimental = true;
+
+            std::cin >> sub_cmd;
+            to_upper(sub_cmd);
+            int cnt = 0;
+
+            while (sub_cmd != "DONE") {
+                ss.clear();
+                ss << sub_cmd;
+                ss >> r >> comma >> f >> comma >> num;
+                if (!is_ok(move = make_move(r, f))) {
+                    sync_cout << "ERROR invalid move" << sync_endl;
+                    goto top;
+                }
+                Threads.do_move(move);
+                ++cnt;
+                std::cin >> sub_cmd;
+                to_upper(sub_cmd);
+            }
+
+            // Swap2 opening stage
+            if (cnt <= 0) {
+                Threads.do_move(make_move(7, 7));
+                Threads.do_move(make_move(6, 8));
+                Threads.do_move(make_move(9, 5));
+                sync_cout << "7,7 6,8 9,5" << sync_endl;
+            } else {
+                Threads.swap2opening = true;
+                Threads.think_and_move();
+            }
         }
 
         else if (cmd == "END")

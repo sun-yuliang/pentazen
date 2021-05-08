@@ -33,16 +33,19 @@ void TTEntry::save(ZobristKey k, Move m, Score s, Bound b, bool pv, Depth d) {
 // TranspositionTable::resize() sets the size of the transposition table,
 // measured in megabytes. Transposition table consists of a power of 2 number
 // of clusters and each cluster consists of ClusterSize number of TTEntry.
-void TranspositionTable::resize(size_t mbSize) {
+void TranspositionTable::resize(size_t mb) {
+    if (mbSize == mb)
+        return;
+
     Threads.main()->wait_for_search_finished();
 
     aligned_large_pages_free(table);
 
-    clusterCount = mbSize * 1024 * 1024 / sizeof(Cluster);
+    clusterCount = mb * 1024 * 1024 / sizeof(Cluster);
 
     table = static_cast<Cluster *>(aligned_large_pages_alloc(clusterCount * sizeof(Cluster)));
     if (!table) {
-        sync_cout << "MESSAGE failed to allocate " << mbSize << "mb for transposition table" << sync_endl;
+        sync_cout << "MESSAGE failed to allocate " << mb << "mb for transposition table" << sync_endl;
         exit(EXIT_FAILURE);
     }
 

@@ -100,10 +100,12 @@ struct ThreadPool : public std::vector<Thread *> {
     void update_turn_time();
 
     // Data members shared between all threads
-    Rule   rule       = FREESTYLE;
-    bool   yxprotocol = false;
-    bool   terminate  = false;
-    size_t threadNum  = 1;
+    size_t threadNum    = 0;
+    Rule   rule         = FREESTYLE;
+    bool   yxprotocol   = false;
+    bool   experimental = false;
+    bool   swap2opening = false;
+    bool   terminate    = false;
 
     TimePoint timeoutTurn  = 2147483647;
     TimePoint timeoutMatch = 2147483647;

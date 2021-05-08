@@ -93,7 +93,7 @@ public:
 private:
     friend struct TTEntry;
 
-    size_t   clusterCount;
+    size_t   clusterCount, mbSize;
     Cluster* table;
     uint8_t  generation8; // Size must be not bigger than TTEntry::genBound8
 };

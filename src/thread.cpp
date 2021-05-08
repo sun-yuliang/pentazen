@@ -94,6 +94,9 @@ void Thread::idle_loop() {
 // Created and launched threads will immediately go to sleep in idle_loop.
 // Upon resizing, threads are recreated to allow for binding if necessary.
 void ThreadPool::set(size_t requested) {
+    if (threadNum == requested)
+        return;
+
     threadNum = requested;
 
     if (size() > 0) { // destroy any existing thread(s)
@@ -152,11 +155,12 @@ void ThreadPool::think_and_move() {
 }
 
 void ThreadPool::set_rule(Rule r) {
+    if (rule == r)
+        return;
+
     // TT and histories are invalid after rule changes
-    if (rule != r) {
-        TT.clear();
-        clear_history();
-    }
+    TT.clear();
+    clear_history();
 
     if (r < 2)
         rule = r;

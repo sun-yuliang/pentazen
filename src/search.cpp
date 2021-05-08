@@ -143,7 +143,7 @@ void Thread::print_message() const {
     std::cout << " tm " << Threads.timer.elapsed() + 1;
     std::cout << " sp " << nodeCnt / (Threads.timer.elapsed() + 1); // add one to avoid divided by 0
 
-    if (Threads.yxprotocol && !is_empty(rem.pv)) {
+    if ((Threads.yxprotocol || Threads.experimental) && !is_empty(rem.pv)) {
         std::cout << " pv";
         for (auto i = 0; rem.pv[i]; ++i) {
             assert(is_ok(rem.pv[i]));
@@ -215,13 +215,22 @@ void MainThread::search() {
         if (th != this)
             th->wait_for_search_finished();
 
-    Move bestMove = Threads.get_best_thread()->rootBests.back().pv[0];
+    RootExtMove bestRem  = Threads.get_best_thread()->rootBests.back();
+    Move        bestMove = bestRem.pv[0];
 
-    // Update the boards in all threads
-    Threads.do_move(bestMove);
+    if (Threads.swap2opening && bestRem.score <= SCORE_ZERO) {
+        // Swap if score <= 0 in swap opening stage
+        sync_cout << "SWAP" << sync_endl;
+    } else {
+        // Update all boards and output the best move
+        Threads.do_move(bestMove);
+        sync_cout << rank_of(bestMove) << "," << file_of(bestMove) << sync_endl;
+    }
 
-    // Output the result
-    sync_cout << rank_of(bestMove) << "," << file_of(bestMove) << sync_endl;
+    Threads.swap2opening = false;
+
+    if (Threads.experimental)
+        sync_cout << Threads.main()->bd << sync_endl;
 }
 
 // Thread::search() is the main iterative deepening loop. It calls alphabeta()
@@ -285,8 +294,8 @@ void Thread::search() {
         }
 
         if (!breakSearch && itDepth < DEPTH_ITERATIVE_MAX) {
-            // Print every iteration message in yixin board
-            if (Threads.yxprotocol && this == Threads.get_best_thread())
+            // Print every iteration message in yixin board and experimental competition
+            if ((Threads.yxprotocol || Threads.experimental) && this == Threads.get_best_thread())
                 print_message();
 
             // Adjust turn time

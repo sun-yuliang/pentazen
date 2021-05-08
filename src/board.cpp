@@ -597,6 +597,7 @@ void Board::reset() {
 
 // Print the board for test and debug.
 std::ostream &operator<<(std::ostream &os, Board &bd) {
+#ifndef NDEBUG
     // Display Board
     for (auto r = 0; r != BOARD_SIDE; ++r) {
         for (auto f = 0; f != BOARD_SIDE; ++f) {
@@ -643,6 +644,14 @@ std::ostream &operator<<(std::ostream &os, Board &bd) {
         for (auto i = Material(0); i != MATERIAL_NUM; ++i)
             std::cout << std::setw(3) << bd.query(p, i);
     }
+#else
+    // Display piece list
+    std::cout << "MESSAGE "
+              << bd.pieceCnt << (bd.pieceCnt < 2 ? " move " : " moves ");
+
+    for (auto i = 0; i != bd.pieceCnt; ++i)
+        std::cout << bd.pieceList[i] << " ";
+#endif
 
     return os;
 }
