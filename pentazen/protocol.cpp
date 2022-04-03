@@ -28,7 +28,7 @@ namespace {
 void loop() {
   std::string cmd, sub_cmd;
   std::stringstream ss;
-  Move move;
+  PZMove move;
   int num, r, f;
   char comma;
 
@@ -97,11 +97,11 @@ void loop() {
         TT.resize(kb / 1024);
       } else if(sub_cmd == "RULE") {
         std::cin >> num;
-        if(BOARD_SIDE == 20 && num != FREESTYLE) {
+        if(BOARD_SIDE == 20 && num != PZ_FREESTYLE) {
           sync_cout << "ERROR unsupported rule for this board size" << sync_endl;
           goto top;
         }
-        Threads.set_rule(Rule(num));
+        Threads.set_rule(PZRule(num));
       } else if(sub_cmd == "THREAD_NUM") {
         std::cin >> num;
         Threads.set(num);
@@ -154,9 +154,9 @@ void loop() {
     }
 
     else if(cmd == "YXSHOWFORBID") {
-      if(Threads.rule == RENJU) {
+      if(Threads.rule == PZ_RENJU) {
         sync_cout << "FORBID ";
-        for(auto m = Move(0); m != MOVE_CAPACITY; ++m)
+        for(auto m = PZMove(0); m != PZ_MOVE_CAPACITY; ++m)
           if(Threads.is_empty(m) && Threads.is_foul(m))
             std::cout << (rank_of(m) < 10 ? "0" : "") << rank_of(m) << (file_of(m) < 10 ? "0" : "") << file_of(m);
         std::cout << "." << sync_endl;

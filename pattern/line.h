@@ -14,7 +14,7 @@
 
 #include "../pattern/type.h"
 
-extern int MatTable[MAT_TABLE_SIZE][MATERIAL_NUM];
+extern int MatTable[MAT_TABLE_SIZE][PZ_MATERIAL_NUM];
 
 // Line class contains line info and functions to judge materials
 class Line {
@@ -34,23 +34,23 @@ class Line {
   void fill(int pos);
   void take(int pos);
   int index() const;
-  template<Rule r>
-  int judge(Material m) const;
-  bool judge_promotion(Material m, int pos) const;
+  template<PZRule r>
+  int judge(PZMaterial m) const;
+  bool judge_promotion(PZMaterial m, int pos) const;
 
  private:
   int start() const;
   int end() const;
-  int lookup(Material m) const;
+  int lookup(PZMaterial m) const;
   int piece_avail() const;
-  template<Rule r>
-  bool judge_C6() const;
-  template<Rule r>
-  bool judge_C5() const;
-  template<Rule r>
-  int judge_F4() const;
-  template<Rule r>
-  int judge_F3() const;
+  template<PZRule r>
+  bool judge_PZ_C6() const;
+  template<PZRule r>
+  bool judge_PZ_C5() const;
+  template<PZRule r>
+  int judge_PZ_F4() const;
+  template<PZRule r>
+  int judge_PZ_F3() const;
 };
 
 std::ostream& operator<<(std::ostream& os, const Line& l);
@@ -64,7 +64,7 @@ inline void Line::set(const std::string& str) {
 }
 
 inline int Line::size() const {
-  return lstr.size();
+  return static_cast<int>(lstr.size());
 }
 
 inline bool Line::is_empty(int pos) const {
@@ -79,11 +79,11 @@ inline void Line::take(int pos) {
   lstr[pos] = '0';
 }
 
-inline int Line::lookup(Material m) const {
+inline int Line::lookup(PZMaterial m) const {
   return MatTable[index()][m];
 }
 
-inline int lookup(const Line& line, Material m) {
+inline int lookup(const Line& line, PZMaterial m) {
   return MatTable[line.index()][m];
 }
 
@@ -92,7 +92,7 @@ inline std::ostream& operator<<(std::ostream& os, const Line& l) {
   return os;
 }
 
-void generate(Rule r);
+void generate(PZRule r);
 
 uint32_t merged_material_info(const Line& line);
 

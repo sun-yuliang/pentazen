@@ -22,14 +22,14 @@ namespace {
   constexpr int SkipSize[20] = {1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4};
   constexpr int SkipPhase[20] = {0, 1, 0, 1, 2, 3, 0, 1, 2, 3, 4, 5, 0, 1, 2, 3, 4, 5, 6, 7};
 
-  int FutilityMoveCount[2][DEPTH_NUM];       // [quiet][depth]
-  Depth Reduction[2][DEPTH_NUM][MOVE_SIZE];  // [pv][depth][moveCnt]
+  int FutilityMoveCount[2][DEPTH_NUM];          // [quiet][depth]
+  Depth Reduction[2][DEPTH_NUM][PZ_MOVE_SIZE];  // [pv][depth][moveCnt]
 
   constexpr Score futility_margin(Depth d) { return Score(45 * int(d)); }
 
-  constexpr bool is_empty(const Pv& pv) { return pv[0] == MOVE_NONE; }
+  constexpr bool is_empty(const Pv& pv) { return pv[0] == PZ_MOVE_NONE; }
 
-  inline void reset_pv(Pv& pv) { pv[0] = MOVE_NONE; }
+  inline void reset_pv(Pv& pv) { pv[0] = PZ_MOVE_NONE; }
 
   inline Score score_to_tt(Score sc, Depth ply) {
     return sc > SCORE_WIN_THRESHOLD ? sc + ply : sc < -SCORE_WIN_THRESHOLD ? sc - ply : sc;
@@ -40,24 +40,24 @@ namespace {
   }
 
   // Update pv by adding current move only
-  void update_pv(Pv* pv, Move m) {
+  void update_pv(Pv* pv, PZMove m) {
     (*pv)[0] = m;
-    (*pv)[1] = MOVE_NONE;
+    (*pv)[1] = PZ_MOVE_NONE;
   }
 
   // Update pv by adding current move and appending child pv
-  void update_pv(Pv* pv, Move m, const Pv* childPv) {
+  void update_pv(Pv* pv, PZMove m, const Pv* childPv) {
     auto i = 0;
     (*pv)[0] = m;
 
     while((*childPv)[i++])
       (*pv)[i] = (*childPv)[i - 1];
 
-    (*pv)[i] = MOVE_NONE;
+    (*pv)[i] = PZ_MOVE_NONE;
   }
 
   // Update pv by adding two moves and appending child pv
-  void update_pv(Pv* pv, Move m0, Move m1, const Pv* childPv) {
+  void update_pv(Pv* pv, PZMove m0, PZMove m1, const Pv* childPv) {
     auto i = 0;
     (*pv)[0] = m0;
     (*pv)[1] = m1;
@@ -65,7 +65,7 @@ namespace {
     while((*childPv)[i++])
       (*pv)[i + 1] = (*childPv)[i - 1];
 
-    (*pv)[i + 1] = MOVE_NONE;
+    (*pv)[i + 1] = PZ_MOVE_NONE;
   }
 
 }  // namespace
@@ -78,7 +78,7 @@ void search_init() {
   }
 
   for(auto d = 1; d != DEPTH_NUM; ++d)
-    for(auto mc = 1; mc != MOVE_SIZE; ++mc) {
+    for(auto mc = 1; mc != PZ_MOVE_SIZE; ++mc) {
       double r = log(d) * log(mc) / 2.0;
 
       Reduction[NonPV][d][mc] = Depth(int(round(r)));
@@ -150,7 +150,7 @@ void Thread::print_message() const {
 // MainThread::search() is called by the main thread to search from the root
 // position and output the result to GUI
 void MainThread::search() {
-  assert(bd.check_wld_already() == PIECE_NONE);
+  assert(bd.check_wld_already() == PZ_PIECE_NONE);
 
   MoveGen mg(&bd);
   RootExtMove rem;
@@ -170,7 +170,7 @@ void MainThread::search() {
   }
 
   // Check for win/lose/draw
-  if(!skipSearch && bd.check_wld(offset) != PIECE_NONE) {
+  if(!skipSearch && bd.check_wld(offset) != PZ_PIECE_NONE) {
     em = mg.generate<WLD>();
     rem.score = em.score;
     rem.depth = Depth(offset);
@@ -208,7 +208,7 @@ void MainThread::search() {
     if(th != this)
       th->wait_for_search_finished();
 
-  Move bestMove = Threads.get_best_thread()->rootBests.back().pv[0];
+  PZMove bestMove = Threads.get_best_thread()->rootBests.back().pv[0];
 
   // Update the boards in all threads
   Threads.do_move(bestMove);
@@ -339,14 +339,14 @@ Score Thread::alphabeta(Score alpha, Score beta, Depth depth, bool cautious) {
 
   const bool PvNode = NT == PV;
   const bool rootNode = ply == 0;
-  Piece piece;
+  PZPiece piece;
   int offset;
 
   // Check for win/lose/draw
-  if((piece = bd.check_wld(offset)) != PIECE_NONE)
+  if((piece = bd.check_wld(offset)) != PZ_PIECE_NONE)
     return piece == bd.sideToMove   ? SCORE_WIN - ply - offset
            : piece == bd.oppoToMove ? -SCORE_WIN + ply + offset
-           : piece == PIECE_DRAW    ? SCORE_DRAW
+           : piece == PZ_PIECE_DRAW ? SCORE_DRAW
                                     : SCORE_NONE;
 
   // Victory distance pruning
@@ -365,7 +365,9 @@ Score Thread::alphabeta(Score alpha, Score beta, Depth depth, bool cautious) {
   // Return when depth reaches zero or ply reaches max depth
   if(depth <= DEPTH_ZERO || ply >= DEPTH_MAX) {
     // Try VCF to beat beta
-    if(staticScore < beta && bd.query(bd.sideToMove, B3) > 0 && (score = vcf<NT>(vcfDepth, true)) > SCORE_WIN_THRESHOLD)
+    if(
+      staticScore < beta && bd.query(bd.sideToMove, PZ_B3) > 0 &&
+      (score = vcf<NT>(vcfDepth, true)) > SCORE_WIN_THRESHOLD)
       return score;
 
     // Return static evaluation
@@ -373,7 +375,7 @@ Score Thread::alphabeta(Score alpha, Score beta, Depth depth, bool cautious) {
   }
 
   ExtMove em;
-  Move bestMove, ttMove;
+  PZMove bestMove, ttMove;
   Score bestScore, ttScore;
   Depth newDepth;
   TTEntry* tte;
@@ -388,25 +390,25 @@ Score Thread::alphabeta(Score alpha, Score beta, Depth depth, bool cautious) {
   assert(DEPTH_ZERO <= ply && ply < DEPTH_MAX);
 
   // Initialization
-  bestMove = MOVE_NONE;
-  ttMove = MOVE_NONE;
+  bestMove = PZ_MOVE_NONE;
+  ttMove = PZ_MOVE_NONE;
   bestScore = -SCORE_INF;
   ttScore = SCORE_NONE;
   tte = nullptr;
   key = bd.key;
   moveCnt = 0;
   ttHit = false;
-  defendB4 = bd.query(bd.oppoToMove, B4) > 0;
+  defendB4 = bd.query(bd.oppoToMove, PZ_B4) > 0;
   quietNode = bd.is_quiet();
   extend = false;
   reset_pv(childPv);
 
-  ss[ply + 2].killers[0] = MOVE_NONE;
-  ss[ply + 2].killers[1] = MOVE_NONE;
+  ss[ply + 2].killers[0] = PZ_MOVE_NONE;
+  ss[ply + 2].killers[1] = PZ_MOVE_NONE;
 
   // Transposition table lookup
   tte = TT.probe(key, ttHit);
-  ttMove = rootNode && !rootBests.empty() ? rootBests.back().pv[0] : ttHit ? tte->move() : MOVE_NONE;
+  ttMove = rootNode && !rootBests.empty() ? rootBests.back().pv[0] : ttHit ? tte->move() : PZ_MOVE_NONE;
   ttScore = rootNode && !rootBests.empty() ? rootBests.back().score
             : ttHit                        ? score_from_tt(tte->score(), ply)
                                            : SCORE_NONE;
@@ -450,20 +452,20 @@ Score Thread::alphabeta(Score alpha, Score beta, Depth depth, bool cautious) {
     return staticScore;
 
   // Internal iterative deepening
-  if(depth >= 7 && ttMove == MOVE_NONE) {
+  if(depth >= 7 && ttMove == PZ_MOVE_NONE) {
     alphabeta<NT>(alpha, beta, depth / 2, cautious);
 
     tte = TT.probe(key, ttHit);
-    ttMove = ttHit ? tte->move() : MOVE_NONE;
+    ttMove = ttHit ? tte->move() : PZ_MOVE_NONE;
     ttScore = ttHit ? score_from_tt(tte->score(), ply) : SCORE_NONE;
   }
 
 moves_loop:
-  Move cm = bd.pieceCnt >= 1 ? counterMoves[bd.last_move(1)] : MOVE_NONE;
+  PZMove cm = bd.pieceCnt >= 1 ? counterMoves[bd.last_move(1)] : PZ_MOVE_NONE;
   MoveGen mg(&bd, MAIN_TT, ttMove, false, ply, ss[ply].killers, cm);
 
   // Loop through all moves until no moves remain or a beta cutoff occurs
-  while((em = mg.next_move()).move != MOVE_NONE) {
+  while((em = mg.next_move()).move != PZ_MOVE_NONE) {
     assert(is_ok(em.move));
 
     ++moveCnt;
@@ -560,11 +562,11 @@ moves_loop:
   }
 
   // Update history
-  if(bestMove != MOVE_NONE)
+  if(bestMove != PZ_MOVE_NONE)
     update_history(bestMove);
 
   // Save results in TT
-  Bound bound = bestScore >= beta ? BOUND_LOWER : PvNode && bestMove != MOVE_NONE ? BOUND_EXACT : BOUND_UPPER;
+  Bound bound = bestScore >= beta ? BOUND_LOWER : PvNode && bestMove != PZ_MOVE_NONE ? BOUND_EXACT : BOUND_UPPER;
   tte->save(key, bestMove, score_to_tt(bestScore, ply), bound, false, depth);
 
   assert(is_ok(bestScore));
@@ -575,7 +577,7 @@ moves_loop:
 template<NodeType NT>
 Score Thread::vcf(Depth depth, bool rootNode) {
   const bool PvNode = NT == PV;
-  Piece piece;
+  PZPiece piece;
   int offset;
 
   if(!rootNode) {
@@ -584,10 +586,10 @@ Score Thread::vcf(Depth depth, bool rootNode) {
     ++nodeCnt;
 
     // Check for win/lose/draw
-    if((piece = bd.check_wld(offset)) != PIECE_NONE)
+    if((piece = bd.check_wld(offset)) != PZ_PIECE_NONE)
       return piece == bd.sideToMove   ? SCORE_WIN - ply - offset
              : piece == bd.oppoToMove ? -SCORE_WIN + ply + offset
-             : piece == PIECE_DRAW    ? SCORE_DRAW
+             : piece == PZ_PIECE_DRAW ? SCORE_DRAW
                                       : SCORE_NONE;
   }
 
@@ -599,7 +601,7 @@ Score Thread::vcf(Depth depth, bool rootNode) {
   assert(DEPTH_ZERO <= ply && ply < DEPTH_MAX);
 
   ExtMove em;
-  Move b4d;
+  PZMove b4d;
   Score score, bestScore;
   Pv childPv;
   int moveCnt;
@@ -609,10 +611,10 @@ Score Thread::vcf(Depth depth, bool rootNode) {
   moveCnt = 0;
   reset_pv(childPv);
 
-  MoveGen mg(&bd, VCF_TT, MOVE_NONE, rootNode);
+  MoveGen mg(&bd, VCF_TT, PZ_MOVE_NONE, rootNode);
 
   // Loop through all moves until no moves remain or a win move is found
-  while((em = mg.next_move()).move != MOVE_NONE) {
+  while((em = mg.next_move()).move != PZ_MOVE_NONE) {
     ++moveCnt;
 
     // Move count pruning
@@ -625,7 +627,7 @@ Score Thread::vcf(Depth depth, bool rootNode) {
     bd.do_move(em.move);
 
     // Check sudden win/lose/draw
-    if((piece = bd.check_wld(offset)) != PIECE_NONE) {
+    if((piece = bd.check_wld(offset)) != PZ_PIECE_NONE) {
       bd.undo_move();
       ply -= 2;
 

@@ -41,50 +41,50 @@ typedef uint64_t ZobristKey;
 
 static_assert(sizeof(int) == sizeof(int32_t), "int should be 32 bits");
 
-enum Rule {
-  FREESTYLE = 0,
-  STANDARD = 1,
-  RENJU = 4,
+enum PZRule {
+  PZ_FREESTYLE = 0,
+  PZ_STANDARD = 1,
+  PZ_RENJU = 4,
 };
 
-enum Move : uint16_t {
-  MOVE_NONE = 0,  // must be 0
-  MOVE_SIZE = BOARD_SIDE * BOARD_SIDE,
-  MOVE_CAPACITY = BOARD_SIDE_CAPACITY * BOARD_SIDE_CAPACITY,
+enum PZMove : uint16_t {
+  PZ_MOVE_NONE = 0,  // must be 0
+  PZ_MOVE_SIZE = BOARD_SIDE * BOARD_SIDE,
+  PZ_MOVE_CAPACITY = BOARD_SIDE_CAPACITY * BOARD_SIDE_CAPACITY,
 };
 
 // BLACK refers to the first move side, not necessary to be black.
-enum Piece {
-  BLACK = 0,
-  WHITE = 1,
-  PIECE_NUM = 2,
-  EMPTY = 2,
-  PIECE_OUT = 3,
-  PIECE_DRAW = 4,
-  PIECE_NONE = 5,
+enum PZPiece {
+  PZ_BLACK = 0,
+  PZ_WHITE = 1,
+  PZ_PIECE_NUM = 2,
+  PZ_EMPTY = 2,
+  PZ_PIECE_OUT = 3,
+  PZ_PIECE_DRAW = 4,
+  PZ_PIECE_NONE = 5,
 };
 
-enum Direction {
-  D_RANK,
-  D_ADIAG,
-  D_FILE,
-  D_MDIAG,
-  DIRECTION_NUM = 4,
+enum PZDirection {
+  PZ_RANK,
+  PZ_ADIAG,
+  PZ_FILE,
+  PZ_MDIAG,
+  PZ_DIRECTION_NUM = 4,
 };
 
-enum Material {
-  C6,
-  C5,
-  F4,
-  B4,
-  F3,
-  B3,
-  F2,
-  B2,
-  F1,
-  B1,
-  MATERIAL_NUM = 10,
-  MATERIAL_NONE = 15,
+enum PZMaterial {
+  PZ_C6,
+  PZ_C5,
+  PZ_F4,
+  PZ_B4,
+  PZ_F3,
+  PZ_B3,
+  PZ_F2,
+  PZ_B2,
+  PZ_F1,
+  PZ_B1,
+  PZ_MATERIAL_NUM = 10,
+  PZ_MATERIAL_NONE = 15,
 };
 
 enum Score : int16_t {
@@ -254,10 +254,10 @@ constexpr int N4[32] = {
   inline T& operator*=(T& d, double i) { return d = d * i; } \
   inline T& operator/=(T& d, double i) { return d = d / i; }
 
-ENABLE_ADDITION_OPERATORS_ON(Move)
-ENABLE_ADDITION_OPERATORS_ON(Piece)
-ENABLE_ADDITION_OPERATORS_ON(Material)
-ENABLE_ADDITION_OPERATORS_ON(Direction)
+ENABLE_ADDITION_OPERATORS_ON(PZMove)
+ENABLE_ADDITION_OPERATORS_ON(PZPiece)
+ENABLE_ADDITION_OPERATORS_ON(PZMaterial)
+ENABLE_ADDITION_OPERATORS_ON(PZDirection)
 ENABLE_ADDITION_OPERATORS_ON(Score)
 ENABLE_ADDITION_OPERATORS_ON(Depth)
 ENABLE_SCALAR_OPERATORS_ON(Score)
@@ -268,31 +268,35 @@ inline std::string engine_info() {
   return std::string("MESSAGE ") + ENGINE_NAME + " " + ENGINE_VERSION + " by " + ENGINE_AUTHOR;
 }
 
-constexpr int rank_of(Move m) {
+constexpr int rank_of(PZMove m) {
   return (m >> BOARD_SIDE_BIT) - BOARD_BOUNDARY;
 }
 
-constexpr int file_of(Move m) {
+constexpr int file_of(PZMove m) {
   return (m & ((1 << BOARD_SIDE_BIT) - 1)) - BOARD_BOUNDARY;
 }
 
-constexpr Move make_move(int r, int f) {
-  return Move(((r + BOARD_BOUNDARY) << BOARD_SIDE_BIT) + f + BOARD_BOUNDARY);
+constexpr PZMove make_move(int r, int f) {
+  return PZMove(((r + BOARD_BOUNDARY) << BOARD_SIDE_BIT) + f + BOARD_BOUNDARY);
 }
 
-inline int distance_between(Move m1, Move m2) {
+inline int distance_between(PZMove m1, PZMove m2) {
   return std::max(abs(rank_of(m1) - rank_of(m2)), abs(file_of(m1) - file_of(m2)));
 }
 
-constexpr Piece operator~(Piece c) {
-  return Piece(c ^ WHITE);
+constexpr PZPiece operator~(PZPiece c) {
+  return PZPiece(c ^ PZ_WHITE);
 }
 
-constexpr Direction operator~(Direction d) {
-  return d == D_RANK ? D_FILE : d == D_FILE ? D_RANK : d == D_MDIAG ? D_ADIAG : d == D_ADIAG ? D_MDIAG : DIRECTION_NUM;
+constexpr PZDirection operator~(PZDirection d) {
+  return d == PZ_RANK    ? PZ_FILE
+         : d == PZ_FILE  ? PZ_RANK
+         : d == PZ_MDIAG ? PZ_ADIAG
+         : d == PZ_ADIAG ? PZ_MDIAG
+                         : PZ_DIRECTION_NUM;
 }
 
-constexpr bool is_ok(Move m) {
+constexpr bool is_ok(PZMove m) {
   return 0 <= rank_of(m) && rank_of(m) < BOARD_SIDE && 0 <= file_of(m) && file_of(m) < BOARD_SIDE;
 }
 
@@ -315,22 +319,22 @@ inline T get_bits(T a, int begin, int end) {
   return (a >> begin) & ((1u << (end - begin)) - 1);
 }
 
-inline std::ostream& operator<<(std::ostream& os, Move m) {
-  m != MOVE_NONE ? std::cout << char('a' + file_of(m)) << BOARD_SIDE - rank_of(m) : std::cout << "NONE";
+inline std::ostream& operator<<(std::ostream& os, PZMove m) {
+  m != PZ_MOVE_NONE ? std::cout << char('a' + file_of(m)) << BOARD_SIDE - rank_of(m) : std::cout << "NONE";
   return os;
 }
 
-inline std::ostream& operator<<(std::ostream& os, const Piece p) {
-  std::cout << (p == BLACK ? "BLACK" : p == WHITE ? "WHITE" : "ERROR_PIECE");
+inline std::ostream& operator<<(std::ostream& os, const PZPiece p) {
+  std::cout << (p == PZ_BLACK ? "PZ_BLACK" : p == PZ_WHITE ? "PZ_WHITE" : "ERROR_PIECE");
   return os;
 }
 
-inline std::ostream& operator<<(std::ostream& os, const Direction d) {
+inline std::ostream& operator<<(std::ostream& os, const PZDirection d) {
   std::cout
-    << (d == D_RANK    ? "RANK"
-        : d == D_FILE  ? "FILE"
-        : d == D_MDIAG ? "MDIAG"
-        : d == D_ADIAG ? "ADIAG"
-                       : "ERROR_DIRECTION");
+    << (d == PZ_RANK    ? "RANK"
+        : d == PZ_FILE  ? "FILE"
+        : d == PZ_MDIAG ? "MDIAG"
+        : d == PZ_ADIAG ? "ADIAG"
+                        : "ERROR_DIRECTION");
   return os;
 }

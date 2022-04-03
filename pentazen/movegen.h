@@ -38,13 +38,13 @@ class MoveGen {
   typedef MoveList<ExtMove>::size_type size_type;
 
   MoveGen(
-    Board* bd,
+    PZBoard* bd,
     Stage stg = MAIN_TT,
-    Move ttm = MOVE_NONE,
+    PZMove ttm = PZ_MOVE_NONE,
     bool rnode = false,
     Depth ply = DEPTH_NONE,
-    Move* karr = nullptr,
-    Move cm = MOVE_NONE);
+    PZMove* karr = nullptr,
+    PZMove cm = PZ_MOVE_NONE);
 
   MoveGen(const MoveGen&) = delete;
   MoveGen& operator=(const MoveGen&) = delete;
@@ -62,15 +62,15 @@ class MoveGen {
   MoveList<ExtMove> movelist;
   int picked;
 
-  Board* pbd;
+  PZBoard* pbd;
   Stage stage;
-  Move ttMove;
+  PZMove ttMove;
   bool rootNode;
   Depth ply;
-  Move killers[2];
-  Move counterMove;
+  PZMove killers[2];
+  PZMove counterMove;
 
-  Score score_of(Move m);
+  Score score_of(PZMove m);
 };
 
 std::ostream& operator<<(std::ostream& os, const MoveGen& mg);

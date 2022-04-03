@@ -14,17 +14,17 @@
 
 enum NodeType { NonPV, PV };
 
-typedef NArray<Move, STACK_SIZE> Pv;
-typedef NArray<Move, MOVE_CAPACITY> CounterMoveHistory;
+typedef NArray<PZMove, STACK_SIZE> Pv;
+typedef NArray<PZMove, PZ_MOVE_CAPACITY> CounterMoveHistory;
 
 // SearchStackElement records information in the search tree
 struct SearchStackElement {
   Pv* pv;
-  Move killers[2];
+  PZMove killers[2];
 
-  SearchStackElement() : pv(nullptr), killers{MOVE_NONE, MOVE_NONE} {}
+  SearchStackElement() : pv(nullptr), killers{PZ_MOVE_NONE, PZ_MOVE_NONE} {}
 
-  void update_killers(Move m) {
+  void update_killers(PZMove m) {
     if(killers[0] != m) {
       killers[1] = killers[0];
       killers[0] = m;
@@ -40,7 +40,7 @@ struct RootExtMove {
   Depth depth;
   Pv pv;
 
-  RootExtMove() : score(SCORE_NONE), depth(DEPTH_ZERO) { pv[0] = MOVE_NONE; }
+  RootExtMove() : score(SCORE_NONE), depth(DEPTH_ZERO) { pv[0] = PZ_MOVE_NONE; }
 
   void set(Score s, Depth d, const Pv& p) {
     score = s;

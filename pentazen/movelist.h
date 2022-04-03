@@ -15,11 +15,11 @@
 
 #include "../pentazen/type.h"
 
-constexpr int BITBOARD_SIZE = MOVE_CAPACITY / 64 + 1;
+constexpr int BITBOARD_SIZE = PZ_MOVE_CAPACITY / 64 + 1;
 
 // ExtMove struct is a move-value pair aggregate class
 struct ExtMove {
-  Move move;
+  PZMove move;
   Score score;
 };
 
@@ -38,18 +38,18 @@ struct BitBoard {
  public:
   BitBoard() { reset(); }
   void reset() { memset(bitboard, 0, sizeof(bitboard)); }
-  bool contains(Move m) const { return bitboard[m >> 6] & (uint64_t(1) << (m & 63u)); }
-  void insert(Move m) { bitboard[m >> 6] |= (uint64_t(1) << (m & 63u)); }
-  void remove(Move m) { bitboard[m >> 6] &= ~(uint64_t(1) << (m & 63u)); }
+  bool contains(PZMove m) const { return bitboard[m >> 6] & (uint64_t(1) << (m & 63u)); }
+  void insert(PZMove m) { bitboard[m >> 6] |= (uint64_t(1) << (m & 63u)); }
+  void remove(PZMove m) { bitboard[m >> 6] &= ~(uint64_t(1) << (m & 63u)); }
 
  private:
   uint64_t bitboard[BITBOARD_SIZE];
 };
 
-// MoveList class is a templated class storing Moves or ExtMoves.
+// MoveList class is a templated class storing PZMoves or ExtMoves.
 template<typename T>
 class MoveList {
-  static_assert(std::is_same<T, Move>::value || std::is_same<T, ExtMove>::value, "T should be Move or ExtMove");
+  static_assert(std::is_same<T, PZMove>::value || std::is_same<T, ExtMove>::value, "T should be PZMove or ExtMove");
 
  public:
   typedef T* iterator;
@@ -67,13 +67,13 @@ class MoveList {
   size_type size() const { return offTheEnd - movelist; }
 
   void reset();
-  bool contains(Move m) const;
-  void insert(Move m, Score s = SCORE_NONE);
-  void remove(Move m);
+  bool contains(PZMove m) const;
+  void insert(PZMove m, Score s = SCORE_NONE);
+  void remove(PZMove m);
   void swap(iterator it1, iterator it2);
 
  private:
-  T movelist[MOVE_SIZE + 1], *offTheEnd;
+  T movelist[PZ_MOVE_SIZE + 1], *offTheEnd;
   BitBoard bitboard;
 };
 
@@ -99,14 +99,14 @@ inline void MoveList<T>::reset() {
 }
 
 template<typename T>
-inline bool MoveList<T>::contains(Move m) const {
+inline bool MoveList<T>::contains(PZMove m) const {
   assert(is_ok(m));
 
   return bitboard.contains(m);
 }
 
 template<>
-inline void MoveList<Move>::insert(Move m, Score s) {
+inline void MoveList<PZMove>::insert(PZMove m, Score s) {
   assert(is_ok(m));
   (void)s;  // Silence warning
 
@@ -117,7 +117,7 @@ inline void MoveList<Move>::insert(Move m, Score s) {
 }
 
 template<>
-inline void MoveList<ExtMove>::insert(Move m, Score s) {
+inline void MoveList<ExtMove>::insert(PZMove m, Score s) {
   assert(is_ok(m));
 
   if(!contains(m)) {
@@ -127,18 +127,18 @@ inline void MoveList<ExtMove>::insert(Move m, Score s) {
 }
 
 template<>
-inline void MoveList<Move>::remove(Move m) {
+inline void MoveList<PZMove>::remove(PZMove m) {
   assert(is_ok(m));
 
   if(contains(m)) {
-    Move* pos = std::find_if(begin(), end(), [&](const Move& e) { return e == m; });
+    PZMove* pos = std::find_if(begin(), end(), [&](const PZMove& e) { return e == m; });
     *pos = *--offTheEnd;
     bitboard.remove(m);
   }
 }
 
 template<>
-inline void MoveList<ExtMove>::remove(Move m) {
+inline void MoveList<ExtMove>::remove(PZMove m) {
   assert(is_ok(m));
 
   if(contains(m)) {

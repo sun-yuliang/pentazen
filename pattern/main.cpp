@@ -13,7 +13,7 @@
 #include "../pattern/line.h"
 
 // Global material table
-int MatTable[MAT_TABLE_SIZE][MATERIAL_NUM];
+int MatTable[MAT_TABLE_SIZE][PZ_MATERIAL_NUM];
 
 namespace {
 
@@ -21,7 +21,7 @@ namespace {
   void output_to_c_header_file() {
     Line line;
 
-    std::string table_name = TARGET_RULE == FREESTYLE ? "Pattern_f" : "Pattern_s";
+    std::string table_name = TARGET_RULE == PZ_FREESTYLE ? "Pattern_f" : "Pattern_s";
 
     std::cout << "#include <stdint.h>" << std::endl << std::endl;
     std::cout << "static uint32_t " << table_name << "[" << MAT_TABLE_SIZE << "][" << MAX_LINE_LEN + 1 << "] = { ";
@@ -43,7 +43,7 @@ namespace {
   void output_to_c_header_file_material_only() {
     Line line;
 
-    std::string table_name = TARGET_RULE == FREESTYLE ? "Material_f" : "Material_s";
+    std::string table_name = TARGET_RULE == PZ_FREESTYLE ? "Material_f" : "Material_s";
 
     std::cout << "#include <stdint.h>" << std::endl;
     std::cout << "static uint32_t " << table_name << "[" << MAT_TABLE_SIZE << "] = {";
@@ -68,7 +68,7 @@ int main() {
   // for (auto i = 0; i != (1 << MAX_LINE_LEN); ++i) {
   //     line.set(i, MAX_LINE_LEN);
   //     std::cout << line << " ";
-  //     for (auto m = 0; m != MATERIAL_NUM; ++m)
+  //     for (auto m = 0; m != PZ_MATERIAL_NUM; ++m)
   //         std::cout << MatTable[line.index()][m] << " ";
   //     std::cout << std::endl;
   // }

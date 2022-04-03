@@ -34,13 +34,13 @@ Thread::~Thread() {
 void Thread::clear_history() {
   for(auto& i: ss) {
     i.pv = nullptr;
-    i.killers[0] = i.killers[1] = MOVE_NONE;
+    i.killers[0] = i.killers[1] = PZ_MOVE_NONE;
   }
-  counterMoves.fill(MOVE_NONE);
+  counterMoves.fill(PZ_MOVE_NONE);
 }
 
 // Thread::update_history() updates histories with the move
-void Thread::update_history(Move m) {
+void Thread::update_history(PZMove m) {
   assert(is_ok(m));
 
   ss[ply].update_killers(m);
@@ -150,7 +150,7 @@ void ThreadPool::think_and_move() {
   main()->start_searching();
 }
 
-void ThreadPool::set_rule(Rule r) {
+void ThreadPool::set_rule(PZRule r) {
   // TT and histories are invalid after rule changes
   if(rule != r) {
     TT.clear();
@@ -160,18 +160,18 @@ void ThreadPool::set_rule(Rule r) {
   if(r < 2)
     rule = r;
   else if(r == 2 || r == 4)
-    rule = RENJU;
+    rule = PZ_RENJU;
 }
 
-bool ThreadPool::is_empty(Move m) const {
+bool ThreadPool::is_empty(PZMove m) const {
   return board()->is_empty(m);
 }
 
-bool ThreadPool::is_foul(Move m) const {
+bool ThreadPool::is_foul(PZMove m) const {
   return board()->is_foul(m);
 }
 
-void ThreadPool::do_move(Move m) {
+void ThreadPool::do_move(PZMove m) {
   for(Thread* th: *this)
     th->bd.do_move(m);
 }

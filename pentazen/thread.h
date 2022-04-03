@@ -28,7 +28,7 @@ class Thread {
   void wait_for_search_finished();
 
   void clear_history();
-  void update_history(Move m);
+  void update_history(PZMove m);
   void reset_alphabeta();
   void reset_search();
   void print_message() const;
@@ -40,7 +40,7 @@ class Thread {
   Score vcf(Depth depth, bool rootNode);
 
   // Single thread level data members
-  Board bd;
+  PZBoard bd;
   Depth ply, plyMax, itDepth;
   uint64_t nodeCnt;
   Pv rootPv;
@@ -70,7 +70,7 @@ struct ThreadPool : public std::vector<Thread*> {
   ~ThreadPool() { set(0); }
 
   MainThread* main() const { return static_cast<MainThread*>(front()); }
-  Board* board() const { return &(main()->bd); }
+  PZBoard* board() const { return &(main()->bd); }
 
   // Methods for protocol level call
   void set(size_t n);
@@ -78,10 +78,10 @@ struct ThreadPool : public std::vector<Thread*> {
   void clear_history();
   void think_and_move();
 
-  void set_rule(Rule r);
-  bool is_empty(Move m) const;
-  bool is_foul(Move m) const;
-  void do_move(Move m);
+  void set_rule(PZRule r);
+  bool is_empty(PZMove m) const;
+  bool is_foul(PZMove m) const;
+  void do_move(PZMove m);
   void undo_move();
 
   Depth get_ply_max();
@@ -94,7 +94,7 @@ struct ThreadPool : public std::vector<Thread*> {
   void update_turn_time();
 
   // Data members shared between all threads
-  Rule rule = FREESTYLE;
+  PZRule rule = PZ_FREESTYLE;
   bool yxprotocol = false;
   bool terminate = false;
   size_t threadNum = 1;

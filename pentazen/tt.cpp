@@ -16,7 +16,7 @@ TranspositionTable TT;  // Our global transposition table
 
 // TTEntry::save() populates the TTEntry with a new node's data, possibly
 // overwriting an old position. Update is not atomic and can be racy.
-void TTEntry::save(ZobristKey k, Move m, Score s, Bound b, bool pv, Depth d) {
+void TTEntry::save(ZobristKey k, PZMove m, Score s, Bound b, bool pv, Depth d) {
   // Preserve any existing move for the same position
   if(m || (uint32_t)k != key32)
     move16 = m;

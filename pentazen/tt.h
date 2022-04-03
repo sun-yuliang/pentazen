@@ -23,18 +23,18 @@
 // pv node     1 bit
 // depth       8 bit
 struct TTEntry {
-  Move move() const { return move16; }
+  PZMove move() const { return move16; }
   Score score() const { return score16; }
   bool is_pv() const { return (bool)(genBound8 & 0x4); }
   Bound bound() const { return Bound(genBound8 & 0x3); }
   Depth depth() const { return depth8; }
-  void save(ZobristKey k, Move m, Score sc, Bound b, bool pv, Depth d);
+  void save(ZobristKey k, PZMove m, Score sc, Bound b, bool pv, Depth d);
 
  private:
   friend class TranspositionTable;
 
   uint32_t key32;
-  Move move16;
+  PZMove move16;
   Score score16;
   Bound genBound8;
   Depth depth8;
