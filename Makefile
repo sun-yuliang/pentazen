@@ -9,37 +9,35 @@
 #
 
 # User settings
-debug = no
 target = pentazen
+debug = false
 
 # Global settings
 CXX = g++
-CXXFLAGS = -Wall -Wextra -pedantic -static -std=c++17
-BINDIR = .\bin
+CXXFLAGS = -Wall -Wcast-qual -Wextra -fno-exceptions -pedantic -std=c++14
+BINDIR = bin
 
 # Target
 ifeq ($(target), pattern)
 	CPPS = line.cpp main.cpp
 	EXE = pattern.exe
-	SRCDIR = .\src\pattern
-	SRCS = $(addprefix $(SRCDIR)\, $(CPPS))
-	OBJS = $(addprefix $(SRCDIR)\, $(notdir $(SRCS:.cpp=.o)))
-	TARGET = $(addprefix $(BINDIR)\, $(EXE))
+	SRCDIR = pattern
 endif
 ifeq ($(target), pentazen)
 	CPPS = board.cpp main.cpp misc.cpp movegen.cpp protocol.cpp search.cpp thread.cpp tt.cpp
-	EXE = pbrain-PentaZen.exe
-	SRCDIR = .\src
-	SRCS = $(addprefix $(SRCDIR)\, $(CPPS))
-	OBJS = $(addprefix $(SRCDIR)\, $(notdir $(SRCS:.cpp=.o)))
-	TARGET = $(addprefix $(BINDIR)\, $(EXE))
+	EXE = pentazen.exe
+	SRCDIR = pentazen
 endif
 
+SRCS = $(addprefix $(SRCDIR)/, $(CPPS))
+OBJS = $(addprefix $(SRCDIR)/, $(notdir $(SRCS:.cpp=.o)))
+TARGET = $(addprefix $(BINDIR)/, $(EXE))
+
 # Compile flags
-ifeq ($(debug), no)
-	CXXFLAGS += -DNDEBUG -O3 -fno-rtti -fno-exceptions
-else
+ifeq ($(debug), true)
 	CXXFLAGS += -g
+else
+	CXXFLAGS += -DNDEBUG -O3
 endif
 
 %.o: %.cpp
@@ -47,12 +45,14 @@ endif
 
 $(TARGET): $(OBJS)
 	$(CXX) $(CXXFLAGS) -o $(TARGET) $(OBJS)
-	@move $(SRCDIR)\*.o $(BINDIR)
+	@mv $(SRCDIR)/*.o $(BINDIR)
 
 all:
+	CXXFLAGS += -g
+	@-mkdir -p -m 755 $(BINDIR)
 	$(TARGET)
 
 clean:
-	@del .\bin\*.exe .\bin\*.o .\src\*.o .\src\pattern\*.o
+	@rm -f bin/* pattern/*.o pentazen/*.o
 
 .PHONY: all clean
