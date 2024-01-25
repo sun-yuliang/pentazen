@@ -1,8 +1,6 @@
-*.exe
-*.o
-*.out
-*.pyc
 *.vscode
+
+*bin*
+*out*
+
 pattern_*.h
-test/exe
-test/folder

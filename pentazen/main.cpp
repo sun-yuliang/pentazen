@@ -11,7 +11,7 @@
 #include "protocol.h"
 
 int main() {
-    loop();
+  loop();
 
-    return 0;
+  return 0;
 }

@@ -1,3 +1,1 @@
 # PentaZen-Cpp
-
-Private development
