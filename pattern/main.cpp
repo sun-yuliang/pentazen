@@ -13,7 +13,7 @@
 #include "line.h"
 
 // Global material table
-int MatTable[MAT_TABLE_SIZE][MATERIAL_NUM];
+int MatTable[MAT_TABLE_SIZE][11];
 
 namespace {
 
@@ -43,15 +43,15 @@ namespace {
   void output_to_c_header_file_material_only() {
     Line line;
 
-    std::string table_name = TARGET_RULE == FREESTYLE ? "Material_f" : "Material_s";
+    std::string table_name = TARGET_RULE == FREESTYLE ? "PatternF" : "PatternS";
 
-    std::cout << "#include <stdint.h>" << std::endl;
+    std::cout << "#include <stdint.h>\n";
     std::cout << "static uint32_t " << table_name << "[" << MAT_TABLE_SIZE << "] = {";
 
     for(auto i = 0; i <= MAX_LINE_LEN; ++i)
       for(auto j = 0; j != (1 << i); ++j) {
         line.set(j, i);
-        std::cout << (i != 0 ? ", " : " ") << merged_material_info(line);
+        std::cout << (i != 0 ? ", " : " ") << "0x" << std::hex << merged_material_info(line);
       }
 
     std::cout << "};";
@@ -62,19 +62,20 @@ namespace {
 int main() {
   generate(TARGET_RULE);
 
-  output_to_c_header_file();
+  // output_to_c_header_file();
   output_to_c_header_file_material_only();
 
-  /*
-    Line line;
-    for(auto i = 0; i != (1 << MAX_LINE_LEN); ++i) {
-      line.set(i, MAX_LINE_LEN);
-      std::cout << line << " ";
-      for(auto m = 0; m != MATERIAL_NUM; ++m)
-        std::cout << MatTable[line.index()][m] << " ";
-      std::cout << std::endl;
-    }
-  */
+#if 0
+  Line line;
+  std::cout << "                     C6 C5 F4 B4 F3 B3 F2 B2 F1 B1 B4a\n";
+  for(auto i = 0; i < (1 << MAX_LINE_LEN); ++i) {
+    line.set(i, MAX_LINE_LEN);
+    std::cout << line << "  ";
+    for(auto m = C6; m <= B4a; ++m)
+      std::cout << MatTable[line.index()][m] << "  ";
+    std::cout << std::endl;
+  }
+#endif
 
   return 0;
 }

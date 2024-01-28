@@ -88,8 +88,8 @@ int Line::end() const {
 int Line::piece_avail() const {
   int ret = pop_cnt(lstr);
 
-  for(auto i = C6; i != MATERIAL_NUM; ++i)
-    ret -= MatTable[index()][i] * piece_req_of(i);
+  for(auto m = C6; m <= B1; ++m)
+    ret -= lookup(m) * piece_req_of(m);
 
   return std::max(ret, 0);
 }
@@ -173,6 +173,22 @@ int Line::judge_F3<STANDARD>() const {
   return ret;
 }
 
+template<>
+int Line::judge_B4a<FREESTYLE>() const {
+  int B4a_cnt = num_of(lstr, "1011100") + num_of(lstr, "0011101");
+  return std::min(B4a_cnt, lookup(B4));
+}
+
+template<>
+int Line::judge_B4a<STANDARD>() const {
+  int B4a_cnt = size() < 8
+                  ? num_of(lstr, "1011100") + num_of(lstr, "0011101")
+                  : num_of(lstr.substr(0, 8), "10111000") + num_of(lstr.substr(0, 8), "00111010") +
+                      num_of(lstr.substr(size() - 8, 8), "01011100") + num_of(lstr.substr(size() - 8, 8), "00011101") +
+                      num_of(lstr, "010111000") + num_of(lstr, "000111010");
+  return std::min(B4a_cnt, lookup(B4));
+}
+
 // Return true if material m increases if adding a piece, i.e. changing '0' to '1',
 // at pos. Return false if no increase or pos is not empty, i.e. '0'.
 bool Line::judge_promotion(Material m, int pos) const {
@@ -223,6 +239,9 @@ int Line::judge(Material m) const {
   else if(m == F3)
     ret = judge_F3<r>();
 
+  else if(m == B4a)
+    return judge_B4a<r>();
+
   else {
     // Boundary for different material
     int b = m == B4 ? 1 : m == B3 ? 2 : m == F2 ? 2 : m == B2 ? 3 : m == F1 ? 3 : 4;
@@ -262,11 +281,16 @@ namespace {
   void generate(int len) {
     Line line;
 
-    for(auto m = C6; m != MATERIAL_NUM; ++m)
+    for(auto m = C6; m <= B1; ++m)
       for(auto i = 0; i != (1 << len); ++i) {
         line.set(i, len);
         MatTable[line.index()][m] = line.judge<r>(m);
       }
+
+    for(auto i = 0; i != (1 << len); ++i) {
+      line.set(i, len);
+      MatTable[line.index()][B4a] = line.judge<r>(B4a);
+    }
   }
 
 }  // namespace
@@ -286,7 +310,8 @@ void generate(Rule r) {
 
 // Return merged material info of the line
 uint32_t merged_material_info(const Line& line) {
-  int ret = 0, cnt = 0, tmp;
+  uint32_t ret = 0;
+  int cnt = 0, tmp;
 
   // Skip lower level materials if C6, C5 or F4 exist
   for(auto m = C6; m <= F4; ++m) {
@@ -303,10 +328,15 @@ uint32_t merged_material_info(const Line& line) {
       ret |= m << (cnt++ * 4);
   }
 
+  // B4a
+  tmp = lookup(line, B4a);
+  while(tmp--)
+    ret |= B4a << (cnt++ * 4);
+
 skip:
   // This message should not be printed.
   if(cnt > 8)
-    std::cerr << "material capacity is too small\n" << line << std::endl;
+    std::cerr << "material capacity is too small\n" << line << " 0x" << std::hex << ret << std::endl;
 
   // Fill with material none
   while(cnt < 8)
