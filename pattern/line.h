@@ -14,7 +14,7 @@
 
 #include "type.h"
 
-extern int MatTable[MAT_TABLE_SIZE][MATERIAL_NUM];
+extern int MatTable[MAT_TABLE_SIZE][11];
 
 // Line class contains line info and functions to judge materials
 class Line {
@@ -51,6 +51,8 @@ class Line {
   int judge_F4() const;
   template<Rule r>
   int judge_F3() const;
+  template<Rule r>
+  int judge_B4a() const;
 };
 
 std::ostream& operator<<(std::ostream& os, const Line& l);

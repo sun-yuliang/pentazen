@@ -10,12 +10,14 @@
 
 #pragma once
 
-enum Rule { FREESTYLE, STANDARD, RULE_NUM = 2 };
+#include "assert.h"
+
+enum Rule { FREESTYLE, STANDARD };
 
 // Change for different rules and board sizes
 constexpr Rule TARGET_RULE = STANDARD;
 constexpr int MIN_LINE_LEN = 5;
-constexpr int MAX_LINE_LEN = 15;
+constexpr int MAX_LINE_LEN = 20;
 constexpr int MAT_TABLE_SIZE = 1 << (MAX_LINE_LEN + 1);
 
 enum Material {
@@ -29,8 +31,8 @@ enum Material {
   B2,
   F1,
   B1,
-  MATERIAL_NUM = 10,
-  MATERIAL_NONE = 15,  // set 0xff
+  B4a,
+  MATERIAL_NONE = 15,  // 0xff
 };
 
 constexpr Material operator+(Material m, int i) {
@@ -51,6 +53,7 @@ inline Material& operator++(Material& m) {
 // ...
 // B1 -> B2
 constexpr Material promote(Material m) {
+  assert(m <= B1);
   return m >= B4 ? m - 2 : m;
 }
 
@@ -60,6 +63,7 @@ constexpr Material promote(Material m) {
 // ...
 // B2 -> B1
 constexpr Material demote(Material m) {
+  assert(m <= B1);
   return C5 <= m && m <= B2 ? m + 2 : m;
 }
 
@@ -69,10 +73,12 @@ constexpr Material demote(Material m) {
 // F4 -> 4
 // ...
 constexpr int piece_req_of(Material m) {
+  assert(m <= B1);
   return m == C6 ? 6 : 5 - m / 2;
 }
 
 // Return true if m1 is prior to m2
 inline bool prior_to(Material m1, Material m2) {
+  assert(m1 <= B1 && m2 <= B1);
   return m2 - m1 >= 2 ? true : m2 - m1 <= 0 ? false : m1 & 1 ? false : true;
 }
