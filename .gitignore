@@ -1,6 +1,5 @@
+bin
+out
+
 *.vscode
-
-*bin*
 *out*
-
-pattern_*.h

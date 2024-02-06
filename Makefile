@@ -24,7 +24,7 @@ ifeq ($(target), pattern)
 	SRCDIR = pattern
 endif
 ifeq ($(target), pentazen)
-	CPPS = board.cpp main.cpp misc.cpp movegen.cpp protocol.cpp search.cpp thread.cpp tt.cpp
+	CPPS = main.cpp protocol.cpp
 	EXE = pentazen.exe
 	SRCDIR = pentazen
 endif

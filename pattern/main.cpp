@@ -17,45 +17,45 @@ int MatTable[MAT_TABLE_SIZE][11];
 
 namespace {
 
-  // Output the whole table in c header file format
-  void output_to_c_header_file() {
-    Line line;
+// Output the whole table in c header file format
+void output_to_c_header_file() {
+  Line line;
 
-    std::string table_name = TARGET_RULE == FREESTYLE ? "Pattern_f" : "Pattern_s";
+  std::string table_name = TARGET_RULE == FREESTYLE ? "Pattern_f" : "Pattern_s";
 
-    std::cout << "#include <stdint.h>" << std::endl << std::endl;
-    std::cout << "static uint32_t " << table_name << "[" << MAT_TABLE_SIZE << "][" << MAX_LINE_LEN + 1 << "] = { ";
+  std::cout << "#include <stdint.h>" << std::endl << std::endl;
+  std::cout << "static uint32_t " << table_name << "[" << MAT_TABLE_SIZE << "][" << MAX_LINE_LEN + 1 << "] = { ";
 
-    for(auto i = 0; i <= MAX_LINE_LEN; ++i)
-      for(auto j = 0; j != (1 << i); ++j) {
-        line.set(j, i);
-        std::cout << (i != 0 ? ",\n" : "\n") << "    { " << merged_material_info(line);
+  for(auto i = 0; i <= MAX_LINE_LEN; ++i)
+    for(auto j = 0; j != (1 << i); ++j) {
+      line.set(j, i);
+      std::cout << (i != 0 ? ",\n" : "\n") << "    { " << merged_material_info(line);
 
-        for(auto i = line.size() - 1; i >= 0; --i)
-          std::cout << ", " << merged_position_info(line, i);
+      for(auto i = line.size() - 1; i >= 0; --i)
+        std::cout << ", " << merged_position_info(line, i);
 
-        std::cout << " }";
-      }
+      std::cout << " }";
+    }
 
-    std::cout << "\n};" << std::endl;
-  }
+  std::cout << "\n};" << std::endl;
+}
 
-  void output_to_c_header_file_material_only() {
-    Line line;
+void output_to_c_header_file_material_only() {
+  Line line;
 
-    std::string table_name = TARGET_RULE == FREESTYLE ? "PatternF" : "PatternS";
+  std::string table_name = TARGET_RULE == FREESTYLE ? "PatternF" : "PatternS";
 
-    std::cout << "#include <stdint.h>\n";
-    std::cout << "static uint32_t " << table_name << "[" << MAT_TABLE_SIZE << "] = {";
+  std::cout << "#include <stdint.h>\n";
+  std::cout << "static uint32_t " << table_name << "[" << MAT_TABLE_SIZE << "] = {";
 
-    for(auto i = 0; i <= MAX_LINE_LEN; ++i)
-      for(auto j = 0; j != (1 << i); ++j) {
-        line.set(j, i);
-        std::cout << (i != 0 ? ", " : " ") << "0x" << std::hex << merged_material_info(line);
-      }
+  for(auto i = 0; i <= MAX_LINE_LEN; ++i)
+    for(auto j = 0; j != (1 << i); ++j) {
+      line.set(j, i);
+      std::cout << (i != 0 ? ", " : " ") << "0x" << std::hex << merged_material_info(line);
+    }
 
-    std::cout << "};";
-  }
+  std::cout << "};";
+}
 
 }  // namespace
 

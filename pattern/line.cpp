@@ -18,28 +18,28 @@
 
 namespace {
 
-  // Return the occurrence times of s in str
-  int num_of(const std::string& str, const std::string& s) {
-    std::string::size_type pos = 0;
-    int cnt = 0;
+// Return the occurrence times of s in str
+int num_of(const std::string& str, const std::string& s) {
+  std::string::size_type pos = 0;
+  int cnt = 0;
 
-    while((pos = str.find(s, pos)) != std::string::npos) {
-      ++pos;
-      ++cnt;
-    }
-    return cnt;
+  while((pos = str.find(s, pos)) != std::string::npos) {
+    ++pos;
+    ++cnt;
   }
+  return cnt;
+}
 
-  // Return the number of '1' in str
-  int pop_cnt(const std::string& str) {
-    int ret = 0;
+// Return the number of '1' in str
+int pop_cnt(const std::string& str) {
+  int ret = 0;
 
-    for(auto& i: str) {
-      if(i == '1')
-        ++ret;
-    }
-    return ret;
+  for(auto& i: str) {
+    if(i == '1')
+      ++ret;
   }
+  return ret;
+}
 
 }  // namespace
 
@@ -276,22 +276,22 @@ int Line::judge(Material m) const {
 
 namespace {
 
-  // Generate part of the table, of the same line length
-  template<Rule r>
-  void generate(int len) {
-    Line line;
+// Generate part of the table, of the same line length
+template<Rule r>
+void generate(int len) {
+  Line line;
 
-    for(auto m = C6; m <= B1; ++m)
-      for(auto i = 0; i != (1 << len); ++i) {
-        line.set(i, len);
-        MatTable[line.index()][m] = line.judge<r>(m);
-      }
-
+  for(auto m = C6; m <= B1; ++m)
     for(auto i = 0; i != (1 << len); ++i) {
       line.set(i, len);
-      MatTable[line.index()][B4a] = line.judge<r>(B4a);
+      MatTable[line.index()][m] = line.judge<r>(m);
     }
+
+  for(auto i = 0; i != (1 << len); ++i) {
+    line.set(i, len);
+    MatTable[line.index()][B4a] = line.judge<r>(B4a);
   }
+}
 
 }  // namespace
 
