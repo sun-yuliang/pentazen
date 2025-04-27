@@ -13,7 +13,7 @@
 enum Rule { FREESTYLE, STANDARD, RULE_NUM = 2 };
 
 // Change for different rules and board sizes
-constexpr Rule TARGET_RULE = STANDARD;
+constexpr Rule TARGET_RULE = FREESTYLE;
 constexpr int MIN_LINE_LEN = 5;
 constexpr int MAX_LINE_LEN = 15;
 constexpr int MAT_TABLE_SIZE = 1 << (MAX_LINE_LEN + 1);

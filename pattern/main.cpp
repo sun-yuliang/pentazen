@@ -13,7 +13,8 @@
 #include "line.h"
 
 // Global material table
-int MatTable[MAT_TABLE_SIZE][MATERIAL_NUM];
+int MatTable_F[MAT_TABLE_SIZE][MATERIAL_NUM];
+int MatTable_S[MAT_TABLE_SIZE][MATERIAL_NUM];
 
 namespace {
 
@@ -29,10 +30,10 @@ namespace {
     for(auto i = 0; i <= MAX_LINE_LEN; ++i)
       for(auto j = 0; j != (1 << i); ++j) {
         line.set(j, i);
-        std::cout << (i != 0 ? ",\n" : "\n") << "    { " << merged_material_info(line);
+        std::cout << (i != 0 ? ",\n" : "\n") << "    { " << merged_material_info(line, TARGET_RULE);
 
         for(auto i = line.size() - 1; i >= 0; --i)
-          std::cout << ", " << merged_position_info(line, i);
+          std::cout << ", " << merged_position_info(line, i, TARGET_RULE);
 
         std::cout << " }";
       }
@@ -51,7 +52,7 @@ namespace {
     for(auto i = 0; i <= MAX_LINE_LEN; ++i)
       for(auto j = 0; j != (1 << i); ++j) {
         line.set(j, i);
-        std::cout << (i != 0 ? ", " : " ") << merged_material_info(line);
+        std::cout << (i != 0 ? ", " : " ") << merged_material_info(line, TARGET_RULE);
       }
 
     std::cout << "};";
@@ -60,7 +61,7 @@ namespace {
 }  // namespace
 
 int main() {
-  generate(TARGET_RULE);
+  generate_mat_tables();
 
   output_to_c_header_file();
   output_to_c_header_file_material_only();
@@ -71,7 +72,7 @@ int main() {
       line.set(i, MAX_LINE_LEN);
       std::cout << line << " ";
       for(auto m = 0; m != MATERIAL_NUM; ++m)
-        std::cout << MatTable[line.index()][m] << " ";
+        std::cout << MatTable_S[line.index()][m] << " ";
       std::cout << std::endl;
     }
   */
