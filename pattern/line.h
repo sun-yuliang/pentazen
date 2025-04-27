@@ -14,7 +14,8 @@
 
 #include "type.h"
 
-extern int MatTable[MAT_TABLE_SIZE][MATERIAL_NUM];
+extern int MatTable_F[MAT_TABLE_SIZE][MATERIAL_NUM];
+extern int MatTable_S[MAT_TABLE_SIZE][MATERIAL_NUM];
 
 // Line class contains line info and functions to judge materials
 class Line {
@@ -34,23 +35,18 @@ class Line {
   void fill(int pos);
   void take(int pos);
   int index() const;
-  template<Rule r>
-  int judge(Material m) const;
-  bool judge_promotion(Material m, int pos) const;
+  int judge(Material m, Rule r) const;
+  bool judge_promotion(Material m, int pos, Rule r) const;
 
  private:
   int start() const;
   int end() const;
-  int lookup(Material m) const;
-  int piece_avail() const;
-  template<Rule r>
-  bool judge_C6() const;
-  template<Rule r>
-  bool judge_C5() const;
-  template<Rule r>
-  int judge_F4() const;
-  template<Rule r>
-  int judge_F3() const;
+  int lookup(Material m, Rule r) const;
+  int piece_avail(Rule r) const;
+  bool judge_C6(Rule r) const;
+  bool judge_C5(Rule r) const;
+  int judge_F4(Rule r) const;
+  int judge_F3(Rule r) const;
 };
 
 std::ostream& operator<<(std::ostream& os, const Line& l);
@@ -79,12 +75,12 @@ inline void Line::take(int pos) {
   lstr[pos] = '0';
 }
 
-inline int Line::lookup(Material m) const {
-  return MatTable[index()][m];
+inline int Line::lookup(Material m, Rule r) const {
+  return r == FREESTYLE ? MatTable_F[index()][m] : MatTable_S[index()][m];
 }
 
-inline int lookup(const Line& line, Material m) {
-  return MatTable[line.index()][m];
+inline int lookup(const Line& line, Material m, Rule r) {
+  return r == FREESTYLE ? MatTable_F[line.index()][m] : MatTable_S[line.index()][m];
 }
 
 inline std::ostream& operator<<(std::ostream& os, const Line& l) {
@@ -92,8 +88,8 @@ inline std::ostream& operator<<(std::ostream& os, const Line& l) {
   return os;
 }
 
-void generate(Rule r);
+void generate_mat_tables();
 
-uint32_t merged_material_info(const Line& line);
+uint32_t merged_material_info(const Line& line, Rule r);
 
-uint32_t merged_position_info(const Line& line, const int pos);
+uint32_t merged_position_info(const Line& line, const int pos, Rule r);
