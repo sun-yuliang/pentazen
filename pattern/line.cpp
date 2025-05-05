@@ -10,10 +10,10 @@
 
 #include "line.h"
 
-#include <memory.h>
-
 #include <algorithm>
+#include <cassert>
 #include <cmath>
+#include <cstring>
 #include <iostream>
 
 namespace {
@@ -89,11 +89,11 @@ int Line::piece_avail(Rule r) const {
   int ret = pop_cnt(lstr);
 
   if(r == FREESTYLE) {
-    for(auto i = C6; i != MATERIAL_NUM; ++i)
-      ret -= MatTable_F[index()][i] * piece_req_of(i);
+    for(auto m = C6; m != MATERIAL_NB; ++m)
+      ret -= MatTable_F[index()][m] * piece_req_of(m);
   } else {
-    for(auto i = C6; i != MATERIAL_NUM; ++i)
-      ret -= MatTable_S[index()][i] * piece_req_of(i);
+    for(auto m = C6; m != MATERIAL_NB; ++m)
+      ret -= MatTable_S[index()][m] * piece_req_of(m);
   }
 
   return std::max(ret, 0);
@@ -250,18 +250,72 @@ int Line::judge(Material m, Rule r) const {
 
 namespace {
 
-  // Generate part of the table, of the same line length
-  void generate(int len, Rule r) {
+  void update_interval_material(const Color* colors, Color color, int begin, int len, int matTableDCIndex, Rule r) {
+    int matTableIndex = get_mat_table_index(colors, begin, len);
+
+    if(r == FREESTYLE)
+      for(auto m = 0; m < MATERIAL_NB; ++m)
+        MatTable_F_DC[matTableDCIndex][index_of(color)][m] += MatTable_F[matTableIndex][m];
+    else
+      for(auto m = 0; m < MATERIAL_NB; ++m)
+        MatTable_S_DC[matTableDCIndex][index_of(color)][m] += MatTable_S[matTableIndex][m];
+  }
+
+  void update_line_material(const Color* colors, int len, Rule r) {
+    if(len < 5)
+      return;
+
+    int index = 0;
+    int beginB = -1;
+    int beginW = -1;
+    int lenB = 0;
+    int lenW = 0;
+    int matTableDCIndex = get_mat_table_dc_index(colors, 0, len);
+
+    while(len-- > 0) {
+      if(colors[index] == EMPTY) {
+        beginB = beginB == -1 ? index : beginB;
+        beginW = beginW == -1 ? index : beginW;
+        ++lenB;
+        ++lenW;
+      } else if(colors[index] == BLACK) {
+        beginB = beginB == -1 ? index : beginB;
+        ++lenB;
+        if(lenW >= 5)
+          update_interval_material(colors, WHITE, beginW, lenW, matTableDCIndex, r);
+        beginW = -1;
+        lenW = 0;
+      } else if(colors[index] == WHITE) {
+        beginW = beginW == -1 ? index : beginW;
+        ++lenW;
+        if(lenB >= 5) {
+          update_interval_material(colors, BLACK, beginB, lenB, matTableDCIndex, r);
+        }
+        beginB = -1;
+        lenB = 0;
+      }
+      ++index;
+    }
+
+    if(lenB >= 5)
+      update_interval_material(colors, BLACK, beginB, lenB, matTableDCIndex, r);
+
+    if(lenW >= 5)
+      update_interval_material(colors, WHITE, beginW, lenW, matTableDCIndex, r);
+  }
+
+  // Generate part of mat tables, of the same line length
+  void generate_mat_table_helper(int len, Rule r) {
     Line line;
 
     if(r == FREESTYLE) {
-      for(auto m = C6; m != MATERIAL_NUM; ++m)
+      for(auto m = C6; m != MATERIAL_NB; ++m)
         for(auto i = 0; i != (1 << len); ++i) {
           line.set(i, len);
           MatTable_F[line.index()][m] = line.judge(m, r);
         }
     } else {
-      for(auto m = C6; m != MATERIAL_NUM; ++m)
+      for(auto m = C6; m != MATERIAL_NB; ++m)
         for(auto i = 0; i != (1 << len); ++i) {
           line.set(i, len);
           MatTable_S[line.index()][m] = line.judge(m, r);
@@ -269,16 +323,62 @@ namespace {
     }
   }
 
+  Color colorArr[MAX_LINE_LEN];
+
+  // Generate part of mat dc tables, of the same line length
+  void generate_mat_table_dc_helper(int len, int lenRemain, Rule r) {
+    if(lenRemain <= 0) {
+      update_line_material(colorArr, len, r);
+      return;
+    }
+
+    for(auto c = EMPTY; c != COLOR_NB; ++c) {
+      colorArr[lenRemain - 1] = c;
+      generate_mat_table_dc_helper(len, lenRemain - 1, r);
+    }
+  }
+
 }  // namespace
 
-// Generate all material tables
-void generate_mat_tables() {
+int get_mat_table_index(const Color* colors, int begin, int len) {
+  int ret = 0, lenRemain = len;
+  while(lenRemain-- > 0) {
+    ret *= 2;
+    ret += (colors[begin] != EMPTY);
+    ++begin;
+  }
+  return ret + (1 << len) - 1;
+}
+
+int get_mat_table_dc_index(const Color* colors, int begin, int len) {
+  int ret = 0, lenRemain = len;
+  while(lenRemain-- > 0) {
+    ret *= COLOR_NB;
+    ret += colors[begin];
+    ++begin;
+  }
+  return ret + P3_OFFSET[len];
+}
+
+// Generate the whole mat tables
+void generate_mat_table() {
   memset(MatTable_F, 0, sizeof(MatTable_F));
   memset(MatTable_S, 0, sizeof(MatTable_S));
 
   for(auto i = MIN_LINE_LEN; i <= MAX_LINE_LEN; ++i) {
-    generate(i, FREESTYLE);
-    generate(i, STANDARD);
+    generate_mat_table_helper(i, FREESTYLE);
+    generate_mat_table_helper(i, STANDARD);
+  }
+}
+
+// Generate the whole mat dc tables
+void generate_mat_table_dc() {
+  memset(MatTable_F_DC, 0, sizeof(MatTable_F_DC));
+  memset(MatTable_S_DC, 0, sizeof(MatTable_S_DC));
+
+  for(auto i = MIN_LINE_LEN; i <= MAX_LINE_LEN; ++i) {
+    generate_mat_table_dc_helper(i, i, FREESTYLE);
+    generate_mat_table_dc_helper(i, i, STANDARD);
   }
 }
 

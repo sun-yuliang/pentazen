@@ -8,13 +8,17 @@
  * PentaZen pattern generator, by Sun Yuliang.
  */
 
-#include <iostream>
-
 #include "line.h"
 
+#include <iostream>
+
 // Global material table
-int MatTable_F[MAT_TABLE_SIZE][MATERIAL_NUM];
-int MatTable_S[MAT_TABLE_SIZE][MATERIAL_NUM];
+int8_t MatTable_F[MAT_TABLE_SIZE][MATERIAL_NB];
+int8_t MatTable_S[MAT_TABLE_SIZE][MATERIAL_NB];
+
+// Global double color material table
+int8_t MatTable_F_DC[MAT_TABLE_DC_SIZE][2][MAT_TABLE_DC_ENTRY_SIZE];
+int8_t MatTable_S_DC[MAT_TABLE_DC_SIZE][2][MAT_TABLE_DC_ENTRY_SIZE];
 
 namespace {
 
@@ -58,24 +62,66 @@ namespace {
     std::cout << "};";
   }
 
+  void print_mat_table() {
+    Line line;
+    int len = 15;
+
+    for(auto i = 0; i < len; ++i)
+      std::cout << " ";
+    std::cout << " C6 C5 F4 B4 F3 B3 F2 B2 F1 B1\n";
+
+    for(auto i = 0; i < (1 << len); ++i) {
+      line.set(i, len);
+      std::cout << line;
+
+      for(auto m = 0; m != MATERIAL_NB; ++m)
+        std::cout << "  " << int(MatTable_S[line.index()][m]);
+      std::cout << "\n";
+    }
+  }
+
+  Color colorArr[15] = {EMPTY};
+
+  void print_mat_table_dc_helper(int len, int lenRemain) {
+    if(lenRemain <= 0) {
+      for(auto i = 0; i < len; ++i)
+        std::cout << colorArr[i];
+
+      int index = get_mat_table_dc_index(colorArr, 0, len);
+      for(auto m = 0; m != MATERIAL_NB; ++m)
+        std::cout << "  " << int(MatTable_S_DC[index][index_of(BLACK)][m]);
+      std::cout << " |";
+      for(auto m = 0; m != MATERIAL_NB; ++m)
+        std::cout << "  " << int(MatTable_S_DC[index][index_of(WHITE)][m]);
+      std::cout << "\n";
+      return;
+    }
+
+    for(auto c = EMPTY; c != COLOR_NB; ++c) {
+      colorArr[lenRemain - 1] = c;
+      print_mat_table_dc_helper(len, lenRemain - 1);
+    }
+  }
+
+  void print_mat_table_dc() {
+    int len = 11;
+    for(auto i = 0; i < len; ++i)
+      std::cout << " ";
+    std::cout << " C6 C5 F4 B4 F3 B3 F2 B2 F1 B1 | C6 C5 F4 B4 F3 B3 F2 B2 F1 B1\n";
+    print_mat_table_dc_helper(len, len);
+  }
+
 }  // namespace
 
 int main() {
-  generate_mat_tables();
+  generate_mat_table();
+  generate_mat_table_dc();
 
   output_to_c_header_file();
-  output_to_c_header_file_material_only();
+  // output_to_c_header_file_material_only();
 
-  /*
-    Line line;
-    for(auto i = 0; i != (1 << MAX_LINE_LEN); ++i) {
-      line.set(i, MAX_LINE_LEN);
-      std::cout << line << " ";
-      for(auto m = 0; m != MATERIAL_NUM; ++m)
-        std::cout << MatTable_S[line.index()][m] << " ";
-      std::cout << std::endl;
-    }
-  */
+  // print_mat_table();
+  // print_mat_table_dc();
 
   return 0;
 }
