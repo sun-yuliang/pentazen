@@ -10,12 +10,15 @@
 
 #pragma once
 
-#include <string>
-
 #include "type.h"
 
-extern int MatTable_F[MAT_TABLE_SIZE][MATERIAL_NUM];
-extern int MatTable_S[MAT_TABLE_SIZE][MATERIAL_NUM];
+#include <string>
+
+extern int8_t MatTable_F[MAT_TABLE_SIZE][MATERIAL_NB];
+extern int8_t MatTable_S[MAT_TABLE_SIZE][MATERIAL_NB];
+
+extern int8_t MatTable_F_DC[MAT_TABLE_DC_SIZE][2][MAT_TABLE_DC_ENTRY_SIZE];
+extern int8_t MatTable_S_DC[MAT_TABLE_DC_SIZE][2][MAT_TABLE_DC_ENTRY_SIZE];
 
 // Line class contains line info and functions to judge materials
 class Line {
@@ -88,8 +91,11 @@ inline std::ostream& operator<<(std::ostream& os, const Line& l) {
   return os;
 }
 
-void generate_mat_tables();
+int get_mat_table_index(const Color* colors, int begin, int len);
+int get_mat_table_dc_index(const Color* colors, int begin, int len);
+
+void generate_mat_table();
+void generate_mat_table_dc();
 
 uint32_t merged_material_info(const Line& line, Rule r);
-
 uint32_t merged_position_info(const Line& line, const int pos, Rule r);
