@@ -88,13 +88,8 @@ int Line::end() const {
 int Line::piece_avail(Rule r) const {
   int ret = pop_cnt(lstr);
 
-  if(r == FREESTYLE) {
-    for(auto m = C6; m != MATERIAL_NB; ++m)
-      ret -= MatTable_F[index()][m] * piece_req_of(m);
-  } else {
-    for(auto m = C6; m != MATERIAL_NB; ++m)
-      ret -= MatTable_S[index()][m] * piece_req_of(m);
-  }
+  for(auto m = C6; m <= B1; ++m)
+    ret -= lookup(m, r) * piece_req_of(m);
 
   return std::max(ret, 0);
 }
@@ -167,6 +162,22 @@ int Line::judge_F3(Rule r) const {
   }
 }
 
+int Line::judge_V4(Rule r) const {
+  int ret;
+
+  if(r == FREESTYLE) {
+    ret = num_of(lstr, "1011100") + num_of(lstr, "0011101");
+    return std::min(ret, lookup(B4, r));
+  } else {
+    ret = size() < 8
+            ? num_of(lstr, "1011100") + num_of(lstr, "0011101")
+            : num_of(lstr.substr(0, 8), "10111000") + num_of(lstr.substr(0, 8), "00111010") +
+                num_of(lstr.substr(size() - 8, 8), "01011100") + num_of(lstr.substr(size() - 8, 8), "00011101") +
+                num_of(lstr, "010111000") + num_of(lstr, "000111010");
+    return std::min(ret, lookup(B4, r));
+  }
+}
+
 // Return true if material m increases if adding a piece, i.e. changing '0' to '1',
 // at pos. Return false if no increase or pos is not empty, i.e. '0'.
 bool Line::judge_promotion(Material m, int pos, Rule r) const {
@@ -215,6 +226,9 @@ int Line::judge(Material m, Rule r) const {
 
   else if(m == F3)
     ret = judge_F3(r);
+
+  else if(m == V4)
+    return judge_V4(r);
 
   else {
     // Boundary for different material
@@ -307,19 +321,34 @@ namespace {
   // Generate part of mat tables, of the same line length
   void generate_mat_table_helper(int len, Rule r) {
     Line line;
+    int lineMax = 1 << len;
 
     if(r == FREESTYLE) {
-      for(auto m = C6; m != MATERIAL_NB; ++m)
-        for(auto i = 0; i != (1 << len); ++i) {
+      for(auto m = C6; m <= B1; ++m) {
+        for(auto i = 0; i < lineMax; ++i) {
           line.set(i, len);
           MatTable_F[line.index()][m] = line.judge(m, r);
         }
+      }
+
+      // Generate V4
+      for(auto i = 0; i < lineMax; ++i) {
+        line.set(i, len);
+        MatTable_F[line.index()][V4] = line.judge(V4, r);
+      }
     } else {
-      for(auto m = C6; m != MATERIAL_NB; ++m)
-        for(auto i = 0; i != (1 << len); ++i) {
+      for(auto m = C6; m <= B1; ++m) {
+        for(auto i = 0; i < lineMax; ++i) {
           line.set(i, len);
           MatTable_S[line.index()][m] = line.judge(m, r);
         }
+      }
+
+      // Generate V4
+      for(auto i = 0; i < lineMax; ++i) {
+        line.set(i, len);
+        MatTable_S[line.index()][V4] = line.judge(V4, r);
+      }
     }
   }
 
@@ -401,10 +430,15 @@ uint32_t merged_material_info(const Line& line, Rule r) {
       ret |= m << (cnt++ * 4);
   }
 
+  // V4
+  tmp = lookup(line, V4, r);
+  while(tmp--)
+    ret |= V4 << (cnt++ * 4);
+
 skip:
   // This message should not be printed.
   if(cnt > 8)
-    std::cerr << "material capacity is too small\n" << line << std::endl;
+    std::cerr << "material capacity is too small\n" << line << " 0x" << std::hex << ret << std::endl;
 
   // Fill with material none
   while(cnt < 8)
