@@ -64,13 +64,13 @@ namespace {
 
   void print_mat_table() {
     Line line;
-    int len = 15;
+    int len = 15, lineMax = 1 << len;
 
     for(auto i = 0; i < len; ++i)
       std::cout << " ";
-    std::cout << " C6 C5 F4 B4 F3 B3 F2 B2 F1 B1\n";
+    std::cout << " C6 C5 F4 B4 F3 B3 F2 B2 F1 B1 V4\n";
 
-    for(auto i = 0; i < (1 << len); ++i) {
+    for(auto i = 0; i < lineMax; ++i) {
       line.set(i, len);
       std::cout << line;
 
@@ -107,7 +107,7 @@ namespace {
     int len = 11;
     for(auto i = 0; i < len; ++i)
       std::cout << " ";
-    std::cout << " C6 C5 F4 B4 F3 B3 F2 B2 F1 B1 | C6 C5 F4 B4 F3 B3 F2 B2 F1 B1\n";
+    std::cout << " C6 C5 F4 B4 F3 B3 F2 B2 F1 B1 V4 | C6 C5 F4 B4 F3 B3 F2 B2 F1 B1 V4\n";
     print_mat_table_dc_helper(len, len);
   }
 

@@ -10,6 +10,7 @@
 
 #pragma once
 
+#include <cassert>
 #include <iostream>
 
 enum Rule {
@@ -36,7 +37,8 @@ enum Material {
   B2,
   F1,
   B1,
-  MATERIAL_NB = 10,
+  V4,
+  MATERIAL_NB = 11,
   MATERIAL_NONE = 15,  // set 0xff
 };
 
@@ -133,6 +135,9 @@ inline std::ostream& operator<<(std::ostream& os, const Material m) {
     case B1:
       std::cout << "B1";
       break;
+    case V4:
+      std::cout << "V4";
+      break;
     default:
       std::cout << "ER";
   }
@@ -145,6 +150,7 @@ inline std::ostream& operator<<(std::ostream& os, const Material m) {
 // ...
 // B1 -> B2
 constexpr Material promote(Material m) {
+  assert(C6 <= m && m <= B1);
   return m >= B4 ? m - 2 : m;
 }
 
@@ -154,6 +160,7 @@ constexpr Material promote(Material m) {
 // ...
 // B2 -> B1
 constexpr Material demote(Material m) {
+  assert(C6 <= m && m <= B1);
   return C5 <= m && m <= B2 ? m + 2 : m;
 }
 
@@ -163,11 +170,14 @@ constexpr Material demote(Material m) {
 // F4 -> 4
 // ...
 constexpr int piece_req_of(Material m) {
+  assert(C6 <= m && m <= B1);
   return m == C6 ? 6 : 5 - m / 2;
 }
 
 // Return true if m1 is prior to m2
 inline bool prior_to(Material m1, Material m2) {
+  assert(C6 <= m1 && m1 <= B1);
+  assert(C6 <= m2 && m2 <= B1);
   return m2 - m1 >= 2 ? true : m2 - m1 <= 0 ? false : m1 & 1 ? false : true;
 }
 

@@ -50,6 +50,7 @@ class Line {
   bool judge_C5(Rule r) const;
   int judge_F4(Rule r) const;
   int judge_F3(Rule r) const;
+  int judge_V4(Rule r) const;
 };
 
 std::ostream& operator<<(std::ostream& os, const Line& l);
