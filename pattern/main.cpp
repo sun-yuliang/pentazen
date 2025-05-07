@@ -62,6 +62,19 @@ namespace {
     std::cout << "};";
   }
 
+  void output_to_header_material_dc() {
+    std::string table_name = TARGET_RULE == FREESTYLE ? "MaterialF" : "MaterialS";
+
+    std::cout << "#pragma once\n" << "#include <stdint.h>\n";
+    std::cout << "static int8_t " << table_name << "[" << MAT_TABLE_DC_SIZE << "][" << MAT_TABLE_DC_ENTRY_SIZE_HEADER
+              << "] = {";
+
+    for(auto i = 0; i < MAT_TABLE_DC_SIZE; ++i)
+      std::cout << (i != 0 ? "," : "") << "{" << merged_material_info_dc(i, TARGET_RULE) << "}";
+
+    std::cout << "};";
+  }
+
   void print_mat_table() {
     Line line;
     int len = 15, lineMax = 1 << len;
@@ -74,8 +87,13 @@ namespace {
       line.set(i, len);
       std::cout << line;
 
-      for(auto m = 0; m != MATERIAL_NB; ++m)
-        std::cout << "  " << int(MatTable_S[line.index()][m]);
+      if(TARGET_RULE == FREESTYLE)
+        for(auto m = 0; m != MATERIAL_NB; ++m)
+          std::cout << "  " << int(MatTable_F[line.index()][m]);
+      else
+        for(auto m = 0; m != MATERIAL_NB; ++m)
+          std::cout << "  " << int(MatTable_S[line.index()][m]);
+
       std::cout << "\n";
     }
   }
@@ -88,12 +106,22 @@ namespace {
         std::cout << colorArr[i];
 
       int index = get_mat_table_dc_index(colorArr, 0, len);
-      for(auto m = 0; m != MATERIAL_NB; ++m)
-        std::cout << "  " << int(MatTable_S_DC[index][index_of(BLACK)][m]);
-      std::cout << " |";
-      for(auto m = 0; m != MATERIAL_NB; ++m)
-        std::cout << "  " << int(MatTable_S_DC[index][index_of(WHITE)][m]);
+
+      if(TARGET_RULE == FREESTYLE) {
+        for(auto m = 0; m != MATERIAL_NB; ++m)
+          std::cout << "  " << int(MatTable_F_DC[index][index_of(BLACK)][m]);
+        std::cout << " |";
+        for(auto m = 0; m != MATERIAL_NB; ++m)
+          std::cout << "  " << int(MatTable_F_DC[index][index_of(WHITE)][m]);
+      } else {
+        for(auto m = 0; m != MATERIAL_NB; ++m)
+          std::cout << "  " << int(MatTable_S_DC[index][index_of(BLACK)][m]);
+        std::cout << " |";
+        for(auto m = 0; m != MATERIAL_NB; ++m)
+          std::cout << "  " << int(MatTable_S_DC[index][index_of(WHITE)][m]);
+      }
       std::cout << "\n";
+
       return;
     }
 
@@ -117,8 +145,9 @@ int main() {
   generate_mat_table();
   generate_mat_table_dc();
 
-  output_to_c_header_file();
+  // output_to_c_header_file();
   // output_to_c_header_file_material_only();
+  output_to_header_material_dc();
 
   // print_mat_table();
   // print_mat_table_dc();
