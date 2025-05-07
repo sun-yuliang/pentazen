@@ -267,12 +267,15 @@ namespace {
   void update_interval_material(const Color* colors, Color color, int begin, int len, int matTableDCIndex, Rule r) {
     int matTableIndex = get_mat_table_index(colors, begin, len);
 
-    if(r == FREESTYLE)
-      for(auto m = 0; m < MATERIAL_NB; ++m)
-        MatTable_F_DC[matTableDCIndex][index_of(color)][m] += MatTable_F[matTableIndex][m];
-    else
+    if(r == STANDARD && color == BLACK)
       for(auto m = 0; m < MATERIAL_NB; ++m)
         MatTable_S_DC[matTableDCIndex][index_of(color)][m] += MatTable_S[matTableIndex][m];
+    else if(r == STANDARD && color == WHITE)
+      for(auto m = 0; m < MATERIAL_NB; ++m)
+        MatTable_S_DC[matTableDCIndex][index_of(color)][m] += MatTable_F[matTableIndex][m];
+    else
+      for(auto m = 0; m < MATERIAL_NB; ++m)
+        MatTable_F_DC[matTableDCIndex][index_of(color)][m] += MatTable_F[matTableIndex][m];
   }
 
   void update_line_material(const Color* colors, int len, Rule r) {
@@ -324,6 +327,7 @@ namespace {
     int lineMax = 1 << len;
 
     if(r == FREESTYLE) {
+      // Generate materials
       for(auto m = C6; m <= B1; ++m) {
         for(auto i = 0; i < lineMax; ++i) {
           line.set(i, len);
@@ -331,12 +335,16 @@ namespace {
         }
       }
 
-      // Generate V4
+      // Generate V4. Substract #B4 by #V4
       for(auto i = 0; i < lineMax; ++i) {
         line.set(i, len);
-        MatTable_F[line.index()][V4] = line.judge(V4, r);
+        int index = line.index();
+        int cnt = line.judge(V4, r);
+        MatTable_F[index][V4] = cnt;
+        MatTable_F[index][B4] -= cnt;
       }
     } else {
+      // Generate materials
       for(auto m = C6; m <= B1; ++m) {
         for(auto i = 0; i < lineMax; ++i) {
           line.set(i, len);
@@ -344,10 +352,13 @@ namespace {
         }
       }
 
-      // Generate V4
+      // Generate V4. Substract #B4 by #V4
       for(auto i = 0; i < lineMax; ++i) {
         line.set(i, len);
-        MatTable_S[line.index()][V4] = line.judge(V4, r);
+        int index = line.index();
+        int cnt = line.judge(V4, r);
+        MatTable_S[index][V4] = cnt;
+        MatTable_S[index][B4] -= cnt;
       }
     }
   }
@@ -542,6 +553,87 @@ uint32_t merged_position_info(const Line& line, const int pos, Rule r) {
       (2 <= pos && pos <= line.size() - 4 && line.lstr.substr(pos - 2, 6) == "010100") ||
       (3 <= pos && pos <= line.size() - 3 && line.lstr.substr(pos - 3, 6) == "011000"))
       ret |= 1u << 31;
+
+  return ret;
+}
+
+// Return color pattern string parsed from material dc table index
+std::string parse_index_dc(int index) {
+  std::string ret;
+  int len = 0;
+
+  while(len <= MAX_LINE_LEN && index > P3_OFFSET[len])
+    ++len;
+
+  index -= P3_OFFSET[--len];
+
+  for(auto i = 0; i < len; ++i) {
+    switch(index % 3) {
+      case 0:
+        ret += ".";
+        break;
+      case 1:
+        ret += "X";
+        break;
+      case 2:
+        ret += "O";
+        break;
+    }
+    index /= 3;
+  }
+
+  return ret;
+}
+
+// Return merged double color material info of index.
+// Material enum number for black. Material enum number + 64 for white. -1 for end.
+std::string merged_material_info_dc(int index, Rule r) {
+  std::string ret = "";
+  int cnt = 0, tmp;
+
+  if(r == FREESTYLE) {
+    for(auto c = BLACK; c <= WHITE; ++c) {
+      // Skip lower level materials if C6, C5 or F4 exist
+      for(auto m = C6; m <= F4; ++m) {
+        if(MatTable_F_DC[index][index_of(c)][m] > 0) {
+          ret += (cnt++ > 0 ? "," : "") + std::to_string(int(m) + index_of(c) * 64);
+          continue;
+        }
+      }
+
+      // Merge the remaining materials
+      for(auto m = B4; m <= V4; ++m) {
+        tmp = MatTable_F_DC[index][index_of(c)][m];
+        while(tmp--)
+          ret += (cnt++ > 0 ? "," : "") + std::to_string(int(m) + index_of(c) * 64);
+      }
+    }
+  } else {
+    for(auto c = BLACK; c <= WHITE; ++c) {
+      // Skip lower level materials if C6, C5 or F4 exist
+      for(auto m = C6; m <= F4; ++m) {
+        if(MatTable_S_DC[index][index_of(c)][m] > 0) {
+          ret += (cnt++ > 0 ? "," : "") + std::to_string(int(m) + index_of(c) * 64);
+          continue;
+        }
+      }
+
+      // Merge the remaining materials
+      for(auto m = B4; m <= V4; ++m) {
+        tmp = MatTable_S_DC[index][index_of(c)][m];
+        while(tmp--)
+          ret += (cnt++ > 0 ? "," : "") + std::to_string(int(m) + index_of(c) * 64);
+      }
+    }
+  }
+
+  // This message should not be printed.
+  if(cnt > MAT_TABLE_DC_ENTRY_SIZE_HEADER)
+    std::cerr << "material capacity is too small.\n" << parse_index_dc(index) << " " << ret << std::endl;
+
+  // Fill with material none
+  while(cnt < MAT_TABLE_DC_ENTRY_SIZE_HEADER)
+    ret += (cnt++ > 0 ? "," : "") + std::to_string(-1);
 
   return ret;
 }

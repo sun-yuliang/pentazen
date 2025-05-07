@@ -100,3 +100,6 @@ void generate_mat_table_dc();
 
 uint32_t merged_material_info(const Line& line, Rule r);
 uint32_t merged_position_info(const Line& line, const int pos, Rule r);
+
+std::string parse_index_dc(int index);
+std::string merged_material_info_dc(int index, Rule r);

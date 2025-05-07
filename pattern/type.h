@@ -53,6 +53,7 @@ constexpr int MAX_LINE_LEN = 15;
 constexpr int MAT_TABLE_SIZE = 1 << (MAX_LINE_LEN + 1);
 constexpr int MAT_TABLE_DC_SIZE = 21523360;  // sum(P3_OFFSET)
 constexpr int MAT_TABLE_DC_ENTRY_SIZE = MATERIAL_NB;
+constexpr int MAT_TABLE_DC_ENTRY_SIZE_HEADER = 4;
 
 constexpr Color operator+(Color c, int i) {
   return Color(static_cast<int>(c) + i);
