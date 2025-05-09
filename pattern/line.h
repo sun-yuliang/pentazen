@@ -10,13 +10,12 @@
 
 #pragma once
 
-#include "type.h"
-
 #include <string>
+
+#include "type.h"
 
 extern int8_t MatTable_F[MAT_TABLE_SIZE][MATERIAL_NB];
 extern int8_t MatTable_S[MAT_TABLE_SIZE][MATERIAL_NB];
-
 extern int8_t MatTable_F_DC[MAT_TABLE_DC_SIZE][2][MAT_TABLE_DC_ENTRY_SIZE];
 extern int8_t MatTable_S_DC[MAT_TABLE_DC_SIZE][2][MAT_TABLE_DC_ENTRY_SIZE];
 
@@ -28,7 +27,7 @@ class Line {
   std::string lstr;
 
   Line() = default;
-  Line(const std::string& str);
+  inline explicit Line(const std::string& str) : lstr(str) {}
 
   void set(const std::string& str);
   void set(uint32_t ind, int len);
@@ -40,11 +39,11 @@ class Line {
   int index() const;
   int judge(Material m, Rule r) const;
   bool judge_promotion(Material m, int pos, Rule r) const;
+  int lookup(Material m, Rule r) const;
 
  private:
   int start() const;
   int end() const;
-  int lookup(Material m, Rule r) const;
   int piece_avail(Rule r) const;
   bool judge_C6(Rule r) const;
   bool judge_C5(Rule r) const;
@@ -55,16 +54,12 @@ class Line {
 
 std::ostream& operator<<(std::ostream& os, const Line& l);
 
-inline Line::Line(const std::string& str) {
-  lstr = str;
-}
-
 inline void Line::set(const std::string& str) {
   lstr = str;
 }
 
 inline int Line::size() const {
-  return lstr.size();
+  return static_cast<int>(lstr.size());
 }
 
 inline bool Line::is_empty(int pos) const {
@@ -84,7 +79,7 @@ inline int Line::lookup(Material m, Rule r) const {
 }
 
 inline int lookup(const Line& line, Material m, Rule r) {
-  return r == FREESTYLE ? MatTable_F[line.index()][m] : MatTable_S[line.index()][m];
+  return line.lookup(m, r);
 }
 
 inline std::ostream& operator<<(std::ostream& os, const Line& l) {
