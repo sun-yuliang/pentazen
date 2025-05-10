@@ -10,4 +10,4 @@
 
 #pragma once
 
-void loop();
+void protocol_loop();

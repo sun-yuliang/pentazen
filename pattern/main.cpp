@@ -8,6 +8,10 @@
  * PentaZen pattern generator, by Sun Yuliang.
  */
 
+// TODO
+// 1. Deprecate pattern table header.
+// 2. Support command line argument for material header generation.
+
 #include "line.h"
 
 // Global material table

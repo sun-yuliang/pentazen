@@ -34,8 +34,8 @@ typedef bool (*fun3_t)(HANDLE, CONST GROUP_AFFINITY*, PGROUP_AFFINITY);
 }
 #endif
 
-// Used to serialize access to std::cout to avoid multiple threads writing at
-// the same time.
+// Used to serialize access to std::cout
+// to avoid multiple threads writing at the same time.
 std::ostream& operator<<(std::ostream& os, SyncCout sc) {
   static std::mutex m;
 
@@ -48,24 +48,29 @@ std::ostream& operator<<(std::ostream& os, SyncCout sc) {
   return os;
 }
 
-// prefetch() preloads the given address in L1/L2 cache. This is a non-blocking
-// function that doesn't stall the CPU waiting for data to be loaded from memory,
-// which can be quite slow.
+void sync_cout_start() {
+  std::cout << IO_LOCK;
+}
+
+void sync_cout_end() {
+  std::cout << IO_UNLOCK;
+}
+
 #ifdef NO_PREFETCH
-void prefetch(void*) {}
+
+void prefetch(const void*) {}
+
 #else
-void prefetch(void* addr) {
-#if defined(__INTEL_COMPILER)
-  // This hack prevents prefetches from being optimized away by
-  // Intel compiler. Both MSVC and gcc seem not be affected by this.
-  __asm__("");
-#endif
-#if defined(__INTEL_COMPILER) || defined(_MSC_VER)
-  _mm_prefetch((char*)addr, _MM_HINT_T0);
+
+void prefetch(const void* addr) {
+
+#if defined(_MSC_VER)
+  _mm_prefetch((char const*)addr, _MM_HINT_T0);
 #else
   __builtin_prefetch(addr);
 #endif
 }
+
 #endif
 
 // std_aligned_alloc() is our wrapper for systems where the c++17 implementation

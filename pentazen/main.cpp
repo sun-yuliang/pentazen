@@ -11,7 +11,7 @@
 #include "protocol.h"
 
 int main() {
-  loop();
+  protocol_loop();
 
   return 0;
 }

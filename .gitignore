@@ -1,6 +1,6 @@
 *.vscode
-
-*bin*
-*out*
-
-pattern_*.h
+bin
+out
+test
+pentazen/pattern_*.h
+pentazen/material_*.h

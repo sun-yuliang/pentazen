@@ -15,8 +15,8 @@
 #include "misc.h"
 
 #define ENGINE_NAME "PentaZen"
-#define ENGINE_VERSION "0.4.17"
-#define ENGINE_AUTHOR "Sun Yuliang"
+#define ENGINE_VERSION "1.0"
+#define ENGINE_AUTHOR "Yuliang Sun"
 
 #define BOARD_SIDE_EQUALS_15
 // #define BOARD_SIDE_EQUALS_20

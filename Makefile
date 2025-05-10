@@ -67,9 +67,9 @@ clean:
 
 # Help information
 help:
-	@echo "Available targets:"
-	@echo "  make pentazen   - Compile pentazen engine"
-	@echo "  make pattern    - Compile pattern generator"
-	@echo "  make clean      - Clean up generated executable files and .o files"
-	@echo "  Use debug mode:   make debug=1 <target>"
-	@echo "  Use release mode: make <target>"
+	@echo "available targets:"
+	@echo "  make pentazen    - compile pentazen engine"
+	@echo "  make pattern     - compile pattern generator"
+	@echo "  make clean       - clean up generated executable files and .o files"
+	@echo "  use debug mode   - make debug=1 <target>"
+	@echo "  use release mode - make <target>"
