@@ -1,6 +1,7 @@
 #include "generate.h"
 
 #include <bit>
+#include <exception>
 #include <fstream>
 #include <iostream>
 
@@ -16,9 +17,9 @@ int main(int argc, char** argv) {
         std::ofstream output;
         output.exceptions(std::ios::failbit | std::ios::badbit);
         output.open(argv[1], std::ios::binary);
-        PentaZen::write_patterns(output, PentaZen::FREESTYLE);
+        PentaZen::write_patterns(output, PentaZen::Rule::Freestyle);
         if constexpr (PentaZen::BOARD_SIDE == 15)
-            PentaZen::write_patterns(output, PentaZen::STANDARD);
+            PentaZen::write_patterns(output, PentaZen::Rule::Standard);
         output.close();
     }
     catch (const std::exception& error)

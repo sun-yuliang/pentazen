@@ -1,39 +1,17 @@
 #include "search/worker_pool.h"
 
 #include "search/move_picker.h"
+#include "search/search.h"
 
+#include <algorithm>
+#include <cassert>
 #include <stdexcept>
+#include <utility>
 
 namespace PentaZen {
 
-Worker::Worker(WorkerPool& owner, size_t id) :
-    pool(owner),
-    index(id) {}
-
-void Worker::clear_history() {
-    stack.fill({});
-    counterMoves.fill(MOVE_NONE);
-}
-
-void Worker::update_history(Move m) {
-    if (!is_ok(m))
-        return;
-    stack[ply].update_killers(m);
-    if (!board.is_empty())
-        counterMoves[board.last_move(1)] = m;
-}
-
-void Worker::reset_search() {
-    plyMax         = 0;
-    iterationDepth = DEPTH_ITERATIVE_MIN;
-    nodeCnt        = 0;
-    previous       = {};
-}
-
-WorkerPool::WorkerPool(size_t hashMB) :
-    table(hashMB) {
-    static std::once_flag tables;
-    std::call_once(tables, search_init);
+WorkerPool::WorkerPool(std::size_t hashMiB) :
+    table_(hashMiB) {
     resize(1);
 }
 
@@ -41,8 +19,12 @@ WorkerPool::~WorkerPool() {
     stop();
 }
 
+Board& WorkerPool::board() noexcept {
+    return workers_.front()->board();
+}
+
 void WorkerPool::stop() {
-    stopping = true;
+    stopping_ = true;
     if (coordinator_.joinable())
         coordinator_.join();
 }
@@ -50,29 +32,29 @@ void WorkerPool::stop() {
 void WorkerPool::reset() {
     for (auto& worker : workers_)
     {
-        worker->board.reset();
+        worker->board().reset();
         worker->clear_history();
     }
     experimental = false;
 }
 
-void WorkerPool::resize(size_t count) {
-    if (!count || count > 32)
+void WorkerPool::resize(std::size_t count) {
+    if (!count || count > MAX_THREADS)
         throw std::invalid_argument("thread count outside 1..32");
-    // Build new workers from the live game. Changing the thread count
-    // between turns must not silently restart the game.
+
+    // New helpers join the live game by replaying the coordinator's history.
     while (workers_.size() < count)
     {
-        auto worker = std::make_unique<Worker>(*this, workers_.size());
+        auto worker = std::make_unique<SearchWorker>(*this, workers_.size());
         if (!workers_.empty())
-            worker->board = board();
+            worker->board() = board();
         workers_.push_back(std::move(worker));
     }
     workers_.resize(count);
 }
 
 void WorkerPool::clear_history() {
-    table.clear();
+    table_.clear();
     for (auto& worker : workers_)
         worker->clear_history();
 }
@@ -81,96 +63,101 @@ void WorkerPool::set_rule(Rule rule) {
     if (board().rule() == rule)
         return;
     for (auto& worker : workers_)
-        worker->board.set_rule(rule);
+        worker->board().set_rule(rule);
     clear_history();
 }
 
 void WorkerPool::play(Move move) {
     for (auto& worker : workers_)
-        worker->board.do_move(move);
+        worker->board().do_move(move);
 }
 
 void WorkerPool::undo() {
     for (auto& worker : workers_)
-        worker->board.undo_move();
+        worker->board().undo_move();
 }
 
 void WorkerPool::start(bool swapOpening) {
     assert(!coordinator_.joinable());
-    timer.start(limits);
-    deadline = timer.budget();
-    table.new_search();
+    timer_.start(limits);
+    deadline_ = timer_.budget();
+    table_.new_search();
     for (auto& worker : workers_)
         worker->reset_search();
     best_        = {};
-    stopping     = false;
+    stopping_    = false;
     coordinator_ = std::jthread([this, swapOpening] { coordinate(swapOpening); });
 }
 
-SearchReport WorkerPool::report(const RootResult& result) const {
-    SearchReport summary{result, 0, result.depth, timer.elapsed()};
+SearchReport WorkerPool::report(const RootResult& result) const noexcept {
+    SearchReport summary{result, 0, result.depth, timer_.elapsed()};
     for (const auto& worker : workers_)
     {
-        summary.nodes += worker->nodeCnt.load(std::memory_order_relaxed);
-        summary.maxPly = std::max(summary.maxPly, worker->plyMax.load(std::memory_order_relaxed));
+        summary.nodes += worker->nodes();
+        summary.maxPly = std::max(summary.maxPly, worker->max_ply());
     }
     return summary;
 }
 
-// Compare and publish under a single lock. A deeper heuristic estimate
-// must never displace a proven result from a different worker.
 void WorkerPool::publish(const RootResult& result) {
     std::lock_guard lock(resultMutex_);
-    if (result.depth <= best_.depth
-        || (std::abs(best_.score) > SCORE_WIN_THRESHOLD && best_.depth != DEPTH_ZERO
-            && std::abs(result.score) <= SCORE_WIN_THRESHOLD))
+    if (result.depth <= best_.depth)
         return;
+    // A deeper heuristic estimate cannot displace another worker's forced result.
+    if (best_.depth && is_decisive(best_.score) && !is_decisive(result.score))
+        return;
+
     best_ = result;
     if ((analysis || experimental) && onIteration)
         onIteration(report(result));
 }
 
+void WorkerPool::run_workers() {
+    // The local jthreads join here before the coordinator reads best_ or
+    // plays the final move on any board.
+    std::vector<std::jthread> helpers;
+    helpers.reserve(workers_.size() - 1);
+    for (std::size_t i = 1; i < workers_.size(); ++i)
+        helpers.emplace_back([this, i] { workers_[i]->search(); });
+    workers_.front()->search();
+    stopping_ = true;
+}
+
 void WorkerPool::coordinate(bool swapOpening) {
-    RootResult fallback{SCORE_ZERO, Depth(1), {}};
-    int        distance = 0;
+    RootResult fallback{0, 1, {}};
     if (board().is_empty())
     {
-        fallback.pv[0] = make_move(BOARD_SIDE / 2, BOARD_SIDE / 2);
+        fallback.pv.set(CENTER);
     }
     else
     {
         MovePicker moves(board());
-        if (board().forced_outcome(distance) != PIECE_NONE)
+        const auto forced = board().forced_outcome();
+        if (forced.outcome != Outcome::Ongoing)
         {
-            const auto move = moves.forced_move();
-            fallback        = {move.score, Depth(distance), {move.move}};
+            const auto choice = moves.forced_move(forced);
+            fallback.score    = choice.score;
+            fallback.depth    = forced.distance;
+            fallback.pv.set(choice.move);
         }
         else
         {
-            // A stop request may arrive before even the first child is
-            // searched. Always retain a legal, ordered response.
-            fallback.pv[0] = moves.next_move().move;
+            fallback.pv.set(moves.next_move().move);
             if (moves.size() > 1)
-            {
-                std::vector<std::jthread> helpers;
-                for (size_t i = 1; i < workers_.size(); ++i)
-                    helpers.emplace_back([this, i] { workers_[i]->search(); });
-                workers_.front()->search();
-                stopping = true;
-                // Joining all helpers here protects the subsequent board update.
-            }
+                run_workers();
         }
     }
-    const bool  completed = best_.depth != DEPTH_ZERO;
+
+    const bool  completed = best_.depth > 0;
     const auto& result    = completed ? best_ : fallback;
     if (onIteration && (!completed || (!analysis && !experimental)))
         onIteration(report(result));
 
-    const bool swap = swapOpening && result.score <= SCORE_ZERO;
+    const bool swap = swapOpening && result.score <= 0;
     if (!swap)
-        play(result.pv[0]);
+        play(result.pv.first());
     if (onMove)
-        onMove(swap ? MOVE_NONE : result.pv[0]);
+        onMove(swap ? Move{} : result.pv.first());
 }
 
 }  // namespace PentaZen

@@ -3,11 +3,16 @@ add_executable(pentazen_tests
     test_main.cpp
     game/board_test.cpp
     search/search_test.cpp
+    search/time_control_test.cpp
+    search/transposition_table_test.cpp
 )
 target_include_directories(pentazen_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(pentazen_tests PRIVATE pentazen_core)
 
-set(cases coordinates undo openings freestyle move_order cache clock workers)
+set(cases
+    coordinates undo openings freestyle
+    move_order forced_moves fixed_depth vcf cache cache_distance clock workers
+)
 if(PENTAZEN_BOARD_SIZE EQUAL 15)
     list(APPEND cases standard renju gomocup)
 endif()

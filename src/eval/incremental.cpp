@@ -1,165 +1,214 @@
 #include "game/board.h"
 
+#include <algorithm>
+#include <array>
+#include <cassert>
+#include <cstddef>
+#include <cstdint>
+
 namespace PentaZen {
 namespace {
-constexpr Score EvaluationWeights[MATERIAL_NUM] = {
-    SCORE_ZERO,
-    SCORE_ZERO,
-    SCORE_ZERO,
-    B4Score,
-    F3Score,
-    B3Score,
-    F2Score,
-    B2Score,
-    F1Score,
-    B1Score,
-};
+
+// The classifier orders shapes from C6 to B1. The three strongest shapes
+// are handled by the rules before a static score can decide a search.
+constexpr std::array<Score, MATERIAL_COUNT>
+    EVALUATION_WEIGHTS{0, 0, 0, 364, 364, 99, 99, 29, 31, 8};
+constexpr std::array<Score, MATERIAL_COUNT>
+    ORDERING_WEIGHTS{0, 0, 0, 2048, 2048, 256, 256, 16, 16, 1};
+
+// A move and an opponent block each use seven gain bits and seven loss bits.
+// B4 and F3 defenses have dedicated ordering, so omit their loss penalties.
+constexpr unsigned ORDERING_MASK = (1u << (2 * Effect::SHAPES)) - 1;
+const auto         MOVE_SCORES   = [] {
+    std::array<std::int16_t, ORDERING_MASK + 1> scores{};
+    for (unsigned index = 0; index < scores.size(); ++index)
+    {
+        Score score = 0;
+        for (int shape = B4; shape <= B1; ++shape)
+        {
+            const unsigned gain = 1u << (shape - B4);
+            if (index & gain)
+                score += ORDERING_WEIGHTS[shape];
+            if (shape > F3 && (index & (gain << Effect::SHAPES)))
+                score -= ORDERING_WEIGHTS[shape];
+        }
+        scores[index] = static_cast<std::int16_t>(score);
+    }
+    return scores;
+}();
+
+bool makes_open_four(const Board& board, Color color, Move move) noexcept {
+    const int fours = board.created(color, move, F4);
+    if (!fours)
+        return false;
+    if (board.rule() != Rule::Renju || color != Color::Black)
+        return true;
+
+    // Preserve the original local Renju test for a legal extension.
+    return fours == 1 && !board.created(color, move, C6) && !board.created(color, move, B4)
+        && board.created(color, move, F3) <= 1;
+}
 
 }  // namespace
 
-void OpenThree::update(const Board& board) {
-    attacks.fill(MOVE_NONE);
-    defenses.fill(MOVE_NONE);
-    size_t     attackCount  = 0;
-    size_t     defenseCount = 0;
-    const bool restricted   = board.rule() == RENJU && piece == BLACK;
-    for (int i = -4; i <= 4; ++i)
+Score Board::move_score(Move move) const noexcept {
+    assert(move.valid());
+    Score score = 0;
+    for (const auto& location : CROSSINGS[move.index()])
     {
-        const Move m = move + i * D[direction];
-        if (!board.is_empty(m))
+        const auto own   = lines_[color_index(sideToMove_)][location.id].effects[location.offset];
+        const auto other = lines_[color_index(other_side())][location.id].effects[location.offset];
+        score += MOVE_SCORES[(own >> B4) & ORDERING_MASK]
+               - MOVE_SCORES[(other >> (B4 + Effect::BLOCK_GAIN)) & ORDERING_MASK];
+    }
+    return score;
+}
+
+Score Board::evaluate() const noexcept {
+    if (is_empty())
+        return 0;
+    const auto difference = [this](const State& state) {
+        return state.side(sideToMove_).score - state.side(other_side()).score;
+    };
+    // Preserve the 2021 signed 16-bit sum before rounding toward zero.
+    const int sum = difference(current()) + difference(states_[stoneCount_ - 1]);
+    return static_cast<std::int16_t>(sum) / 2;
+}
+
+void OpenThree::update(const Board& board) noexcept {
+    attacks.fill({});
+    defenses.fill({});
+    std::size_t attackCount  = 0;
+    std::size_t defenseCount = 0;
+    for (int step = -4; step <= 4; ++step)
+    {
+        const Move move = origin.offset(step * stride);
+        if (!board.is_empty(move))
             continue;
-        const int fours = board.created(piece, m, F4);
-        if (attackCount < attacks.size() && fours
-            && (!restricted
-                || (fours == 1 && !board.created(piece, m, C6) && !board.created(piece, m, B4)
-                    && board.created(piece, m, F3) <= 1)))
-            attacks[attackCount++] = m;
-        if (defenseCount < defenses.size() && board.blocked(~piece, m, F3))
-            defenses[defenseCount++] = m;
+        if (attackCount < attacks.size() && makes_open_four(board, color, move))
+            attacks[attackCount++] = move;
+        if (defenseCount < defenses.size() && board.blocked(opposite(color), move, F3))
+            defenses[defenseCount++] = move;
     }
 }
 
-// Remove the old contribution before changing occupancy. Then insert the
-// mover's line and the two stretches that remain available to the opponent.
-template<Operation operation>
-void Board::line_update(Piece p, Move m, Direction d, const Interval& segment) {
-    const auto line = index_of(m, d);
+template<Board::Update Operation>
+void Board::update_segment(Color color, Move move, const LineLocation& location, Interval segment) {
+    auto& row = line(color, location.id);
     if (segment.length() < 5)
     {
-        if constexpr (operation == INC)
-            std::fill(effects[p][line].begin() + segment.begin(),
-                      effects[p][line].begin() + segment.end(),
-                      0u);
+        if constexpr (Operation == Update::Add)
+            std::fill(row.effects.begin() + segment.begin, row.effects.begin() + segment.end, 0u);
         return;
     }
-    const auto bits = line_bits(p, line, segment);
-    if constexpr (operation == DEC)
+
+    const auto bits = (row.bits >> segment.begin) & ((1u << segment.length()) - 1);
+    if constexpr (Operation == Update::Remove)
+    {
         if (!bits)
             return;
-    const auto&   row   = patterns.lookup(rule_, p, bits, segment.length());
-    constexpr int sign  = operation == INC ? 1 : -1;
-    uint32_t      codes = row[0];
-    for (int i = 0; i < 8 && (codes & 15u) != MATERIAL_NONE; ++i, codes >>= 4)
-    {
-        const auto shape = Material(codes & 15u);
-        changes[stoneCount][p][shape] += sign;
-        score[stoneCount][p] += sign * int(EvaluationWeights[shape]);
-        if constexpr (operation == INC)
-            if (shape == F3)
-            {
-                OpenThree threat{p, m, d, line};
-                auto&     threes = openThrees[stoneCount];
-                if (std::ranges::find(threes, threat) == threes.end())
-                    threes.push_back(threat);
-            }
     }
-    if constexpr (operation == INC)
+
+    const auto&   pattern  = patterns_.lookup(rule_, color, bits, segment.length());
+    auto&         material = current().side(color);
+    constexpr int SIGN     = Operation == Update::Add ? 1 : -1;
+    auto          codes    = pattern.codes;
+    for (int i = 0; i < CODES_PER_WORD && (codes & CODE_END) != CODE_END; ++i, codes >>= CODE_BITS)
     {
-        for (int i = segment.begin(); i < segment.end(); ++i)
+        const auto shape = static_cast<Material>(codes & CODE_END);
+        assert(shape <= B1);
+        material.changes[shape] += SIGN;
+        material.score =
+            static_cast<std::int16_t>(material.score + SIGN * EVALUATION_WEIGHTS[shape]);
+        if constexpr (Operation == Update::Add)
         {
-            const uint32_t effect = row[1 + i - segment.begin()];
-            effects[p][line][i]   = effect;
-            if (effect & (1u << (B4 + Effect::BLOCK_LOSS)))
-                fourDefense[stoneCount] = m + D[d] * (i - index_on(m, d));
+            if (shape != F3)
+                continue;
+            const OpenThree threat{color, move, location.stride, location.id};
+            auto&           threes = current().threes;
+            if (std::ranges::find(threes, threat) == threes.end())
+                threes.push_back(threat);
+        }
+    }
+
+    if constexpr (Operation == Update::Add)
+    {
+        for (int i = segment.begin; i < segment.end; ++i)
+        {
+            const auto effect = pattern.effects[i - segment.begin];
+            row.effects[i]    = effect;
+            if (effect & Effect::mask(B4, Effect::BLOCK_LOSS))
+                current().fourDefense = move.offset(location.stride * (i - location.offset));
         }
     }
 }
 
-void Board::update_open_threes() {
-    auto& threes = openThrees[stoneCount];
-    for (auto& threat : threes)
+void Board::update_open_threes() noexcept {
+    auto& state = current();
+    for (auto& threat : state.threes)
         threat.update(*this);
-    std::erase_if(threes, [](const auto& t) { return !t.valid(); });
-    for (auto p = BLACK; p != PIECE_NUM; ++p)
-        material[stoneCount][p][F3] = 0;
-    for (auto& threat : threes)
+    std::erase_if(state.threes, [](const OpenThree& threat) { return !threat.valid(); });
+
+    for (auto& side : state.material)
+        side.counts[F3] = 0;
+    for (auto& threat : state.threes)
     {
-        ++material[stoneCount][threat.piece][F3];
-        // A move can create a new three while destroying an old one.
-        // The net change alone would miss this Renju foul.
+        auto& side = state.side(threat.color);
+        ++side.counts[F3];
+        // A new three can replace an old one on the same move. The net
+        // change alone would miss a double-three foul.
         if (threat.fresh)
-            ++newThrees[stoneCount][threat.piece];
+            ++side.newThrees;
         threat.fresh = false;
     }
-    for (auto p = BLACK; p != PIECE_NUM; ++p)
-        changes[stoneCount][p][F3] =
-            static_cast<int16_t>(count(p, F3) - material[stoneCount - 1][p][F3]);
+    for (const Color color : COLORS)
+    {
+        auto&       side   = state.side(color);
+        const auto& parent = states_[stoneCount_ - 1].side(color);
+        side.changes[F3]   = static_cast<std::int16_t>(side.counts[F3] - parent.counts[F3]);
+    }
 }
 
-void Board::update_patterns(Move m) {
-    // Only the four lines through this move can change.
-    changes[stoneCount].fill(0);
-    newThrees[stoneCount].fill(0);
-    material[stoneCount]    = material[stoneCount - 1];
-    score[stoneCount]       = score[stoneCount - 1];
-    openThrees[stoneCount]  = openThrees[stoneCount - 1];
-    fourDefense[stoneCount] = fourDefense[stoneCount - 1];
-
-    // Save related effects array elements in effects stack for restoring
-    for (auto p = Piece(0); p != PIECE_NUM; ++p)
-        for (auto d = Direction(0); d != DIRECTION_NUM; ++d)
-            savedEffects[stoneCount - 1][p][d] = effects[p][index_of(m, d)];
-
-    // Subtract old info on four directions
-    for (auto p = Piece(0); p != PIECE_NUM; ++p)
-        for (auto d = Direction(0); d != DIRECTION_NUM; ++d)
-            line_update<DEC>(p, m, d, interval[p][index_of(m, d)][index_on(m, d)]);
-
-    // Update vector board
-    update_lines(m);
-
-    int      lineId, cell;
-    Interval split;
-
-    // Update line info on four directions
-    for (auto d = Direction(0); d != DIRECTION_NUM; ++d)
+void Board::update_patterns(Move move) {
+    auto&       state  = current();
+    const auto& parent = states_[stoneCount_ - 1];
+    state.threes       = parent.threes;
+    state.fourDefense  = parent.fourDefense;
+    for (const Color color : COLORS)
     {
-        lineId = index_of(m, d);
-        cell   = index_on(m, d);
-
-        line_update<INC>(sideToMove, m, d, interval[sideToMove][lineId][cell]);
-
-        split.init(interval[opponent][lineId][cell].begin(), cell);
-        line_update<INC>(opponent, m, d, split);
-
-        split.init(cell + 1, interval[opponent][lineId][cell].end());
-        line_update<INC>(opponent, m, d, split);
+        auto& side  = state.side(color);
+        side.counts = parent.side(color).counts;
+        side.score  = parent.side(color).score;
+        side.changes.fill(0);
+        side.newThrees = 0;
     }
 
-    // Add changes to material
-    for (auto p = Piece(0); p != PIECE_NUM; ++p)
-        for (auto i = Material(0); i != MATERIAL_NUM; ++i)
-            material[stoneCount][p][i] += changes[stoneCount][p][i];
+    const auto& crossings = CROSSINGS[move.index()];
+    for (std::size_t i = 0; i < crossings.size(); ++i)
+    {
+        const auto& location = crossings[i];
+        const int   cell     = location.offset;
+        for (const Color color : COLORS)
+        {
+            const auto& row                           = line(color, location.id);
+            state.savedEffects[color_index(color)][i] = row.effects;
+            update_segment<Update::Remove>(color, move, location, row.intervals[cell]);
+        }
 
-    // Update F3 packs
+        // Our segment stays connected. For the opponent only the two
+        // stretches on either side of the move still contribute.
+        auto& own = line(sideToMove_, location.id);
+        own.bits |= 1u << cell;
+        update_segment<Update::Add>(sideToMove_, move, location, own.intervals[cell]);
+        const auto blocked = line(other_side(), location.id).intervals[cell];
+        update_segment<Update::Add>(other_side(), move, location, {blocked.begin, cell});
+        update_segment<Update::Add>(other_side(), move, location, {cell + 1, blocked.end});
+    }
+
+    for (auto& side : state.material)
+        for (const Material shape : MATERIALS)
+            side.counts[shape] += side.changes[shape];
     update_open_threes();
-}
-
-// Copy the backup info in savedEffects to the related effects elements
-void Board::restore_effects(Move m) {
-    for (auto p = Piece(0); p != PIECE_NUM; ++p)
-        for (auto d = Direction(0); d != DIRECTION_NUM; ++d)
-            effects[p][index_of(m, d)] = savedEffects[stoneCount][p][d];
 }
 
 }  // namespace PentaZen

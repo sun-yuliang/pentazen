@@ -2,7 +2,12 @@
 
 #include "core/types.h"
 
+#include <algorithm>
+#include <array>
 #include <bitset>
+#include <cassert>
+#include <concepts>
+#include <span>
 
 namespace PentaZen {
 
@@ -10,53 +15,61 @@ struct ScoredMove {
     Move  move;
     Score score;
 
-    bool operator<(const ScoredMove& other) const { return score < other.score; }
+    [[nodiscard]] bool operator<(const ScoredMove& other) const noexcept {
+        return score < other.score;
+    }
 };
 
-// The board copies its candidate list to the next ply. A count, unlike an
-// end pointer into the storage, remains valid after a value copy.
+/// A value copy retains both insertion order and membership. The first
+/// insertion wins when a move belongs to several tactical categories.
 template<typename T>
 class MoveList {
     static_assert(std::same_as<T, Move> || std::same_as<T, ScoredMove>);
 
 public:
-    T*       begin() { return moves_.data(); }
-    T*       end() { return begin() + size_; }
-    const T* begin() const { return moves_.data(); }
-    const T* end() const { return begin() + size_; }
-    int      size() const { return size_; }
+    [[nodiscard]] int                size() const noexcept { return size_; }
+    [[nodiscard]] std::span<T>       moves() noexcept { return std::span{moves_}.first(size_); }
+    [[nodiscard]] std::span<const T> moves() const noexcept {
+        return std::span{moves_}.first(size_);
+    }
+    [[nodiscard]] bool contains(Move move) const noexcept {
+        assert(move.valid());
+        return present_[move.index()];
+    }
 
-    void reset() {
+    void clear() noexcept {
         size_ = 0;
         present_.reset();
     }
-    bool contains(Move m) const {
-        assert(is_ok(m));
-        return present_[m];
-    }
-    void insert(Move m, Score score = SCORE_NONE) {
-        if (contains(m))
+
+    void insert(T candidate) noexcept {
+        const Move move = square(candidate);
+        if (contains(move))
             return;
-        assert(size_ < MOVE_SIZE);
-        present_.set(m);
-        if constexpr (std::same_as<T, Move>)
-            moves_[size_++] = m;
-        else
-            moves_[size_++] = {m, score};
+        assert(size_ < BOARD_CELLS);
+        present_.set(move.index());
+        moves_[size_++] = candidate;
     }
-    void remove(Move m)
+
+    void remove(Move move) noexcept
         requires std::same_as<T, Move>
     {
-        if (!contains(m))
+        if (!contains(move))
             return;
-        const auto pos = std::find(begin(), end(), m);
-        *pos           = moves_[--size_];
-        present_.reset(m);
+        // The swapped-in last element determines the next generation's order.
+        const auto active = moves();
+        const auto found  = std::ranges::find(active, move);
+        assert(found != active.end());
+        *found = moves_[--size_];
+        present_.reset(move.index());
     }
 
 private:
-    std::array<T, MOVE_SIZE>   moves_{};
-    std::bitset<MOVE_CAPACITY> present_;
+    static Move square(Move move) noexcept { return move; }
+    static Move square(ScoredMove candidate) noexcept { return candidate.move; }
+
+    std::array<T, BOARD_CELLS> moves_{};
+    std::bitset<PADDED_CELLS>  present_;
     int                        size_ = 0;
 };
 

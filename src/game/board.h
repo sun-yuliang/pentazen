@@ -1,262 +1,224 @@
 #pragma once
 
-#include "core/array.h"
 #include "core/types.h"
 #include "eval/patterns.h"
+#include "game/geometry.h"
 #include "game/move_list.h"
 
 #include <array>
+#include <cassert>
+#include <cstddef>
+#include <cstdint>
 #include <span>
 #include <vector>
 
 namespace PentaZen {
 
-enum Operation {
-    INC,
-    DEC
+enum class Outcome {
+    Ongoing,
+    BlackWin,
+    WhiteWin,
+    Draw,
+};
+
+[[nodiscard]] constexpr Outcome win_for(Color color) noexcept {
+    return color == Color::Black ? Outcome::BlackWin : Outcome::WhiteWin;
+}
+
+struct ForcedOutcome {
+    Outcome outcome  = Outcome::Ongoing;
+    int     distance = 0;
 };
 
 class Board;
 
-// Half-open stretch of a line not interrupted by an opposing stone.
-struct Interval {
-    void init(int bg, int ed) {
-        begin_p = bg;
-        end_p   = ed;
-    }
-    int  begin() const { return begin_p; }
-    int  end() const { return end_p; }
-    int  length() const { return end_p - begin_p; }
-    void set_begin(int bg) { begin_p = bg; }
-    void set_end(int ed) { end_p = ed; }
-
-private:
-    int begin_p;
-    int end_p;
-};
-
-// Track the moves that turn a three into an open four and those that stop it.
-// A threat is identified by its owner and its line, as in the 2021 engine.
+/// The original evaluator tracks at most one open three per color and line.
 struct OpenThree {
-    Piece               piece;
-    Move                move;
-    Direction           direction;
+    Color               color;
+    Move                origin;
+    int                 stride;
     int                 line;
     std::array<Move, 2> attacks{};
     std::array<Move, 3> defenses{};
     bool                fresh = true;
 
-    bool operator==(const OpenThree& rhs) const { return piece == rhs.piece && line == rhs.line; }
-    bool valid() const { return attacks[0] != MOVE_NONE && defenses[0] != MOVE_NONE; }
-    void update(const Board& board);
+    [[nodiscard]] bool operator==(const OpenThree& other) const noexcept {
+        return color == other.color && line == other.line;
+    }
+    [[nodiscard]] bool valid() const noexcept {
+        return attacks.front().valid() && defenses.front().valid();
+    }
+    void update(const Board& board) noexcept;
 };
 
-// One board belongs to one search worker. Copying or changing rules replays
-// the history so derived data can never refer to a previous rule or worker.
+/// Each worker owns its board. Copies and rule changes rebuild derived state
+/// by replaying the history in the original order.
 class Board {
-    friend struct OpenThree;
-    friend class MovePicker;
-
 public:
-    explicit Board(Rule rule = FREESTYLE);
+    explicit Board(Rule rule = Rule::Freestyle);
     Board(const Board& other);
     Board& operator=(const Board& other);
 
-    Rule  rule() const { return rule_; }
-    Piece side_to_move() const { return sideToMove; }
-    Piece other_side() const { return opponent; }
-    Piece at(Move m) const {
-        assert(is_ok(m));
-        return board[m];
-    }
-    int                   size() const { return stoneCount; }
-    ZobristKey            hash() const { return key; }
-    std::span<const Move> history() const {
-        return {pieceList.data(), static_cast<size_t>(stoneCount)};
-    }
     void set_rule(Rule rule);
-    void reset();
+    void reset() noexcept;
 
-    bool is_empty() const;
-    bool is_empty(Move m) const;
-    Move last_move(int n) const;
-    Move block_four() const;
+    [[nodiscard]] Rule  rule() const noexcept { return rule_; }
+    [[nodiscard]] Color side_to_move() const noexcept { return sideToMove_; }
+    [[nodiscard]] Color other_side() const noexcept { return opposite(sideToMove_); }
+    [[nodiscard]] int   size() const noexcept { return stoneCount_; }
+    [[nodiscard]] bool  is_empty() const noexcept { return stoneCount_ == 0; }
+    [[nodiscard]] bool  is_empty(Move move) const noexcept {
+        return move.index() < PADDED_CELLS && cells_[move.index()] == Cell::Empty;
+    }
+    [[nodiscard]] Cell at(Move move) const noexcept {
+        assert(move.valid());
+        return cells_[move.index()];
+    }
+    [[nodiscard]] std::span<const Move> history() const noexcept {
+        return std::span{history_}.first(stoneCount_);
+    }
+    [[nodiscard]] Move last_move(int back = 1) const noexcept {
+        assert(back >= 1 && back <= stoneCount_);
+        return history_[stoneCount_ - back];
+    }
 
-    ZobristKey key_after(Move m) const;
+    [[nodiscard]] ZobristKey hash() const noexcept { return key_; }
+    [[nodiscard]] ZobristKey key_after(Move move) const noexcept;
 
-    int  count(Piece p, Material m) const;
-    int  change(Piece p, Material m) const;
-    int  vcf_lines(Piece p, Move m) const;
-    int  created(Piece p, Move m, Material shape) const;
-    int  blocked(Piece p, Move m, Material shape) const;
-    bool is_quiet() const;
+    /// The views refer to the current ply. Expand candidates only on demand.
+    [[nodiscard]] const MoveList<Move>&      candidates() noexcept;
+    [[nodiscard]] std::span<const OpenThree> open_threes() const noexcept {
+        return current().threes;
+    }
+    [[nodiscard]] Move block_four() const noexcept { return current().fourDefense; }
 
-    Score move_score(Move m) const;
-    Score evaluate() const;
+    [[nodiscard]] int count(Color color, Material shape) const noexcept {
+        return current().side(color).counts[shape];
+    }
+    [[nodiscard]] int change(Color color, Material shape) const noexcept {
+        return current().side(color).changes[shape];
+    }
+    [[nodiscard]] int vcf_lines(Color color, Move move) const noexcept {
+        return affected_lines(color, move, Effect::VCF);
+    }
+    [[nodiscard]] int created(Color color, Move move, Material shape) const noexcept {
+        return affected_lines(color, move, Effect::mask(shape));
+    }
+    [[nodiscard]] int blocked(Color color, Move move, Material shape) const noexcept {
+        assert(shape >= B4);
+        return affected_lines(opposite(color), move, Effect::mask(shape, Effect::BLOCK_LOSS));
+    }
+    [[nodiscard]] bool is_quiet() const noexcept {
+        return !count(Color::Black, B4) && !count(Color::Black, F3) && !count(Color::White, B4)
+            && !count(Color::White, F3);
+    }
 
-    void do_move(Move m);
-    void undo_move();
+    [[nodiscard]] Score move_score(Move move) const noexcept;
+    [[nodiscard]] Score evaluate() const noexcept;
 
-    Piece outcome() const;
-    Piece forced_outcome(int& offset) const;
-    bool  is_foul(Move m);
+    /// Requires an empty playable square. Each call creates one undo frame.
+    void do_move(Move move);
+    void undo_move() noexcept;
+
+    [[nodiscard]] Outcome outcome() const noexcept;
+    /// Includes tactical conclusions up to three plies beyond the current position.
+    [[nodiscard]] ForcedOutcome forced_outcome() const noexcept;
+    /// Tests Black's forbidden points even when White is to move.
+    [[nodiscard]] bool is_foul(Move move);
 
 private:
-    void                  switch_side_to_move();
-    bool                  black_foul() const;
-    Rule                  rule_;
-    static const Patterns patterns;
-    int                   stoneCount;
-    Piece                 sideToMove;
-    Piece                 opponent;
-    ZobristKey            key;
+    // A half-open stretch uninterrupted by an opposing stone.
+    struct Interval {
+        int               begin;
+        int               end;
+        [[nodiscard]] int length() const noexcept { return end - begin; }
+    };
 
-    // Helper tables
-    static Array<int, MOVE_CAPACITY, DIRECTION_NUM> indexOfTable;
-    static Array<int, MOVE_CAPACITY, DIRECTION_NUM> indexOnTable;
-    static Array<Score, 16384>                      moveScores;
+    using Effects = std::array<std::uint32_t, BOARD_SIDE>;
+    struct Line {
+        std::uint32_t                    bits;
+        Effects                          effects;
+        std::array<Interval, BOARD_SIDE> intervals;
+    };
 
-    // High level helpers
-    int  index_of(Move m, Direction d) const;
-    int  index_on(Move m, Direction d) const;
-    void update_lines(Move m);
-    void restore_lines(Move m);
-    void update_patterns(Move m);
-    void restore_effects(Move m);
-    void update_interval(Move m);
-    void restore_interval(Move m);
-    void update_candidates(Move m);
-    void prepare_candidates();
+    struct MaterialState {
+        std::array<std::int16_t, MATERIAL_COUNT> counts;
+        std::array<std::int16_t, MATERIAL_COUNT> changes;
+        std::int16_t                             score;
+        int                                      newThrees;
+    };
 
-    // Low level helpers
-    int line_bits(Piece p, int lineId, const Interval& segment) const;
-    int affected_lines(Piece p, Move m, uint32_t mask) const;
-    template<Operation>
-    void        line_update(Piece p, Move m, Direction d, const Interval& segment);
-    void        update_open_threes();
-    static void table_init();
+    // The child owns the four pre-move effect rows needed to undo its move.
+    // Parent candidates and material stay intact across all child searches.
+    struct State {
+        std::array<MaterialState, COLORS.size()>                        material;
+        std::vector<OpenThree>                                          threes;
+        Move                                                            fourDefense;
+        MoveList<Move>                                                  candidates;
+        bool                                                            candidatesReady;
+        bool                                                            intervalsSplit;
+        std::array<std::array<Effects, DIRECTION_COUNT>, COLORS.size()> savedEffects;
 
-    // Index reversible data by the number of stones. Shared line caches
-    // use a smaller undo log containing just the four affected directions.
-    Array<Move, MOVE_SIZE>                                            pieceList;
-    Array<Piece, MOVE_CAPACITY>                                       board;
-    Array<int16_t, STACK_SIZE, PIECE_NUM, MATERIAL_NUM>               changes;
-    Array<int16_t, STACK_SIZE, PIECE_NUM, MATERIAL_NUM>               material;
-    Array<Score, STACK_SIZE, PIECE_NUM>                               score;
-    Array<uint32_t, STACK_SIZE, PIECE_NUM, DIRECTION_NUM, BOARD_SIDE> savedEffects;
-    Array<uint32_t, PIECE_NUM, VECTOR_SIZE, BOARD_SIDE>               effects;
-    Array<uint32_t, PIECE_NUM, VECTOR_SIZE>                           lines;
-    Array<Interval, PIECE_NUM, VECTOR_SIZE, BOARD_SIDE>               interval;
-    Array<MoveList<Move>, STACK_SIZE>                                 candidates;
-    Array<std::vector<OpenThree>, STACK_SIZE>                         openThrees;
-    Array<Move, STACK_SIZE>                                           fourDefense;
-    Array<bool, STACK_SIZE>                                           intervalsReady;
-    Array<bool, STACK_SIZE>                                           candidatesReady;
-    Array<int, STACK_SIZE, PIECE_NUM>                                 newThrees;
+        MaterialState&       side(Color color) noexcept { return material[color_index(color)]; }
+        const MaterialState& side(Color color) const noexcept {
+            return material[color_index(color)];
+        }
+    };
+
+    [[nodiscard]] State&       current() noexcept { return states_[stoneCount_]; }
+    [[nodiscard]] const State& current() const noexcept { return states_[stoneCount_]; }
+    [[nodiscard]] Line&        line(Color color, int id) noexcept {
+        return lines_[color_index(color)][id];
+    }
+
+    [[nodiscard]] int affected_lines(Color color, Move move, std::uint32_t mask) const noexcept {
+        assert(move.valid());
+        const auto& lines = lines_[color_index(color)];
+        int         count = 0;
+        for (const auto& location : CROSSINGS[move.index()])
+            count += (lines[location.id].effects[location.offset] & mask) != 0;
+        return count;
+    }
+
+    void               replay(Rule rule, std::span<const Move> moves);
+    void               split_intervals(Move move) noexcept;
+    void               prepare_candidates() noexcept;
+    void               update_patterns(Move move);
+    void               update_open_threes() noexcept;
+    [[nodiscard]] bool black_foul() const noexcept;
+
+    enum class Update {
+        Add,
+        Remove
+    };
+    template<Update Operation>
+    void update_segment(Color color, Move move, const LineLocation& location, Interval segment);
+
+    Rule                                                    rule_;
+    Patterns                                                patterns_;
+    int                                                     stoneCount_;
+    Color                                                   sideToMove_;
+    ZobristKey                                              key_;
+    std::array<Move, BOARD_CELLS>                           history_;
+    std::array<Cell, PADDED_CELLS>                          cells_;
+    std::array<std::array<Line, LINE_COUNT>, COLORS.size()> lines_;
+    std::array<State, BOARD_CELLS + 1>                      states_;
 };
 
-inline bool Board::is_empty() const {
-    return stoneCount == 0;
-}
-
-inline bool Board::is_empty(Move m) const {
-    return m < MOVE_CAPACITY && board[m] == EMPTY;
-}
-
-inline Move Board::last_move(int n) const {
-    assert(n >= 1 && stoneCount >= n);
-
-    return pieceList[stoneCount - n];
-}
-
-inline Move Board::block_four() const {
-    return fourDefense[stoneCount];
-}
-
-inline void Board::switch_side_to_move() {
-    sideToMove = ~sideToMove;
-    opponent   = ~opponent;
-}
-
-inline int Board::count(Piece p, Material m) const {
-    return material[stoneCount][p][m];
-}
-
-inline int Board::change(Piece p, Material m) const {
-    return changes[stoneCount][p][m];
-}
-
-inline int Board::affected_lines(Piece p, Move m, uint32_t mask) const {
-    assert(is_ok(m));
-    int count = 0;
-    for (auto d = D_RANK; d != DIRECTION_NUM; ++d)
-        count += (effects[p][index_of(m, d)][index_on(m, d)] & mask) != 0;
-    return count;
-}
-
-inline int Board::vcf_lines(Piece p, Move m) const {
-    return affected_lines(p, m, Effect::VCF);
-}
-
-inline int Board::created(Piece p, Move m, Material shape) const {
-    assert(shape <= B1);
-    return affected_lines(p, m, 1u << shape);
-}
-
-inline int Board::blocked(Piece p, Move m, Material shape) const {
-    assert(B4 <= shape && shape <= B1);
-    return affected_lines(~p, m, 1u << (shape + Effect::BLOCK_LOSS));
-}
-
-inline bool Board::is_quiet() const {
-    return !count(BLACK, B4) && !count(BLACK, F3) && !count(WHITE, B4) && !count(WHITE, F3);
-}
-
-// Both players use the same seven gain bits and seven loss bits for
-// ordering. The opponent's slice describes the effect of our block.
-inline Score Board::move_score(Move m) const {
-    Score result = SCORE_ZERO;
-    for (auto d = D_RANK; d != DIRECTION_NUM; ++d)
-    {
-        const int  line  = index_of(m, d);
-        const int  cell  = index_on(m, d);
-        const auto own   = effects[sideToMove][line][cell];
-        const auto other = effects[opponent][line][cell];
-        const int  start = B4 + Effect::BLOCK_GAIN;
-        result += moveScores[get_bits(own, B4, start)]
-                - moveScores[get_bits(other, start, start + Effect::BLOCK_GAIN)];
+/// Restores a speculative move on every return path, including a search stop.
+class [[nodiscard]] ScopedMove {
+public:
+    ScopedMove(Board& board, Move move) :
+        board_(board) {
+        board_.do_move(move);
     }
-    return result;
-}
+    ~ScopedMove() { board_.undo_move(); }
 
-// Return static evaluation for side to move
-inline Score Board::evaluate() const {
-    return stoneCount > 0 ? (score[stoneCount][sideToMove] - score[stoneCount][opponent]
-                             + score[stoneCount - 1][sideToMove] - score[stoneCount - 1][opponent])
-                                / 2
-                          : SCORE_ZERO;
-}
+    ScopedMove(const ScopedMove&)            = delete;
+    ScopedMove& operator=(const ScopedMove&) = delete;
 
-inline int Board::index_of(Move m, Direction d) const {
-    return indexOfTable[m][d];
-}
-
-inline int Board::index_on(Move m, Direction d) const {
-    return indexOnTable[m][d];
-}
-
-inline void Board::update_lines(Move m) {
-    for (auto d = Direction(0); d != DIRECTION_NUM; ++d)
-        set_bit<uint32_t>(lines[sideToMove][index_of(m, d)], index_on(m, d));
-}
-
-inline void Board::restore_lines(Move m) {
-    for (auto d = Direction(0); d != DIRECTION_NUM; ++d)
-        reset_bit<uint32_t>(lines[sideToMove][index_of(m, d)], index_on(m, d));
-}
-
-inline int Board::line_bits(Piece p, int lineId, const Interval& segment) const {
-    return get_bits<uint32_t>(lines[p][lineId], segment.begin(), segment.end());
-}
+private:
+    Board& board_;
+};
 
 }  // namespace PentaZen

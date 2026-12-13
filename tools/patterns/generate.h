@@ -1,9 +1,12 @@
 #pragma once
 
-#include "eval/patterns.h"
+#include "core/types.h"
 
 #include <iosfwd>
 
 namespace PentaZen {
+
+/// Write one complete table, ordered by segment length and then occupancy.
 void write_patterns(std::ostream& output, Rule rule);
+
 }  // namespace PentaZen

@@ -1,214 +1,255 @@
+#include "game/diagram.h"
+#include "game/geometry.h"
+#include "game/openings.h"
 #include "search/move_picker.h"
 #include "test.h"
 
+#include <algorithm>
+#include <array>
 #include <fstream>
+#include <initializer_list>
 #include <memory>
 #include <random>
 #include <sstream>
+#include <string>
+#include <vector>
 
 namespace PentaZen::Tests {
 namespace {
-using Snapshot = std::vector<int64_t>;
+
+void play(Board& board, std::initializer_list<Move> moves) {
+    for (const Move move : moves)
+    {
+        PENTAZEN_CHECK(board.is_empty(move));
+        board.do_move(move);
+    }
+}
+
+struct Snapshot {
+    ZobristKey       hash;
+    std::vector<int> values;
+
+    bool operator==(const Snapshot&) const = default;
+};
 
 Snapshot snapshot(const Board& board) {
-    Snapshot state{board.size(),
-                   board.side_to_move(),
-                   board.evaluate(),
-                   board.outcome(),
-                   static_cast<int64_t>(board.hash()),
-                   board.block_four()};
-    for (Piece color : {BLACK, WHITE})
-        for (auto m = C6; m != MATERIAL_NUM; ++m)
-        {
-            state.push_back(board.count(color, m));
-            state.push_back(board.change(color, m));
-        }
-    for (Move m = MOVE_NONE; m != MOVE_CAPACITY; ++m)
+    Snapshot result{board.hash(), {}};
+    auto&    state = result.values;
+    state.reserve(BOARD_CELLS * 40);
+    state = {board.size(),
+             static_cast<int>(board.side_to_move()),
+             board.evaluate(),
+             static_cast<int>(board.outcome()),
+             board.block_four().index()};
+    for (const Color color : COLORS)
     {
-        if (!is_ok(m))
-            continue;
-        state.push_back(board.at(m));
-        if (board.is_empty(m))
+        for (const Material shape : MATERIALS)
         {
-            state.push_back(board.move_score(m));
-            for (Piece color : {BLACK, WHITE})
+            state.push_back(board.count(color, shape));
+            state.push_back(board.change(color, shape));
+        }
+    }
+    for (const Move move : ALL_MOVES)
+    {
+        state.push_back(static_cast<int>(board.at(move)));
+        if (!board.is_empty(move))
+            continue;
+        state.push_back(board.move_score(move));
+        for (const Color color : COLORS)
+        {
+            state.push_back(board.vcf_lines(color, move));
+            for (const Material shape : MATERIALS)
             {
-                state.push_back(board.vcf_lines(color, m));
-                for (auto shape = C6; shape <= F3; ++shape)
-                    state.push_back(board.created(color, m, shape));
+                state.push_back(board.created(color, move, shape));
+                if (shape >= B4)
+                    state.push_back(board.blocked(color, move, shape));
             }
         }
     }
-    return state;
+    return result;
 }
 
 void verify_replay(Board& board, const std::vector<Move>& moves) {
     std::vector<Snapshot> before;
-    for (Move m : moves)
+    for (const Move move : moves)
     {
-        CHECK(is_ok(m) && board.is_empty(m));
+        PENTAZEN_CHECK(board.is_empty(move));
         before.push_back(snapshot(board));
-        const auto hash = board.key_after(m);
-        board.do_move(m);
-        CHECK(board.hash() == hash);
-        CHECK(board.last_move(1) == m);
+        const auto hash = board.key_after(move);
+        board.do_move(move);
+        PENTAZEN_CHECK(board.hash() == hash);
+        PENTAZEN_CHECK(board.last_move() == move);
     }
-    auto copy = std::make_unique<Board>(board);
-    CHECK(snapshot(*copy) == snapshot(board));
+    const auto copy = std::make_unique<Board>(board);
+    PENTAZEN_CHECK(snapshot(*copy) == snapshot(board));
     while (!before.empty())
     {
         board.undo_move();
-        CHECK(snapshot(board) == before.back());
+        check(snapshot(board) == before.back(),
+              "state after undo to ply " + std::to_string(board.size()));
         before.pop_back();
     }
-    CHECK(board.hash() == 0 && board.is_empty());
+    PENTAZEN_CHECK(board.hash() == 0 && board.is_empty());
 }
 
-// Complete a six by filling the gap. No earlier prefix has a five.
+// Filling the gap completes six stones. No earlier prefix contains a five.
 void overline(Board& board) {
-    for (int y : {2, 3, 4, 6, 7})
-    {
-        board.do_move(make_move(7, y));
-        board.do_move(make_move(y, 0));
-    }
-    CHECK(board.outcome() == PIECE_NONE);
-    board.do_move(make_move(7, 5));
+    for (const int y : {2, 3, 4, 6, 7})
+        play(board, {{7, y}, {y, 0}});
+    PENTAZEN_CHECK(board.outcome() == Outcome::Ongoing);
+    board.do_move({7, 5});
 }
+
 }  // namespace
 
 void coordinates() {
-    int count = 0;
-    for (Move m = MOVE_NONE; m != MOVE_CAPACITY; ++m)
+    PENTAZEN_CHECK(!Move{}.valid());
+    PENTAZEN_CHECK(!Move{-1, 7}.valid() && !Move{6, 33}.valid());
+    std::array<int, LINE_COUNT> lengths{};
+    for (const Move move : ALL_MOVES)
     {
-        if (!is_ok(m))
-            continue;
-        ++count;
-        CHECK(make_move(rank_of(m), file_of(m)) == m);
-        for (int delta : FOUR_RAYS)
-            CHECK(m + delta < MOVE_CAPACITY);
+        PENTAZEN_CHECK(move.valid() && Move{move.x(), move.y()} == move);
+        for (const int delta : FOUR_RAYS)
+            PENTAZEN_CHECK(move.offset(delta).index() < PADDED_CELLS);
+        for (const auto& line : CROSSINGS[move.index()])
+        {
+            PENTAZEN_CHECK(line.id >= 0 && line.id < LINE_COUNT);
+            PENTAZEN_CHECK(line.offset >= 0 && line.offset < line.length);
+            PENTAZEN_CHECK(!move.offset(-(line.offset + 1) * line.stride).valid());
+            PENTAZEN_CHECK(!move.offset((line.length - line.offset) * line.stride).valid());
+            PENTAZEN_CHECK(move.offset(-line.offset * line.stride).valid());
+            PENTAZEN_CHECK(move.offset((line.length - line.offset - 1) * line.stride).valid());
+            ++lengths[line.id];
+        }
     }
-    CHECK(count == MOVE_SIZE);
+    for (const Move move : ALL_MOVES)
+        for (const auto& line : CROSSINGS[move.index()])
+            PENTAZEN_CHECK(lengths[line.id] == line.length);
+    PENTAZEN_CHECK(std::ranges::all_of(lengths, [](int length) { return length > 0; }));
     std::ostringstream out;
-    out << make_move(6, 7);
-    CHECK(out.str() == "g8");
+    out << Move{6, 7};
+    PENTAZEN_CHECK(out.str() == "g8");
 }
 
 void undo() {
-    auto              board = std::make_unique<Board>();
+    Board             board;
     std::mt19937      rng(2021);
-    std::vector<Move> squares;
-    for (Move m = MOVE_NONE; m != MOVE_CAPACITY; ++m)
-        if (is_ok(m))
-            squares.push_back(m);
+    std::vector<Move> squares(ALL_MOVES.begin(), ALL_MOVES.end());
     std::shuffle(squares.begin(), squares.end(), rng);
     squares.resize(52);
-    verify_replay(*board, squares);
+    verify_replay(board, squares);
     if constexpr (BOARD_SIDE == 15)
     {
-        board->set_rule(RENJU);
-        verify_replay(*board, squares);
+        board.set_rule(Rule::Renju);
+        verify_replay(board, squares);
     }
 }
 
 void openings() {
     std::ifstream input("openings.txt");
-    CHECK(input);
-    auto        board = std::make_unique<Board>();
+    PENTAZEN_CHECK(input);
+    Board       board;
     int         count = 0;
     std::string row;
     while (std::getline(input, row))
     {
-        std::replace(row.begin(), row.end(), ',', ' ');
-        std::istringstream line(row);
-        int                x, y;
-        std::vector<Move>  moves;
-        while (line >> x)
-        {
-            CHECK(line >> y);
-            moves.push_back(make_move(BOARD_SIDE / 2 + x, BOARD_SIDE / 2 + y));
-        }
-        CHECK(!moves.empty());
-        verify_replay(*board, moves);
+        verify_replay(board, parse_opening(row));
         ++count;
     }
-    CHECK(count == 58);
+    PENTAZEN_CHECK(count == 58);
 }
 
 void freestyle() {
     Board board;
     overline(board);
-    CHECK(board.outcome() == BLACK);
-    CHECK(board.count(BLACK, C5) == 1);
+    PENTAZEN_CHECK(board.outcome() == Outcome::BlackWin);
+    PENTAZEN_CHECK(board.count(Color::Black, C5) == 1);
     board.reset();
-    CHECK(board.evaluate() == SCORE_ZERO && board.block_four() == MOVE_NONE);
+    PENTAZEN_CHECK(board.evaluate() == 0 && !board.block_four().valid());
 }
 
 void standard() {
-    Board board(STANDARD);
+    Board board(Rule::Standard);
     overline(board);
-    CHECK(board.outcome() == PIECE_NONE);
-    CHECK(board.count(BLACK, C6) == 1);
-    board.set_rule(FREESTYLE);
-    CHECK(board.outcome() == BLACK);
-    board.set_rule(STANDARD);
-    CHECK(board.outcome() == PIECE_NONE);
+    PENTAZEN_CHECK(board.outcome() == Outcome::Ongoing);
+    PENTAZEN_CHECK(board.count(Color::Black, C6) == 1);
+    const auto before = snapshot(board);
+    board.set_rule(Rule::Freestyle);
+    PENTAZEN_CHECK(board.outcome() == Outcome::BlackWin);
+    board.set_rule(Rule::Standard);
+    PENTAZEN_CHECK(snapshot(board) == before);
     board.undo_move();
-    CHECK(board.size() == 10);
+    PENTAZEN_CHECK(board.size() == 10);
 }
 
 void renju() {
-    Board board(RENJU);
+    Board board(Rule::Renju);
     overline(board);
-    CHECK(board.outcome() == WHITE);
+    PENTAZEN_CHECK(board.outcome() == Outcome::WhiteWin);
     board.undo_move();
-    CHECK(board.is_foul(make_move(7, 5)));
+    PENTAZEN_CHECK(board.is_foul({7, 5}));
+
+    const Move blocked = load_diagram(board, {5, 5}, R"(
+        O O O O .
+        . . X . .
+        . X * X .
+        . . X . .
+        . . . . .
+    )");
+    PENTAZEN_CHECK(!board.is_foul(blocked));
+
+    // With the white stones away from the cross both threes can extend.
+    const Move center{7, 7};
     board.reset();
-    const Move center = make_move(7, 7);
-    play(board,
-         {make_move(6, 7),
-          make_move(0, 0),
-          make_move(8, 7),
-          make_move(0, 1),
-          make_move(7, 6),
-          make_move(0, 2),
-          make_move(7, 8),
-          make_move(0, 3)});
+    play(board, {{6, 7}, {0, 0}, {8, 7}, {0, 1}, {7, 6}, {0, 2}, {7, 8}, {0, 3}});
     const auto before = snapshot(board);
-    CHECK(board.is_foul(center));
-    CHECK(snapshot(board) == before);
+    PENTAZEN_CHECK(board.is_foul(center));
+    PENTAZEN_CHECK(snapshot(board) == before);
     board.do_move(center);
-    CHECK(board.outcome() == WHITE);
+    PENTAZEN_CHECK(board.outcome() == Outcome::WhiteWin);
     board.undo_move();
-    CHECK(snapshot(board) == before);
-    board.do_move(make_move(12, 1));
+    PENTAZEN_CHECK(snapshot(board) == before);
+
+    board.do_move({12, 1});
     const auto whiteTurn = snapshot(board);
-    CHECK(board.is_foul(center));
-    CHECK(snapshot(board) == whiteTurn);
+    PENTAZEN_CHECK(board.is_foul(center));
+    PENTAZEN_CHECK(snapshot(board) == whiteTurn);
+
+    const Move doubleFour = load_diagram(board, {4, 4}, R"(
+        O O . . . O O
+        . . . X . . .
+        . . . X . . .
+        . X X * X . .
+        . . . X . . .
+        . . . . . . .
+        O O . . . . .
+    )");
+    PENTAZEN_CHECK(board.is_foul(doubleFour));
 }
 
 void gomocup() {
     // Gomocup 2021, Experimental/pen_slo.html. SlowRenju chose SWAP,
     // so PentaZen plays White and has one winning square after G13.
-    Board             board(STANDARD);
+    Board             board(Rule::Standard);
     std::ifstream     record("pen_slo.txt");
     std::string       square;
     std::vector<Move> moves;
     while (record >> square)
-        moves.push_back(make_move(square[0] - 'a', std::stoi(square.substr(1)) - 1));
-    CHECK(moves.size() == 26);
-    for (size_t i = 0; i + 1 < moves.size(); ++i)
+        moves.emplace_back(square[0] - 'a', std::stoi(square.substr(1)) - 1);
+    PENTAZEN_CHECK(moves.size() == 26);
+    for (std::size_t i = 0; i + 1 < moves.size(); ++i)
     {
-        CHECK(board.is_empty(moves[i]));
+        PENTAZEN_CHECK(board.is_empty(moves[i]));
         board.do_move(moves[i]);
-        CHECK(board.outcome() == PIECE_NONE);
+        PENTAZEN_CHECK(board.outcome() == Outcome::Ongoing);
     }
-    CHECK(board.side_to_move() == WHITE);
-    int distance = 0;
-    CHECK(board.forced_outcome(distance) == WHITE && distance == 1);
-    const auto win = MovePicker(board).forced_move();
-    CHECK(win.move == moves.back() && win.move == make_move(6, 7));
+    PENTAZEN_CHECK(board.side_to_move() == Color::White);
+    const auto forced = board.forced_outcome();
+    PENTAZEN_CHECK(forced.outcome == Outcome::WhiteWin && forced.distance == 1);
+    const auto win = MovePicker(board).forced_move(forced);
+    PENTAZEN_CHECK(win.move == moves.back() && win.move == Move{6, 7});
     board.do_move(win.move);
-    CHECK(board.outcome() == WHITE);
+    PENTAZEN_CHECK(board.outcome() == Outcome::WhiteWin);
 }
 
 }  // namespace PentaZen::Tests

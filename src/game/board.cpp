@@ -1,287 +1,190 @@
 #include "game/board.h"
 
-#include <mutex>
+#include <algorithm>
+#include <array>
+#include <cassert>
+#include <cstddef>
+#include <cstdint>
 #include <stdexcept>
 
 namespace PentaZen {
-
-const Patterns                           Board::patterns;
-Array<int, MOVE_CAPACITY, DIRECTION_NUM> Board::indexOfTable;
-Array<int, MOVE_CAPACITY, DIRECTION_NUM> Board::indexOnTable;
-Array<Score, 16384>                      Board::moveScores;
-
 namespace {
 
+// xorshift64* by Sebastiano Vigna (public domain, 2014). The 2021 seed and
+// traversal include the wall cells so keys are identical across builds.
+constexpr auto ZOBRIST_KEYS = [] {
+    std::array<std::array<ZobristKey, PADDED_CELLS>, COLORS.size()> keys{};
+    std::uint64_t                                                   state = 1070372;
+    for (auto& side : keys)
+    {
+        for (auto& key : side)
+        {
+            state ^= state >> 12;
+            state ^= state << 25;
+            state ^= state >> 27;
+            key = state * 2685821657736338717ULL;
+        }
+    }
+    return keys;
+}();
+
 void validate_rule(Rule rule) {
-    if (rule != FREESTYLE && (BOARD_SIDE != 15 || (rule != STANDARD && rule != RENJU)))
+    if (!supported(rule))
         throw std::invalid_argument("unsupported rule for this board size");
-}
-
-Array<ZobristKey, PIECE_NUM, MOVE_CAPACITY> Zobrists;
-
-constexpr Score OrderingWeights[MATERIAL_NUM] = {
-    SCORE_ZERO,
-    SCORE_ZERO,
-    SCORE_ZERO,
-    B4SeeScore,
-    F3SeeScore,
-    B3SeeScore,
-    F2SeeScore,
-    B2SeeScore,
-    F1SeeScore,
-    B1SeeScore,
-};
-
-Move start_of(Move m, Direction d) {
-    while (is_ok(m - D[d]))
-        m -= D[d];
-    return m;
-}
-
-Move end_of(Move m, Direction d) {
-    while (is_ok(m + D[d]))
-        m += D[d];
-    return m;
-}
-
-// Pack rows, columns and the two diagonal families into 6*N-2 lines.
-// A diagonal starts either on the top edge or on one of the side edges.
-int index_of_helper(Move move, Direction direction) {
-    if (direction == D_RANK)
-        return rank_of(move);
-    if (direction == D_FILE)
-        return BOARD_SIDE + file_of(move);
-    const Move start    = start_of(move, direction);
-    const int  diagonal = rank_of(start) == 0 ? file_of(start) : BOARD_SIDE - 1 + rank_of(start);
-    return diagonal + (direction == D_MDIAG ? BOARD_SIDE * 2 : BOARD_SIDE * 4 - 1);
-}
-
-int index_on_helper(Move move, Direction direction) {
-    return distance_between(start_of(move, direction), move);
 }
 
 }  // namespace
 
 Board::Board(Rule rule) :
     rule_(rule) {
-    validate_rule(rule);
-    static std::once_flag initialized;
-    std::call_once(initialized, table_init);
+    validate_rule(rule_);
     reset();
 }
 
-Board::Board(const Board& other) :
-    Board(other.rule_) {
-    for (Move m : other.history())
-        do_move(m);
+Board::Board(const Board& other) {
+    replay(other.rule_, other.history());
 }
 
 Board& Board::operator=(const Board& other) {
     if (this != &other)
-    {
-        rule_ = other.rule_;
-        reset();
-        for (Move m : other.history())
-            do_move(m);
-    }
+        replay(other.rule_, other.history());
     return *this;
+}
+
+void Board::replay(Rule rule, std::span<const Move> moves) {
+    rule_ = rule;
+    reset();
+    for (const Move move : moves)
+        do_move(move);
 }
 
 void Board::set_rule(Rule rule) {
     if (rule_ == rule)
         return;
     validate_rule(rule);
-    const std::vector<Move> moves(history().begin(), history().end());
-    rule_ = rule;
-    reset();
-    for (Move m : moves)
-        do_move(m);
+    const auto moves = history_;
+    replay(rule, std::span{moves}.first(stoneCount_));
 }
 
-ZobristKey Board::key_after(Move m) const {
-    return key ^ Zobrists[sideToMove][m];
-}
+void Board::reset() noexcept {
+    stoneCount_ = 0;
+    sideToMove_ = Color::Black;
+    key_        = 0;
 
-void Board::update_interval(Move m) {
-    const Piece blocked = ~board[m];
-    int         lineId, cell;
+    auto& root    = current();
+    root.material = {};
+    root.threes.clear();
+    root.fourDefense = {};
+    root.candidates.clear();
+    root.candidatesReady = true;
+    root.intervalsSplit  = false;
 
-    for (auto d = Direction(0); d != DIRECTION_NUM; ++d)
+    cells_.fill(Cell::Wall);
+    for (const Move move : ALL_MOVES)
     {
-        lineId = index_of(m, d);
-        cell   = index_on(m, d);
-
-        for (auto i = interval[blocked][lineId][cell].begin(); i != cell; ++i)
-            interval[blocked][lineId][i].set_end(cell);
-
-        for (auto i = cell + 1; i != interval[blocked][lineId][cell].end(); ++i)
-            interval[blocked][lineId][i].set_begin(cell + 1);
-    }
-}
-
-void Board::restore_interval(Move m) {
-    int lineId, cell;
-
-    for (auto d = Direction(0); d != DIRECTION_NUM; ++d)
-    {
-        lineId = index_of(m, d);
-        cell   = index_on(m, d);
-
-        for (auto i = interval[opponent][lineId][cell].begin();
-             i != interval[opponent][lineId][cell].end();
-             ++i)
-            interval[opponent][lineId][i] = interval[opponent][lineId][cell];
-    }
-}
-
-void Board::update_candidates(Move m) {
-    candidates[stoneCount] = candidates[stoneCount - 1];
-    candidates[stoneCount].remove(m);
-
-    for (auto& i : NEIGHBORS)
-        if (is_empty(m + i))
-            candidates[stoneCount].insert(m + i);
-}
-
-void Board::prepare_candidates() {
-    if (stoneCount > 0 && !candidatesReady[stoneCount])
-    {
-        update_candidates(last_move(1));
-        candidatesReady[stoneCount] = true;
-    }
-}
-
-// Update the board after making a move. Update order is critical.
-void Board::do_move(Move m) {
-    assert(is_ok(m));
-    assert(is_empty(m));
-    assert(0 <= stoneCount && stoneCount < MOVE_SIZE);
-
-    // Pay for interval splits and candidate lists only when we expand a node.
-    if (stoneCount > 0 && !intervalsReady[stoneCount])
-    {
-        update_interval(last_move(1));
-        intervalsReady[stoneCount] = true;
-    }
-
-    prepare_candidates();
-    board[m]                = sideToMove;
-    pieceList[stoneCount++] = m;
-    update_patterns(m);
-    key ^= Zobrists[sideToMove][m];
-    switch_side_to_move();
-
-    intervalsReady[stoneCount]  = false;
-    candidatesReady[stoneCount] = false;
-}
-
-// Restore the board after taking a piece. Restore order is critical.
-void Board::undo_move() {
-    assert(0 < stoneCount && stoneCount <= MOVE_SIZE);
-
-    switch_side_to_move();
-    Move lastMove   = pieceList[--stoneCount];
-    board[lastMove] = EMPTY;
-    restore_effects(lastMove);
-    restore_lines(lastMove);
-
-    if (intervalsReady[stoneCount + 1])
-        restore_interval(lastMove);
-
-    key ^= Zobrists[sideToMove][lastMove];
-}
-
-// Generate shared lookup tables once, before any position is initialized.
-void Board::table_init() {
-    // Map every square to its four line IDs and offsets within those lines.
-    for (auto m = Move(0); m != MOVE_CAPACITY; ++m)
-        for (auto d = Direction(0); d != DIRECTION_NUM; ++d)
-            if (is_ok(m))
-            {
-                indexOfTable[m][d] = index_of_helper(m, d);
-                indexOnTable[m][d] = index_on_helper(m, d);
-            }
-
-    // Seven gains and seven losses form a 14-bit ordering index.
-    moveScores.fill(SCORE_ZERO);
-    for (uint32_t i = 0; i != moveScores.size(); ++i)
-    {
-        for (auto m = B4; m <= B1; ++m)
-            if (i & (1u << (int(m) - int(B4))))
-                moveScores[i] += OrderingWeights[m];
-
-        for (auto m = B4; m <= B1; ++m)
+        cells_[move.index()] = Cell::Empty;
+        for (const auto& location : CROSSINGS[move.index()])
         {
-            // Forced blocks and open-three defenses have their own move ordering.
-            if (m == B4 || m == F3)
+            // Visit each line once, including the short edge diagonals.
+            if (location.offset != 0)
                 continue;
+            for (const Color color : COLORS)
+            {
+                auto& row = line(color, location.id);
+                row.bits  = 0;
+                row.intervals.fill({0, location.length});
+                row.effects = patterns_.lookup(rule_, color, 0, location.length).effects;
+            }
+        }
+    }
+}
 
-            if (i & (1u << (int(m) - int(B4) + Effect::SHAPES)))
-                moveScores[i] -= OrderingWeights[m];
+ZobristKey Board::key_after(Move move) const noexcept {
+    assert(move.valid());
+    return key_ ^ ZOBRIST_KEYS[color_index(sideToMove_)][move.index()];
+}
+
+void Board::split_intervals(Move move) noexcept {
+    // Only the opponent of the last mover sees a split. Leave the interval
+    // at the occupied point untouched so undo can recover both halves.
+    const Color blocked = cells_[move.index()] == Cell::Black ? Color::White : Color::Black;
+    for (const auto& location : CROSSINGS[move.index()])
+    {
+        auto&      intervals = line(blocked, location.id).intervals;
+        const int  cell      = location.offset;
+        const auto segment   = intervals[cell];
+        for (int i = segment.begin; i < cell; ++i)
+            intervals[i].end = cell;
+        for (int i = cell + 1; i < segment.end; ++i)
+            intervals[i].begin = cell + 1;
+    }
+    current().intervalsSplit = true;
+}
+
+void Board::prepare_candidates() noexcept {
+    auto& state = current();
+    if (state.candidatesReady)
+        return;
+
+    const Move move  = last_move();
+    state.candidates = states_[stoneCount_ - 1].candidates;
+    state.candidates.remove(move);
+    for (const int delta : NEIGHBORS)
+    {
+        const Move neighbor = move.offset(delta);
+        if (is_empty(neighbor))
+            state.candidates.insert(neighbor);
+    }
+    state.candidatesReady = true;
+}
+
+const MoveList<Move>& Board::candidates() noexcept {
+    prepare_candidates();
+    return current().candidates;
+}
+
+void Board::do_move(Move move) {
+    assert(move.valid() && is_empty(move) && stoneCount_ < BOARD_CELLS);
+
+    // Leaves need evaluation but never need their own split or candidate list.
+    if (!is_empty() && !current().intervalsSplit)
+        split_intervals(last_move());
+    prepare_candidates();
+
+    cells_[move.index()]      = stone(sideToMove_);
+    history_[stoneCount_++]   = move;
+    current().intervalsSplit  = false;
+    current().candidatesReady = false;
+    update_patterns(move);
+    key_        = key_after(move);
+    sideToMove_ = other_side();
+}
+
+void Board::undo_move() noexcept {
+    assert(!is_empty());
+    const Move  move      = last_move();
+    const auto& child     = current();
+    const auto& crossings = CROSSINGS[move.index()];
+    const Color mover     = other_side();
+    for (std::size_t i = 0; i < crossings.size(); ++i)
+    {
+        const auto& location = crossings[i];
+        for (const Color color : COLORS)
+            line(color, location.id).effects = child.savedEffects[color_index(color)][i];
+        line(mover, location.id).bits &= ~(1u << location.offset);
+
+        if (child.intervalsSplit)
+        {
+            auto&      intervals = line(sideToMove_, location.id).intervals;
+            const auto segment   = intervals[location.offset];
+            std::fill(intervals.begin() + segment.begin, intervals.begin() + segment.end, segment);
         }
     }
 
-    // xorshift64* by Sebastiano Vigna (public domain, 2014). Preserve the
-    // original seed and iteration order for reproducible position keys.
-    uint64_t state = 1070372;
-    for (auto i = 0; i != PIECE_NUM; ++i)
-        for (auto j = 0; j != MOVE_CAPACITY; ++j)
-        {
-            state ^= state >> 12;
-            state ^= state << 25;
-            state ^= state >> 27;
-            Zobrists[i][j] = state * 2685821657736338717ULL;
-        }
-}
-
-// Reset the board to empty status. The reset order is critical.
-void Board::reset() {
-    stoneCount = 0;
-    sideToMove = BLACK;
-    opponent   = ~sideToMove;
-    key        = 0;
-
-    // Later frames are overwritten when their parent is expanded.
-    changes[0].fill(0);
-    newThrees[0].fill(0);
-    fourDefense[0] = MOVE_NONE;
-    openThrees[0].clear();
-    material[0].fill(0);
-    score[0].fill(SCORE_ZERO);
-    effects.fill(0);
-    lines.fill(0);
-    intervalsReady.fill(0);
-    candidatesReady.fill(0);
-
-    candidates[stoneCount].reset();
-
-    for (auto m = Move(0); m != MOVE_CAPACITY; ++m)
-        board[m] = is_ok(m) ? EMPTY : PIECE_OUT;
-
-    // Every line starts unbroken. Diagonals may be shorter than the board.
-    for (auto p = Piece(0); p != PIECE_NUM; ++p)
-        for (auto m = Move(0); m != MOVE_CAPACITY; ++m)
-            if (is_ok(m))
-                for (auto d = Direction(0); d != DIRECTION_NUM; ++d)
-                {
-                    interval[p][index_of(m, d)][index_on(m, d)].set_begin(0);
-                    interval[p][index_of(m, d)][index_on(m, d)].set_end(
-                        distance_between(start_of(m, d), end_of(m, d)) + 1);
-                }
-
-    // A single stone can create a weak shape even on an empty line.
-    for (auto p = BLACK; p != PIECE_NUM; ++p)
-        for (auto m = Move(0); m != MOVE_CAPACITY; ++m)
-            if (is_ok(m))
-                for (auto d = D_RANK; d != DIRECTION_NUM; ++d)
-                {
-                    const auto line     = index_of(m, d);
-                    const auto i        = index_on(m, d);
-                    const auto length   = interval[p][line][i].length();
-                    effects[p][line][i] = patterns.lookup(rule_, p, 0, length)[i + 1];
-                }
-    intervalsReady[stoneCount]  = true;
-    candidatesReady[stoneCount] = true;
+    --stoneCount_;
+    cells_[move.index()] = Cell::Empty;
+    sideToMove_          = mover;
+    key_                 = key_after(move);
 }
 
 }  // namespace PentaZen

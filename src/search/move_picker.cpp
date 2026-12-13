@@ -1,153 +1,159 @@
 #include "search/move_picker.h"
 
-namespace PentaZen {
+#include "game/geometry.h"
 
-MovePicker::MovePicker(Board& board, Move cached, Depth depth, const Move* history, Move counter) :
-    position(board),
-    ply(depth),
-    counterMove(counter) {
-    position.prepare_candidates();
-    if (cached != MOVE_NONE && position.candidates[position.stoneCount].contains(cached))
-        moves_.insert(cached);
-    if (history)
-        std::copy_n(history, 2, killers);
+#include <algorithm>
+#include <cassert>
+
+namespace PentaZen {
+namespace {
+
+constexpr Score REFUTATION_BONUS    = 1536;
+constexpr Score THREE_DEFENSE_BONUS = 1024;
+
+}  // namespace
+
+MovePicker::MovePicker(Board& board, int ply, MoveHints hints) noexcept :
+    board_(board),
+    candidates_(board.candidates()),
+    ply_(ply),
+    hints_(hints) {
+    if (hints.cached.valid() && candidates_.contains(hints.cached))
+        moves_.insert({hints.cached, SCORE_NONE});
 }
 
-Score MovePicker::score_of(Move m) const {
-    Score score = position.move_score(m);
-    int   dist[4];
+Score MovePicker::score_of(Move move) const noexcept {
+    Score      score   = board_.move_score(move);
+    const auto distant = [&](int back) {
+        return board_.size() >= back && distance_between(move, board_.last_move(back)) > 4;
+    };
+    if (distant(1) && distant(2))
+        score /= distant(3) && distant(4) ? 4 : 2;
 
-    for (auto i = 0; i != 4; ++i)
-        dist[i] = position.stoneCount >= i + 1 ? distance_between(m, position.last_move(i + 1)) : 0;
-
-    // Multiply distant weight
-    if (dist[0] > 4 && dist[1] > 4 && dist[2] > 4 && dist[3] > 4)
-        score *= 0.25;
-    else if (dist[0] > 4 && dist[1] > 4)
-        score *= 0.5;
-
-    // Add killer move and counter move bonus
-    score +=
-        (m == killers[0] || m == killers[1] || m == counterMove) ? BONUS_REFUTATION : SCORE_ZERO;
-
+    if (move == hints_.killers[0] || move == hints_.killers[1] || move == hints_.counter)
+        score += REFUTATION_BONUS;
     return score;
 }
 
-// The outcome is known but the protocol still needs a legal move.
-ScoredMove MovePicker::forced_move() {
-    int offset = 0;
-    position.forced_outcome(offset);
-    assert(offset > 0);
-    const auto& candidates = position.candidates[position.stoneCount];
-    if (position.count(position.sideToMove, F4) || position.count(position.sideToMove, B4))
-        for (Move move : candidates)
-            if (position.created(position.sideToMove, move, C5))
-                return {move, SCORE_WIN - offset};
-
-    // Neither end of an open four saves us, but we still have to play.
-    // The effect table has no loss bit for F4, so measure a temporary block.
-    if (position.count(position.opponent, F4))
+ScoredMove MovePicker::forced_move(ForcedOutcome result) {
+    assert(result.distance > 0);
+    const Color us   = board_.side_to_move();
+    const Color them = board_.other_side();
+    const Score win  = SCORE_WIN - result.distance;
+    if (board_.count(us, F4) || board_.count(us, B4))
     {
-        for (Move move : candidates)
+        for (const Move move : candidates_.moves())
+            if (board_.created(us, move, C5))
+                return {move, win};
+    }
+
+    // F4 has no loss bit. Probe a temporary block to locate a legal end
+    // even though the other end still wins for the opponent.
+    if (board_.count(them, F4))
+    {
+        for (const Move move : candidates_.moves())
         {
-            position.do_move(move);
-            const bool blocks = position.change(position.sideToMove, F4) < 0;
-            position.undo_move();
-            if (blocks)
-                return {move, -SCORE_WIN + offset};
+            const ScopedMove probe(board_, move);
+            if (board_.change(them, F4) < 0)
+                return {move, -win};
         }
     }
-    if (position.count(position.opponent, B4) >= 2)
-        return {position.block_four(), -SCORE_WIN + offset};
+    if (board_.count(them, B4) >= 2)
+        return {board_.block_four(), -win};
 
-    for (const auto& three : position.openThrees[position.stoneCount])
-        if (three.piece == position.sideToMove)
-            return {three.attacks[0], SCORE_WIN - offset};
+    for (const auto& three : board_.open_threes())
+        if (three.color == us)
+            return {three.attacks.front(), win};
 
     assert(false && "a forced outcome must have a corresponding move");
-    return {next_move().move, SCORE_ZERO};
+    return {next_move().move, 0};
 }
 
-void MovePicker::generate() {
-    const auto& candidates = position.candidates[position.stoneCount];
-    if (position.count(position.opponent, B4))
+void MovePicker::generate() noexcept {
+    const Color opponent = board_.other_side();
+    if (board_.count(opponent, B4))
     {
-        moves_.insert(position.block_four());
+        moves_.insert({board_.block_four(), SCORE_NONE});
     }
-    else if (position.count(position.opponent, F3))
+    else if (board_.count(opponent, F3))
     {
-        // A counter-threat can also force the opponent to respond.
-        for (const auto& three : position.openThrees[position.stoneCount])
-            for (const Move m : three.defenses)
-                if (m != MOVE_NONE)
-                    moves_.insert(m, score_of(m) + BONUS_F3D);
-        for (const Move m : candidates)
-            if (position.created(position.sideToMove, m, B4))
-                moves_.insert(m, score_of(m));
+        // Besides direct blocks, a counter-four forces the opponent to reply.
+        for (const auto& three : board_.open_threes())
+        {
+            for (const Move move : three.defenses)
+                if (move.valid())
+                    moves_.insert({move, score_of(move) + THREE_DEFENSE_BONUS});
+        }
+        for (const Move move : candidates_.moves())
+            if (board_.created(board_.side_to_move(), move, B4))
+                moves_.insert({move, score_of(move)});
     }
-    else if (ply < 2 && position.stoneCount < 5)
+    else if (ply_ < 2 && board_.size() < 5)
     {
-        // Widen only the first two plies of an opening search.
-        for (Move stone : position.history())
-            for (int delta : OPENING_NEIGHBORS)
+        for (const Move stone : board_.history())
+        {
+            for (const int delta : OPENING_NEIGHBORS)
             {
-                Move m = stone + delta;
-                if (position.is_empty(m) && !moves_.contains(m))
-                    moves_.insert(m, score_of(m));
+                const Move move = stone.offset(delta);
+                if (board_.is_empty(move) && !moves_.contains(move))
+                    moves_.insert({move, score_of(move)});
             }
+        }
     }
     else
     {
-        for (Move m : candidates)
-            moves_.insert(m, score_of(m));
+        for (const Move move : candidates_.moves())
+            moves_.insert({move, score_of(move)});
     }
-    assert(moves_.size());
+    assert(moves_.size() > 0);
 }
 
-void MovePicker::consider_four(Move move) {
-    if (!position.is_empty(move))
+void MovePicker::consider_four(Move move) noexcept {
+    if (!board_.is_empty(move))
         return;
-    const Piece us    = position.sideToMove;
-    const int   fours = position.created(us, move, B4);
+    const Color us    = board_.side_to_move();
+    const int   fours = board_.created(us, move, B4);
     if (fours
-        && (fours >= 2 || position.created(us, move, F3) || position.created(us, move, B3)
-            || position.vcf_lines(us, move)))
-        moves_.insert(move, position.move_score(move));
+        && (fours >= 2 || board_.created(us, move, F3) || board_.created(us, move, B3)
+            || board_.vcf_lines(us, move)))
+        moves_.insert({move, board_.move_score(move)});
 }
 
-void MovePicker::generate_vcf(bool root) {
-    generated = true;
-    if (position.count(position.opponent, B4))
+void MovePicker::generate_vcf(bool root) noexcept {
+    assert(!generated_ && picked_ == 0);
+    generated_ = true;
+    if (board_.count(board_.other_side(), B4))
     {
-        // An obligatory block must itself create a four to keep the chain alive.
-        const Move m = position.block_four();
-        if (position.created(position.sideToMove, m, F4)
-            || position.created(position.sideToMove, m, B4))
-            moves_.insert(m);
+        // A mandatory block must itself create a four to keep the chain alive.
+        const Move  move = board_.block_four();
+        const Color us   = board_.side_to_move();
+        if (board_.created(us, move, F4) || board_.created(us, move, B4))
+            moves_.insert({move, SCORE_NONE});
     }
     else if (root)
     {
-        for (Move m : position.candidates[position.stoneCount])
-            consider_four(m);
+        for (const Move move : candidates_.moves())
+            consider_four(move);
     }
     else
     {
-        for (int delta : FOUR_RAYS)
-            consider_four(position.last_move(2) + delta);
+        for (const int delta : FOUR_RAYS)
+            consider_four(board_.last_move(2).offset(delta));
     }
 }
 
-ScoredMove MovePicker::next_move() {
-    if (!generated && picked == size())
+ScoredMove MovePicker::next_move() noexcept {
+    if (!generated_ && picked_ == size())
     {
         generate();
-        generated = true;
+        generated_ = true;
     }
-    if (picked == size())
-        return {MOVE_NONE, SCORE_NONE};
-    auto first = moves_.begin() + picked++;
-    std::iter_swap(first, std::max_element(first, moves_.end()));
-    return *first;
+    if (picked_ == size())
+        return {{}, SCORE_NONE};
+
+    const auto remaining = moves_.moves().subspan(picked_++);
+    std::iter_swap(remaining.begin(), std::max_element(remaining.begin(), remaining.end()));
+    return remaining.front();
 }
 
 }  // namespace PentaZen

@@ -39,13 +39,19 @@ add_library(pentazen_core STATIC
     src/eval/incremental.cpp
     src/search/move_picker.cpp
     src/search/search.cpp
+    src/search/vcf.cpp
     src/search/transposition_table.cpp
     src/search/worker_pool.cpp
 )
 target_link_libraries(pentazen_core PUBLIC engine_options Threads::Threads)
 target_sources(pentazen_core INTERFACE $<TARGET_OBJECTS:pattern_data>)
 
-add_executable(pbrain-PentaZen src/main.cpp src/protocol/gomocup.cpp)
+add_executable(pbrain-PentaZen
+    src/main.cpp
+    src/protocol/gomocup.cpp
+    src/protocol/input.cpp
+    src/protocol/search_output.cpp
+)
 target_link_libraries(pbrain-PentaZen PRIVATE pentazen_core)
 install(TARGETS pbrain-PentaZen RUNTIME DESTINATION bin)
 

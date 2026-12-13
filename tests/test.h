@@ -1,29 +1,21 @@
 #pragma once
 
-#include "game/board.h"
-
 #include <source_location>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 
 namespace PentaZen::Tests {
+
 inline void check(bool                 condition,
-                  const char*          description,
+                  std::string_view     description,
                   std::source_location where = std::source_location::current()) {
     if (!condition)
         throw std::runtime_error(std::string(where.file_name()) + "(" + std::to_string(where.line())
-                                 + ") " + description);
+                                 + ") " + std::string(description));
 }
 
-#define CHECK(...) check(static_cast<bool>(__VA_ARGS__), #__VA_ARGS__)
-
-inline void play(Board& board, std::initializer_list<Move> moves) {
-    for (Move m : moves)
-    {
-        CHECK(is_ok(m) && board.is_empty(m));
-        board.do_move(m);
-    }
-}
+#define PENTAZEN_CHECK(...) ::PentaZen::Tests::check(static_cast<bool>(__VA_ARGS__), #__VA_ARGS__)
 
 void coordinates();
 void undo();
@@ -33,7 +25,12 @@ void standard();
 void renju();
 void gomocup();
 void move_order();
+void forced_moves();
 void cache();
+void cache_distance();
 void clock_budget();
 void workers();
+void fixed_depth();
+void continuous_fours();
+
 }  // namespace PentaZen::Tests

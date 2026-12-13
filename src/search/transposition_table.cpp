@@ -1,5 +1,10 @@
 #include "search/transposition_table.h"
 
+#include "search/search_types.h"
+
+#include <algorithm>
+#include <cassert>
+#include <limits>
 #include <stdexcept>
 
 #ifdef _MSC_VER
@@ -7,33 +12,56 @@
 #endif
 
 namespace PentaZen {
+namespace {
 
-size_t TranspositionTable::index(ZobristKey key) const {
-    // High half of a 64-bit product maps uniformly even for non-power-of-two sizes.
+static_assert(SCORE_INF + MAX_PLY <= std::numeric_limits<std::int16_t>::max());
+static_assert(MAX_PLY <= std::numeric_limits<std::int8_t>::max());
+
+/// A forced score encodes distance from the root. Store it relative to the
+/// position and reverse the shift on a probe from a possibly different ply.
+constexpr Score shift_distance(Score score, int ply) noexcept {
+    if (score > SCORE_WIN_THRESHOLD)
+        return score + ply;
+    if (score < -SCORE_WIN_THRESHOLD)
+        return score - ply;
+    return score;
+}
+
+}  // namespace
+
+bool TTEntry::can_cutoff(int requestedDepth, Score beta) const noexcept {
+    if (score > SCORE_WIN_THRESHOLD && supports(Bound::Lower))
+        return true;
+    return depth >= requestedDepth && supports(score >= beta ? Bound::Lower : Bound::Upper);
+}
+
+std::size_t TranspositionTable::index(ZobristKey key) const noexcept {
+    // Use the high half of the product for non-power-of-two table sizes.
 #if defined(_MSC_VER) && defined(_M_X64)
     return __umulh(key, count_);
 #elif defined(__SIZEOF_INT128__)
-    return static_cast<size_t>((__uint128_t(key) * count_) >> 64);
+    return static_cast<std::size_t>((static_cast<__uint128_t>(key) * count_) >> 64);
 #else
-    const uint64_t low = (uint64_t(uint32_t(key)) * count_) >> 32;
-    return ((key >> 32) * count_ + low) >> 32;
+    const auto low = static_cast<std::uint64_t>(static_cast<std::uint32_t>(key));
+    return static_cast<std::size_t>(((key >> 32) * count_ + ((low * count_) >> 32)) >> 32);
 #endif
 }
 
-void TranspositionTable::prefetch(ZobristKey key) const {
+void TranspositionTable::prefetch(ZobristKey key) const noexcept {
 #if defined(_MSC_VER) && defined(_M_X64)
     _mm_prefetch(reinterpret_cast<const char*>(&clusters_[index(key)]), _MM_HINT_T0);
 #elif defined(__GNUC__)
     __builtin_prefetch(&clusters_[index(key)]);
 #else
-    (void)key;
+    static_cast<void>(key);
 #endif
 }
 
-void TranspositionTable::resize(size_t megabytes) {
-    if (!megabytes || megabytes > 4096)
+void TranspositionTable::resize(std::size_t megabytes) {
+    if (!megabytes || megabytes > MAX_MIB)
         throw std::invalid_argument("hash size outside 1..4096 MiB");
-    const auto count = megabytes * 1024 * 1024 / sizeof(Cluster);
+    constexpr auto CLUSTERS_PER_MIB = 1024 * 1024 / sizeof(Cluster);
+    const auto     count            = megabytes * CLUSTERS_PER_MIB;
     if (count == count_)
         return;
     clusters_   = std::make_unique<Cluster[]>(count);
@@ -41,62 +69,66 @@ void TranspositionTable::resize(size_t megabytes) {
     generation_ = 0;
 }
 
-// The controller only resizes or clears a table after joining every worker.
-void TranspositionTable::clear() {
+void TranspositionTable::clear() noexcept {
     std::fill_n(clusters_.get(), count_, Cluster{});
     generation_ = 0;
 }
 
-int TranspositionTable::replacement(const Cluster& cluster, uint32_t tag) const {
-    auto value = [&](int i) {
-        const auto& item = cluster.entries[i];
-        const int   age  = (generation_ - (item.flags & 0xf8)) & 0xf8;
-        return item.depth - age;
+std::size_t TranspositionTable::replacement(const Cluster& cluster,
+                                            std::uint32_t  tag) const noexcept {
+    const auto value = [this](const Value& item) {
+        // Age wraps every 32 turns. One generation costs eight plies.
+        const auto age = (generation_ - (item.flags & GENERATION_MASK)) & GENERATION_MASK;
+        return item.depth - static_cast<int>(age);
     };
-    int best = 0;
-    for (int i = 0; i < 3; ++i)
+    std::size_t best = 0;
+    for (std::size_t i = 0; i < SLOTS; ++i)
     {
-        if (!cluster.entries[i].depth || cluster.keys[i] == tag)
+        if (!cluster.entries[i].depth || cluster.tags[i] == tag)
             return i;
-        if (value(i) < value(best))
+        if (value(cluster.entries[i]) < value(cluster.entries[best]))
             best = i;
     }
     return best;
 }
 
-std::optional<TTEntry> TranspositionTable::probe(ZobristKey key) {
+std::optional<TTEntry> TranspositionTable::probe(ZobristKey key, int ply) {
     const auto      bucket = index(key);
-    const auto      tag    = uint32_t(key);
-    std::lock_guard lock(locks_[bucket % StripeCount]);
+    const auto      tag    = static_cast<std::uint32_t>(key);
+    std::lock_guard lock(locks_[bucket % STRIPE_COUNT]);
     auto&           cluster = clusters_[bucket];
-    for (int i = 0; i < 3; ++i)
+    for (std::size_t i = 0; i < SLOTS; ++i)
     {
         auto& item = cluster.entries[i];
-        if (item.depth && cluster.keys[i] == tag)
-        {
-            item.flags = uint8_t(generation_ | (item.flags & 7));
-            return TTEntry{tag, item.move, item.score, item.flags, item.depth};
-        }
+        if (!item.depth || cluster.tags[i] != tag)
+            continue;
+
+        const auto bound = static_cast<Bound>(item.flags & BOUND_MASK);
+        item.flags       = static_cast<std::uint8_t>(generation_ | (item.flags & ~GENERATION_MASK));
+        return TTEntry{item.move, shift_distance(item.score, -ply), bound, item.depth};
     }
     return std::nullopt;
 }
 
-void TranspositionTable::save(ZobristKey key, Move move, Score score, Bound bound, Depth depth) {
+void TranspositionTable::save(ZobristKey key, const TTEntry& entry, int ply) {
+    assert(entry.depth > 0 && entry.depth <= MAX_PLY);
     const auto      bucket = index(key);
-    const auto      tag    = uint32_t(key);
-    std::lock_guard lock(locks_[bucket % StripeCount]);
+    const auto      tag    = static_cast<std::uint32_t>(key);
+    std::lock_guard lock(locks_[bucket % STRIPE_COUNT]);
     auto&           cluster = clusters_[bucket];
-    const int       slot    = replacement(cluster, tag);
+    const auto      slot    = replacement(cluster, tag);
     auto&           item    = cluster.entries[slot];
-    const bool      same    = cluster.keys[slot] == tag;
-    if (move || !same)
-        item.move = move;
-    if (!same || bound == BOUND_EXACT || depth > item.depth - 4)
+    const bool      same    = cluster.tags[slot] == tag;
+
+    // A shallow search can improve the move hint without replacing a deep bound.
+    if (entry.move.valid() || !same)
+        item.move = entry.move;
+    if (!same || entry.bound == Bound::Exact || entry.depth > item.depth - 4)
     {
-        cluster.keys[slot] = tag;
-        item.score         = score;
-        item.flags         = uint8_t(generation_ | bound);
-        item.depth         = int8_t(depth);
+        cluster.tags[slot] = tag;
+        item.score         = static_cast<std::int16_t>(shift_distance(entry.score, ply));
+        item.flags = static_cast<std::uint8_t>(generation_ | static_cast<unsigned>(entry.bound));
+        item.depth = static_cast<std::int8_t>(entry.depth);
     }
 }
 

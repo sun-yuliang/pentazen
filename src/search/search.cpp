@@ -1,141 +1,193 @@
 #include "search/search.h"
 
 #include "search/move_picker.h"
-#include "search/transposition_table.h"
 #include "search/worker_pool.h"
 
+#include <algorithm>
+#include <array>
+#include <cassert>
 #include <cmath>
+#include <cstdint>
 
 namespace PentaZen {
 namespace {
 
-// Sizes and phases of the skip-blocks, used for distributing search depths across the threads
-constexpr int SkipSize[20]  = {1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4};
-constexpr int SkipPhase[20] = {0, 1, 0, 1, 2, 3, 0, 1, 2, 3, 4, 5, 0, 1, 2, 3, 4, 5, 6, 7};
+constexpr Score         LATE_MOVE_THRESHOLD = 12;
+constexpr std::uint64_t CLOCK_INTERVAL      = 512;
 
-int   FutilityMoveCount[2][DEPTH_NUM];         // [quiet][depth]
-Depth Reduction[2][DEPTH_NUM][MOVE_SIZE + 1];  // [pv][depth][moveCnt]
+// Helpers skip alternating blocks of depths. Keep the original schedule
+// so adjacent workers populate different frontiers of the shared table.
+struct Schedule {
+    int block;
+    int phase;
+};
 
-constexpr Score futility_margin(Depth d) {
-    return Score(45 * int(d));
+constexpr std::array<Schedule, 20> SCHEDULES{{
+    {1, 0}, {1, 1}, {2, 0}, {2, 1}, {2, 2}, {2, 3}, {3, 0}, {3, 1}, {3, 2}, {3, 3},
+    {3, 4}, {3, 5}, {4, 0}, {4, 1}, {4, 2}, {4, 3}, {4, 4}, {4, 5}, {4, 6}, {4, 7},
+}};
+
+bool skip_iteration(std::size_t index, int depth) noexcept {
+    if (!index)
+        return false;
+    const auto [block, phase] = SCHEDULES[(index - 1) % SCHEDULES.size()];
+    return ((depth + phase) / block) % 2 != 0;
 }
 
-inline void reset_pv(Pv& pv) {
-    pv[0] = MOVE_NONE;
-}
+struct PruningTables {
+    std::array<int, MAX_PLY + 1>                              tacticalLimit{};
+    std::array<int, MAX_PLY + 1>                              quietLimit{};
+    std::array<std::array<int, BOARD_CELLS + 1>, MAX_PLY + 1> reduction{};
 
-inline Score score_to_tt(Score sc, Depth ply) {
-    return sc > SCORE_WIN_THRESHOLD ? sc + ply : sc < -SCORE_WIN_THRESHOLD ? sc - ply : sc;
-}
-
-inline Score score_from_tt(Score sc, Depth ply) {
-    return sc > SCORE_WIN_THRESHOLD ? sc - ply : sc < -SCORE_WIN_THRESHOLD ? sc + ply : sc;
-}
-
-// A principal variation is terminated by MOVE_NONE. At most two moves
-// are prepended for a continuous-four step (threat and forced block).
-void update_pv(Pv& pv, Move move, const Pv* continuation = nullptr, Move block = MOVE_NONE) {
-    size_t count = 0;
-    pv[count++]  = move;
-    if (block)
-        pv[count++] = block;
-    if (continuation)
-        for (Move child : *continuation)
+    PruningTables() {
+        for (int depth = 1; depth <= MAX_PLY; ++depth)
         {
-            if (!child)
-                break;
-            assert(count + 1 < pv.size());
-            pv[count++] = child;
+            const double root    = std::sqrt(depth);
+            tacticalLimit[depth] = std::min(static_cast<int>(std::round(5 * root - 2)), 8);
+            quietLimit[depth]    = std::min(static_cast<int>(std::round(15 * root - 12)), 32);
+            for (int number = 1; number <= BOARD_CELLS; ++number)
+            {
+                const double value       = std::log(depth) * std::log(number) / 2.0;
+                reduction[depth][number] = static_cast<int>(std::round(value));
+            }
         }
-    pv[count] = MOVE_NONE;
-}
+    }
+};
+
+const PruningTables PRUNING;
 
 }  // namespace
 
-// Initialize lookup tables. Call at startup.
-void search_init() {
-    for (auto i = 0; i != DEPTH_NUM; ++i)
-    {
-        FutilityMoveCount[0][i] = std::min(int(std::round(5 * std::sqrt(i) - 2)), 8);
-        FutilityMoveCount[1][i] = std::min(int(std::round(15 * std::sqrt(i) - 12)), 32);
-    }
+SearchWorker::SearchWorker(WorkerPool& pool, std::size_t index) :
+    pool_(pool),
+    index_(index) {}
 
-    for (auto d = 1; d != DEPTH_NUM; ++d)
-        for (auto mc = 1; mc <= MOVE_SIZE; ++mc)
-        {
-            double r = std::log(d) * std::log(mc) / 2.0;
-
-            Reduction[NonPV][d][mc] = Depth(int(std::round(r)));
-            Reduction[PV][d][mc]    = std::max(Reduction[NonPV][d][mc] - 1, DEPTH_ZERO);
-        }
+void SearchWorker::clear_history() noexcept {
+    killers_.fill({});
+    counterMoves_.fill({});
 }
 
-// Stagger helper depths so that the shared table sees different frontiers.
-// Only a result with a concrete first move can be published.
-void Worker::search() {
-    for (; iterationDepth <= DEPTH_ITERATIVE_MAX && !pool.stopping; ++iterationDepth)
+void SearchWorker::update_history(int ply, Move move) noexcept {
+    if (!move.valid())
+        return;
+    auto& killers = killers_[ply];
+    if (killers[0] != move)
+        killers = {move, killers[0]};
+    if (!board_.is_empty())
+        counterMoves_[board_.last_move().index()] = move;
+}
+
+void SearchWorker::reset_search() noexcept {
+    maxPly_   = 0;
+    nodes_    = 0;
+    previous_ = {};
+}
+
+void SearchWorker::visit(int ply) noexcept {
+    if (ply > max_ply())
+        maxPly_.store(ply, std::memory_order_relaxed);
+    nodes_.fetch_add(1, std::memory_order_relaxed);
+}
+
+Score SearchWorker::forced_score(int ply) const noexcept {
+    const auto [result, distance] = board_.forced_outcome();
+    if (result == Outcome::Ongoing)
+        return SCORE_NONE;
+    if (result == Outcome::Draw)
+        return 0;
+    const Score score = SCORE_WIN - ply - distance;
+    return result == win_for(board_.side_to_move()) ? score : -score;
+}
+
+void SearchWorker::search() {
+    for (int depth = 1; depth <= MAX_ITERATION_DEPTH && !pool_.stopping_; ++depth)
     {
-        if (index != 0)
-        {
-            auto i = (index - 1) % std::size(SkipSize);
-            if (((iterationDepth + SkipPhase[i]) / SkipSize[i]) % 2)
-                continue;
-        }
-        ply = DEPTH_ZERO;
-        reset_pv(rootPv);
-        stack[0].pv       = &rootPv;
-        const Score score = alphabeta<PV>(-SCORE_INF, SCORE_INF, iterationDepth, false);
-        if (rootPv[0] == MOVE_NONE || !is_ok(score))
+        if (skip_iteration(index_, depth))
+            continue;
+
+        PrincipalVariation pv;
+        const Score        score = alpha_beta<true>({-SCORE_INF, SCORE_INF}, {0, depth, false}, pv);
+        if (!pv.first().valid() || std::abs(score) >= SCORE_INF)
             break;
-        const bool changed = previous.pv[0] != rootPv[0];
-        previous           = {score, iterationDepth, rootPv};
-        pool.publish(previous);
-        if (std::abs(score) > SCORE_WIN_THRESHOLD
-            && (!pool.analysis || iterationDepth >= int(SCORE_WIN) - std::abs(score)))
+
+        const bool changed = previous_.pv.first() != pv.first();
+        previous_          = {score, depth, pv};
+        pool_.publish(previous_);
+        if (is_decisive(score) && (!pool_.analysis || depth >= SCORE_WIN - std::abs(score)))
         {
-            pool.stopping = true;
+            pool_.stopping_ = true;
             break;
         }
-        if (index == 0)
+        if (index_ == 0)
         {
-            const auto budget = pool.timer.adjust(changed, iterationDepth);
-            pool.deadline     = budget;
-            if (pool.timer.elapsed() * 10 > budget * 7)
+            const auto budget = pool_.timer_.adjust(changed, depth);
+            pool_.deadline_   = budget;
+            if (pool_.timer_.elapsed() * 10 > budget * 7)
                 break;
         }
     }
 }
 
-// Non-PV nodes use a one-point window to test whether a move beats alpha.
-template<NodeType NT>
-Score Worker::alphabeta(Score alpha, Score beta, Depth depth, bool cautious) {
-    // Propagate cancellation without recording a partial subtree in the cache.
-    if (pool.stopping)
-        return ply & 1u ? SCORE_WIN : -SCORE_WIN;
+// Later moves start with a one-point window. A promising reduced search
+// earns a full-depth probe before we consider rebuilding the principal line.
+template<bool Principal>
+Score SearchWorker::search_child(Window              window,
+                                 Node                parent,
+                                 int                 childDepth,
+                                 int                 number,
+                                 PrincipalVariation& pv) {
+    const auto [alpha, beta] = window;
+    const int    ply         = parent.ply + 1;
+    const Window probe{-alpha - 1, -alpha};
+    const Node   child{ply, childDepth, parent.cautious};
+    Score        score     = -SCORE_INF;
+    bool         fullDepth = !Principal || number > 1;
+    if (parent.depth >= 3 && number > 1)
+    {
+        const int reduction =
+            std::max(0, PRUNING.reduction[parent.depth][number] - (Principal ? 1 : 0));
+        const int reducedDepth = std::clamp(childDepth - reduction, 1, childDepth);
+        score     = -alpha_beta<false>(probe, {ply, reducedDepth, parent.cautious}, pv);
+        fullDepth = score > alpha && reducedDepth != childDepth;
+    }
+    if (fullDepth)
+        score = -alpha_beta<false>(probe, child, pv);
 
-    // Check the clock every 512 nodes.
-    if ((nodeCnt.load(std::memory_order_relaxed) & 511u) == 511u
-        && pool.timer.elapsed() > pool.deadline.load())
-        pool.stopping = true;
+    if constexpr (Principal)
+    {
+        if (number == 1 || (score > alpha && (parent.ply == 0 || score < beta)))
+            score = -alpha_beta<true>({-beta, -alpha}, child, pv);
 
-    if (ply > plyMax.load(std::memory_order_relaxed))
-        plyMax.store(ply, std::memory_order_relaxed);
-    nodeCnt.fetch_add(1, std::memory_order_relaxed);
+        // Verify forced wins with less aggressive move-count pruning.
+        if (ply >= 2 && !parent.cautious && score > SCORE_WIN_THRESHOLD)
+        {
+            const Node       cautious{ply, childDepth, true};
+            constexpr Window VERIFY{-SCORE_WIN_THRESHOLD, -SCORE_WIN_THRESHOLD + 1};
+            if (-alpha_beta<true>(VERIFY, cautious, pv) < SCORE_WIN_THRESHOLD)
+                score = -alpha_beta<true>({-beta, -alpha}, cautious, pv);
+        }
+    }
+    return score;
+}
 
-    constexpr bool PvNode   = NT == PV;
-    const bool     rootNode = ply == 0;
-    Piece          piece;
-    int            offset;
+template<bool Principal>
+Score SearchWorker::alpha_beta(Window window, Node node, PrincipalVariation& pv) {
+    const auto [ply, depth, cautious] = node;
+    if (pool_.stopping_)
+        return ply % 2 ? SCORE_WIN : -SCORE_WIN;
 
-    if ((piece = board.forced_outcome(offset)) != PIECE_NONE)
-        return piece == board.side_to_move() ? SCORE_WIN - ply - offset
-             : piece == board.other_side()   ? -SCORE_WIN + ply + offset
-             : piece == PIECE_DRAW           ? SCORE_DRAW
-                                             : SCORE_NONE;
+    if (nodes() % CLOCK_INTERVAL == CLOCK_INTERVAL - 1 && pool_.timer_.elapsed() > pool_.deadline_)
+        pool_.stopping_ = true;
+    visit(ply);
 
-    // A win in fewer moves outranks a slower win. Tighten the window to
-    // the shortest possible remaining line before examining any child.
-    if (!rootNode)
+    if (const Score score = forced_score(ply); score != SCORE_NONE)
+        return score;
+
+    // A win in fewer moves outranks a slower win. No child can improve
+    // beyond the shortest possible remaining distance.
+    auto [alpha, beta] = window;
+    const bool root    = ply == 0;
+    if (!root)
     {
         alpha = std::max(-SCORE_WIN + ply, alpha);
         beta  = std::min(SCORE_WIN - ply - 1, beta);
@@ -143,284 +195,119 @@ Score Worker::alphabeta(Score alpha, Score beta, Depth depth, bool cautious) {
             return alpha;
     }
 
-    // Static evaluation
-    Score staticScore = board.evaluate();
-    Score score       = staticScore;
-    Depth vcfDepth    = Depth(std::min(int(ply) * 2, int(DEPTH_MAX)));
-
-    // Return when depth reaches zero or ply reaches max depth
-    if (depth <= DEPTH_ZERO || ply >= DEPTH_MAX)
+    Score estimate = board_.evaluate();
+    if (depth <= 0 || ply >= MAX_PLY)
     {
-        // Try VCF to beat beta
-        if (staticScore < beta && board.count(board.side_to_move(), B3) > 0
-            && (score = vcf<NT>(vcfDepth, true)) > SCORE_WIN_THRESHOLD)
-            return score;
-
-        // Return static evaluation
-        return staticScore;
+        if (estimate < beta && board_.count(board_.side_to_move(), B3))
+        {
+            const Score score =
+                vcf(std::min(ply * 2, MAX_PLY), ply, true, Principal ? &pv : nullptr);
+            if (score > SCORE_WIN_THRESHOLD)
+                return score;
+        }
+        return estimate;
     }
 
     assert(-SCORE_INF <= alpha && alpha < beta && beta <= SCORE_INF);
-    assert(PvNode || alpha == beta - 1);
-    assert(DEPTH_ZERO < depth && depth <= DEPTH_MAX);
-    assert(DEPTH_ZERO <= ply && ply < DEPTH_MAX);
+    assert(Principal || alpha == beta - 1);
+    assert(depth <= MAX_PLY && ply >= 0);
 
-    const ZobristKey key         = board.hash();
-    const bool       defendB4    = board.count(board.other_side(), B4) > 0;
-    const bool       quietNode   = board.is_quiet();
-    const auto       entry       = pool.table.probe(key);
-    const bool       usePrevious = rootNode && previous.depth > DEPTH_ZERO;
-    Move             ttMove      = usePrevious ? previous.pv[0] : entry ? entry->move : MOVE_NONE;
-    const Score      ttScore     = usePrevious ? previous.score
-                                 : entry       ? score_from_tt(entry->score, ply)
-                                               : SCORE_NONE;
-    stack[ply + 2].killers[0] = stack[ply + 2].killers[1] = MOVE_NONE;
+    const auto key         = board_.hash();
+    const bool defendFour  = board_.count(board_.other_side(), B4) > 0;
+    const auto entry       = pool_.table_.probe(key, ply);
+    const bool usePrevious = root && previous_.depth > 0;
+    Move       hint        = usePrevious ? previous_.pv.first() : entry ? entry->move : Move{};
+    killers_[ply + 2]      = {};
 
-    if constexpr (!PvNode)
-        if (entry)
+    if constexpr (!Principal)
+    {
+        if (entry && entry->can_cutoff(depth, beta))
         {
-            const Bound bound = entry->bound();
-            const bool  win   = ttScore > SCORE_WIN_THRESHOLD && (bound & BOUND_LOWER);
-            const bool  cutoff =
-                entry->depth >= depth && (bound & (ttScore >= beta ? BOUND_LOWER : BOUND_UPPER));
-            if (win || cutoff)
-            {
-                if (ttScore >= beta)
-                    update_history(ttMove);
-                return ttScore;
-            }
+            if (entry->score >= beta)
+                update_history(ply, hint);
+            return entry->score;
         }
+    }
 
     // An immediate block takes priority over static pruning.
-    if (!defendB4)
+    if (!defendFour)
     {
-        if (entry && (entry->bound() & (ttScore > staticScore ? BOUND_LOWER : BOUND_UPPER)))
-            staticScore = ttScore;
-        if (!rootNode && depth < 5 && staticScore + futility_margin(depth) <= alpha)
-            return alphabeta<NT>(alpha, beta, DEPTH_ZERO, cautious);
-        if (!rootNode && depth < 7 && staticScore - futility_margin(depth) >= beta
-            && staticScore < SCORE_WIN_THRESHOLD)
-            return staticScore;
-        if (depth >= 7 && ttMove == MOVE_NONE)
+        if (entry)
         {
-            alphabeta<NT>(alpha, beta, depth / 2, cautious);
-            if (auto hint = pool.table.probe(key))
-                ttMove = hint->move;
+            const Score cached = usePrevious ? previous_.score : entry->score;
+            if (entry->supports(cached > estimate ? Bound::Lower : Bound::Upper))
+                estimate = cached;
+        }
+        const Score margin = 45 * depth;
+        if (!root && depth < 5 && estimate + margin <= alpha)
+            return alpha_beta<Principal>({alpha, beta}, {ply, 0, cautious}, pv);
+        if (!root && depth < 7 && estimate - margin >= beta && estimate < SCORE_WIN_THRESHOLD)
+            return estimate;
+
+        // A shallower search may supply an ordering hint for a deep cache miss.
+        if (depth >= 7 && !hint.valid())
+        {
+            alpha_beta<Principal>({alpha, beta}, {ply, depth / 2, cautious}, pv);
+            if (const auto result = pool_.table_.probe(key, ply))
+                hint = result->move;
         }
     }
 
-    const Move counter = board.is_empty() ? MOVE_NONE : counterMoves[board.last_move(1)];
-    MovePicker moves(board, ttMove, ply, stack[ply].killers, counter);
-    Score      bestScore = -SCORE_INF;
-    Move       bestMove  = MOVE_NONE;
-    int        moveCnt   = 0;
-    ScoredMove candidate;
-    Pv         childPv{};
-    while ((candidate = moves.next_move()).move != MOVE_NONE)
+    const Move counter = board_.is_empty() ? Move{} : counterMoves_[board_.last_move().index()];
+    MovePicker moves(board_, ply, {hint, killers_[ply], counter});
+    const int  limit = board_.is_quiet() ? PRUNING.quietLimit[depth] : PRUNING.tacticalLimit[depth];
+    const int  childDepth = defendFour ? depth : depth - 1;
+    Score      bestScore  = -SCORE_INF;
+    Move       bestMove;
+    PrincipalVariation childPv;
+    for (int number = 1;; ++number)
     {
-        assert(is_ok(candidate.move));
-
-        ++moveCnt;
-
-        const bool late = moveCnt > FutilityMoveCount[quietNode][depth];
-        if (late && ((!cautious && ply >= 2) || candidate.score < SEE_THRESHOLD))
+        const auto [move, priority] = moves.next_move();
+        if (!move.valid())
             break;
-        pool.table.prefetch(board.key_after(candidate.move));
-        const Depth newDepth = defendB4 ? depth : depth - 1;
-        bool        doFullDepthSearch;
-        reset_pv(childPv);
+        if (number > limit && ((!cautious && ply >= 2) || priority < LATE_MOVE_THRESHOLD))
+            break;
 
-        stack[++ply].pv = &childPv;
-        board.do_move(candidate.move);
-
-        // Search late candidates at reduced depth first. A score above
-        // alpha earns a second look at full depth.
-        if (depth >= 3 && moveCnt > 1)
+        pool_.table_.prefetch(board_.key_after(move));
+        childPv.clear();
+        Score score;
         {
-            Depth r = Reduction[PvNode][depth][moveCnt];
-
-            Depth d = std::clamp(newDepth - int(r), Depth(1), newDepth);
-
-            score = -alphabeta<NonPV>(-alpha - 1, -alpha, d, cautious);
-
-            doFullDepthSearch = score > alpha && d != newDepth;
+            const ScopedMove child(board_, move);
+            score = search_child<Principal>({alpha, beta}, node, childDepth, number, childPv);
         }
-        else
-            doFullDepthSearch = !PvNode || moveCnt > 1;
-
-        // Full depth search when LMR is skipped or fails high
-        if (doFullDepthSearch)
-            score = -alphabeta<NonPV>(-alpha - 1, -alpha, newDepth, cautious);
-
-        // For pv nodes only, do a full pv search on the first move or after a fail
-        // high (in the latter case search only if score < beta), otherwise let the
-        // parent node fail low with score <= alpha and try another move.
-        if constexpr (PvNode)
-        {
-            if (moveCnt == 1 || (score > alpha && (rootNode || score < beta)))
-                score = -alphabeta<PV>(-beta, -alpha, newDepth, cautious);
-
-            // Verify a forced win with less aggressive move-count pruning.
-            if (ply >= 2 && !cautious && score > SCORE_WIN_THRESHOLD)
-            {
-                Score s =
-                    -alphabeta<PV>(-SCORE_WIN_THRESHOLD, -SCORE_WIN_THRESHOLD + 1, newDepth, true);
-
-                // If fails low, do cautious re-search
-                if (s < SCORE_WIN_THRESHOLD)
-                    score = -alphabeta<PV>(-beta, -alpha, newDepth, true);
-            }
-        }
-        board.undo_move();
-        --ply;
-
-        if (pool.stopping)
+        if (pool_.stopping_)
             return bestScore;
+        if (score <= bestScore)
+            continue;
+        bestScore = score;
+        if (score <= alpha)
+            continue;
 
-        // Alpha-beta pruning and pv update
-        if (score > bestScore)
+        bestMove = move;
+        if constexpr (Principal)
         {
-            bestScore = score;
-
-            if (score > alpha)
+            if (!root || score < beta)
+                pv.prepend(move, childPv);
+            if (score < beta)
             {
-                bestMove = candidate.move;
-
-                if constexpr (PvNode)
-                {
-                    if (!rootNode || score < beta)
-                    {
-                        assert(stack[ply + 1].pv);
-                        update_pv(*stack[ply].pv, candidate.move, stack[ply + 1].pv);
-                    }
-                    if (score < beta)
-                    {
-                        alpha = score;
-                        continue;
-                    }
-                }
-                assert(score >= beta);
-                break;
-            }
-        }
-    }
-
-    if (pool.stopping)
-        return bestScore;
-    if (bestMove != MOVE_NONE)
-        update_history(bestMove);
-
-    Bound bound = bestScore >= beta               ? BOUND_LOWER
-                : PvNode && bestMove != MOVE_NONE ? BOUND_EXACT
-                                                  : BOUND_UPPER;
-    pool.table.save(key, bestMove, score_to_tt(bestScore, ply), bound, depth);
-
-    assert(is_ok(bestScore));
-
-    return bestScore;
-}
-
-template<NodeType NT>
-Score Worker::vcf(Depth depth, bool rootNode) {
-    constexpr bool PvNode = NT == PV;
-    Piece          piece;
-    int            offset;
-
-    if (pool.stopping)
-        return SCORE_ZERO;
-    if (!rootNode)
-    {
-        if (ply > plyMax.load(std::memory_order_relaxed))
-            plyMax.store(ply, std::memory_order_relaxed);
-        nodeCnt.fetch_add(1, std::memory_order_relaxed);
-
-        if ((piece = board.forced_outcome(offset)) != PIECE_NONE)
-            return piece == board.side_to_move() ? SCORE_WIN - ply - offset
-                 : piece == board.other_side()   ? -SCORE_WIN + ply + offset
-                 : piece == PIECE_DRAW           ? SCORE_DRAW
-                                                 : SCORE_NONE;
-    }
-
-    // Return when depth reaches zero or ply reaches max depth
-    if (depth <= DEPTH_ZERO || ply >= DEPTH_MAX)
-        return SCORE_ZERO;
-
-    assert(DEPTH_ZERO < depth && depth <= DEPTH_MAX);
-    assert(DEPTH_ZERO <= ply && ply < DEPTH_MAX);
-
-    ScoredMove candidate;
-    Move       block;
-    Score      score, bestScore;
-    Pv         childPv;
-    int        moveCnt;
-
-    bestScore = -SCORE_INF;
-    moveCnt   = 0;
-    reset_pv(childPv);
-
-    MovePicker moves(board);
-    moves.generate_vcf(rootNode);
-
-    // Loop through all moves until no moves remain or a win move is found
-    while ((candidate = moves.next_move()).move != MOVE_NONE)
-    {
-        ++moveCnt;
-
-        // Move count pruning
-        if (!rootNode && moveCnt > 2)
-            break;
-
-        reset_pv(childPv);
-        // Make the move to form B4
-        ply += 2;
-        stack[ply].pv = &childPv;
-        board.do_move(candidate.move);
-
-        // Check sudden win/lose/draw
-        if ((piece = board.forced_outcome(offset)) != PIECE_NONE)
-        {
-            board.undo_move();
-            ply -= 2;
-
-            if (piece == board.side_to_move())
-            {
-                bestScore = SCORE_WIN - ply - offset;
-
-                if constexpr (PvNode)
-                    update_pv(*stack[ply].pv, candidate.move);
-                break;
-            }
-            else
-            {
-                --moveCnt;
+                alpha = score;
                 continue;
             }
         }
-
-        // Make the move to defend B4
-        board.do_move(block = board.block_four());
-
-        score = vcf<NT>(depth - 2, false);
-
-        // Un-make two moves
-        board.undo_move();
-        board.undo_move();
-        ply -= 2;
-
-        // Break once a win move is found
-        if (score > SCORE_WIN_THRESHOLD)
-        {
-            bestScore = score;
-
-            if constexpr (PvNode)
-            {
-                assert(stack[ply + 2].pv);
-                update_pv(*stack[ply].pv, candidate.move, stack[ply + 2].pv, block);
-            }
-            break;
-        }
+        assert(score >= beta);
+        break;
     }
 
+    // Never cache a partially searched subtree.
+    if (pool_.stopping_)
+        return bestScore;
+    if (bestMove.valid())
+        update_history(ply, bestMove);
+    assert(std::abs(bestScore) < SCORE_INF);
+    const Bound bound = bestScore >= beta             ? Bound::Lower
+                      : Principal && bestMove.valid() ? Bound::Exact
+                                                      : Bound::Upper;
+    pool_.table_.save(key, {bestMove, bestScore, bound, depth}, ply);
     return bestScore;
 }
 
