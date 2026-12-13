@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1440 448" width="1440" height="448" role="img" aria-labelledby="title">
+  <title id="title">PentaZen · Gomoku and Renju engine by Sun Yuliang</title>
+  <defs>
+    <linearGradient id="ink" x1="0" y1="0" x2="1" y2=".2">
+      <stop stop-color="#0a1a1e"/>
+      <stop offset=".55" stop-color="#11292b"/>
+      <stop offset="1" stop-color="#244341"/>
+    </linearGradient>
+    <linearGradient id="fade">
+      <stop offset=".4" stop-color="#0a1a1e" stop-opacity=".84"/>
+      <stop offset=".62" stop-color="#0a1a1e" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="sun" x1="0" y1="0" x2=".2" y2="1">
+      <stop stop-color="#ec9a67"/>
+      <stop offset=".5" stop-color="#d76e49"/>
+      <stop offset="1" stop-color="#a74030"/>
+    </linearGradient>
+    <radialGradient id="black" cx=".31" cy=".21" r=".8">
+      <stop stop-color="#646c70"/>
+      <stop offset=".24" stop-color="#343e43"/>
+      <stop offset=".73" stop-color="#11181c"/>
+      <stop offset=".94" stop-color="#080d10"/>
+      <stop offset="1" stop-color="#202527"/>
+    </radialGradient>
+    <radialGradient id="white" cx=".32" cy=".22" r=".82">
+      <stop stop-color="#fffef8"/>
+      <stop offset=".55" stop-color="#f7f1e2"/>
+      <stop offset=".85" stop-color="#dfd9c8"/>
+      <stop offset=".975" stop-color="#b7b2a5"/>
+      <stop offset="1" stop-color="#ded7c6"/>
+    </radialGradient>
+    <radialGradient id="shadow">
+      <stop offset=".5" stop-color="#070f11" stop-opacity=".75"/>
+      <stop offset=".8" stop-color="#070f11" stop-opacity=".36"/>
+      <stop offset="1" stop-color="#070f11" stop-opacity="0"/>
+    </radialGradient>
+    <g id="B">
+      <circle cx="3" cy="6" r="53" fill="url(#shadow)"/>
+      <circle r="43" fill="url(#black)" stroke="#101920" stroke-width="1.2"/>
+      <path d="M-35 -24 A43 43 0 0 1 17 -39" stroke="#d5dfdf" stroke-opacity=".42" stroke-width="1.4" fill="none"/>
+    </g>
+    <g id="W">
+      <circle cx="3" cy="6" r="53" fill="url(#shadow)"/>
+      <circle r="43" fill="url(#white)"/>
+      <path d="M-38 -20 A43 43 0 0 1 15 -40" stroke="white" stroke-opacity=".85" stroke-width="1.4" fill="none"/>
+    </g>
+  </defs>
+  <rect width="1440" height="448" fill="url(#ink)"/>
+  <circle cx="1151" cy="215" r="202" fill="url(#sun)"/>
+  <circle cx="1151" cy="215" r="215" stroke="#e8b081" stroke-opacity=".64" fill="none"/>
+  <g fill="none" stroke="#d7b686" stroke-width="1.1" stroke-opacity=".2">
+    <path d="M-40 290 C145 505 326 405 524 390 S865 187 1190 372"/>
+    <path d="M-40 299 C145 513 326 409 524 396 S865 200 1190 379"/>
+    <path d="M-40 308 C145 521 326 413 524 402 S865 213 1190 386"/>
+    <path d="M-40 317 C145 529 326 417 524 408 S865 226 1190 393"/>
+    <path d="M-40 326 C145 537 326 421 524 414 S865 239 1190 400"/>
+    <path d="M-40 335 C145 545 326 425 524 420 S865 252 1190 407"/>
+    <path d="M-40 344 C145 553 326 429 524 426 S865 265 1190 414"/>
+    <path d="M-40 353 C145 561 326 433 524 432 S865 278 1190 421"/>
+    <path d="M-40 362 C145 569 326 437 524 438 S865 291 1190 428"/>
+    <path d="M-40 371 C145 577 326 441 524 444 S865 304 1190 435"/>
+    <path d="M-40 380 C145 585 326 445 524 450 S865 317 1190 442"/>
+    <path d="M-40 389 C145 593 326 449 524 456 S865 330 1190 449"/>
+    <path d="M-40 398 C145 601 326 453 524 462 S865 343 1190 456"/>
+    <path d="M-40 407 C145 609 326 457 524 468 S865 356 1190 463"/>
+    <path d="M-40 416 C145 617 326 461 524 474 S865 369 1190 470"/>
+    <path d="M-40 425 C145 625 326 465 524 480 S865 382 1190 477"/>
+    <path d="M-40 434 C145 633 326 469 524 486 S865 395 1190 484"/>
+    <path d="M-40 443 C145 641 326 473 524 492 S865 408 1190 491"/>
+    <path d="M-40 452 C145 649 326 477 524 498 S865 421 1190 498"/>
+    <path d="M-40 461 C145 657 326 481 524 504 S865 434 1190 505"/>
+    <path d="M-40 470 C145 665 326 485 524 510 S865 447 1190 512"/>
+  </g>
+  <g transform="translate(1130 211) rotate(24)">
+    <g stroke="#dfc69d" stroke-width="1.5" stroke-opacity=".47">
+      <path d="M-672 -576v1152 M-672 -672h1344"/>
+      <path d="M-576 -576v1152 M-672 -576h1344"/>
+      <path d="M-480 -576v1152 M-672 -480h1344"/>
+      <path d="M-384 -576v1152 M-672 -384h1344"/>
+      <path d="M-288 -576v1152 M-672 -288h1344"/>
+      <path d="M-192 -576v1152 M-672 -192h1344"/>
+      <path d="M-96 -576v1152 M-672 -96h1344"/>
+      <path d="M0 -576v1152 M-672 0h1344"/>
+      <path d="M96 -576v1152 M-672 96h1344"/>
+      <path d="M192 -576v1152 M-672 192h1344"/>
+      <path d="M288 -576v1152 M-672 288h1344"/>
+      <path d="M384 -576v1152 M-672 384h1344"/>
+      <path d="M480 -576v1152 M-672 480h1344"/>
+      <path d="M576 -576v1152 M-672 576h1344"/>
+      <path d="M672 -576v1152 M-672 672h1344"/>
+    </g>
+    <g>
+      <use xlink:href="#B" x="96" y="192"/>
+      <use xlink:href="#W" x="0" y="96"/>
+      <use xlink:href="#W" x="0" y="0"/>
+      <use xlink:href="#W" x="-96" y="96"/>
+      <use xlink:href="#B" x="96" y="96"/>
+      <use xlink:href="#W" x="96" y="0"/>
+      <use xlink:href="#B" x="-96" y="192"/>
+      <use xlink:href="#W" x="-192" y="192"/>
+      <use xlink:href="#B" x="-288" y="288"/>
+      <use xlink:href="#W" x="-192" y="0"/>
+      <use xlink:href="#B" x="-288" y="0"/>
+      <use xlink:href="#W" x="192" y="0"/>
+      <use xlink:href="#B" x="-96" y="0"/>
+      <use xlink:href="#W" x="96" y="-96"/>
+      <use xlink:href="#B" x="192" y="-192"/>
+      <use xlink:href="#W" x="-192" y="96"/>
+      <use xlink:href="#B" x="-192" y="-96"/>
+      <use xlink:href="#W" x="0" y="-192"/>
+      <use xlink:href="#B" x="288" y="96"/>
+      <use xlink:href="#W" x="0" y="-96"/>
+      <use xlink:href="#W" x="0" y="192"/>
+    </g>
+    <circle cx="0" cy="192" r="13" fill="none" stroke="#b14c32" stroke-width="5"/>
+  </g>
+  <rect width="1440" height="448" fill="url(#fade)"/>
+  <g font-family="Arial, Helvetica, sans-serif">
+    <path d="M90 101h66" stroke="#e6a379" stroke-width="2.5"/>
+    <text x="179" y="109" fill="#edb588" font-size="23" font-weight="bold" letter-spacing="5.5">GOMOKU  /  RENJU</text>
+    <text x="81" y="271" fill="#fff6e5" font-family="Georgia, 'Times New Roman', serif" font-size="157" letter-spacing="-5">PentaZen</text>
+    <text x="92" y="340" fill="#c5d6ca" font-size="25" letter-spacing="3.5">C++20 ENGINE</text>
+    <circle cx="350" cy="331" r="4" fill="#e47d57"/>
+    <text x="383" y="340" fill="#c5d6ca" font-size="25" letter-spacing="3.5">SUN YULIANG</text>
+  </g>
+</svg>

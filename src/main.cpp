@@ -1,17 +1,18 @@
-/*      _____                __    ______
- *     / ___ \              / /   /___  /
- *    / /__/ /___  ____  __/ /_______/ /    ____  ____
- *   / _____/ __ \/ __ \/_   _/ __  / /    / __ \/ __ \
- *  / /    /  ___/ / / / / /_/ /_/ / /____/  ___/ / / /
- * /_/     \____/_/ /_/ /___/\__,_/______/\____/_/ /_/
- *
- * PentaZen, a Gomoku/Renju playing engine developed by Sun Yuliang.
- */
+#include "protocol/gomocup.h"
 
-#include "protocol.h"
+#include <exception>
+#include <iostream>
 
 int main() {
-    loop();
-
-    return 0;
+    std::cin.tie(nullptr);
+    try
+    {
+        PentaZen::run_protocol(std::cin, std::cout);
+        return 0;
+    }
+    catch (const std::exception& error)
+    {
+        std::cerr << "PentaZen could not continue (" << error.what() << ")\n";
+        return 1;
+    }
 }

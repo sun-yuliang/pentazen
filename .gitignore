@@ -1,8 +1,10 @@
-*.exe
-*.o
-*.out
+/out/
+/build/
+/.vs/
+/.vscode/
+/.idea/
+CMakeUserPresets.json
+compile_commands.json
+__pycache__/
+.ruff_cache/
 *.pyc
-*.vscode
-pattern_*.h
-test/exe
-test/folder
