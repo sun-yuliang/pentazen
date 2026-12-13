@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>PentaZen · An illustrated guide to the engine</title>
+<meta name="description" content="Compare H8 and G7, work out the pattern scores, reverse the search order and follow PentaZen through two forcing fours.">
+<link rel="alternate" hreflang="zh-CN" href="index.html">
+<link rel="stylesheet" href="guide.css">
+<script src="guide.js" defer></script>
+</head>
+<body>
+<header>
+    <nav aria-label="Chapters">
+        <a class="brand" href="#top"><i></i>PentaZen</a>
+        <div class="chapters">
+            <a href="#patterns">Patterns</a>
+            <a href="#moves">Moves</a>
+            <a href="#evaluation">Eval</a>
+            <a href="#search">Search</a>
+            <a href="#pruning">Pruning</a>
+            <a href="#vcf">VCF</a>
+            <a href="#time">Time</a>
+        </div>
+        <div class="languages">
+            <a id="language" href="index.html" hreflang="zh-CN" lang="zh-CN">中文</a> / <b>English</b>
+        </div>
+    </nav>
+</header>
+<main id="top">
+    <div class="intro">
+        <div class="kicker">GOMOKU&nbsp; / &nbsp;RENJU　·　AN ILLUSTRATED GUIDE</div>
+        <h1>How does PentaZen choose a move?</h1>
+        <p>Black initially favors H8. At depth 6 the engine prefers H10. Which white reply changes the decision?</p>
+    </div>
+
+    <section class="split" id="patterns">
+        <figure class="drawing" id="crossing" data-control="position">
+            <svg viewBox="0 0 420 304" role="img" aria-labelledby="patternTitle">
+                <title id="patternTitle">Black G8 and J10, White H7 and H9. Compare Black’s connections at H8 and G7.</title>
+                <defs>
+                    <radialGradient id="black" cx=".32" cy=".22" r=".79">
+                        <stop stop-color="#52606c"/><stop offset=".51" stop-color="#1e2831"/><stop offset="1" stop-color="#060a10"/>
+                    </radialGradient>
+                    <radialGradient id="white" cx=".32" cy=".22" r=".8">
+                        <stop stop-color="#fff"/><stop offset=".57" stop-color="#f7f4e9"/><stop offset="1" stop-color="#bdcbd0"/>
+                    </radialGradient>
+                    <circle id="darkStone" r="22" fill="url(#black)" stroke="#82929a" stroke-width="1.3"/>
+                    <circle id="lightStone" r="22" fill="url(#white)" stroke="#e5e9e3"/>
+                    <g id="choice">
+                        <circle r="21" class="ghost"/>
+                        <circle r="4" fill="currentColor"/>
+                    </g>
+                    <g id="played">
+                        <use href="#darkStone"/>
+                        <circle r="23" fill="none" stroke="currentColor" stroke-width="2.5"/>
+                    </g>
+                    <g id="rays" stroke="currentColor" opacity=".45" stroke-width="2">
+                        <path d="M-210 0H210M0-190V190M-200-200L200 200M-200 200L200-200"/>
+                    </g>
+                    <clipPath id="crop"><rect x="28" y="28" width="364" height="260" rx="6"/></clipPath>
+                </defs>
+                <g class="coords">
+                    <text x="54" y="17">E</text><text x="106" y="17">F</text><text x="158" y="17">G</text>
+                    <text x="210" y="17">H</text><text x="262" y="17">I</text><text x="314" y="17">J</text><text x="366" y="17">K</text>
+                    <text x="13" y="60">6</text><text x="13" y="112">7</text><text x="13" y="164">8</text>
+                    <text x="13" y="216">9</text><text x="13" y="268">10</text>
+                </g>
+                <path class="grid" d="M54 28V288M106 28V288M158 28V288M210 28V288M262 28V288M314 28V288M366 28V288
+                    M28 54H392M28 106H392M28 158H392M28 210H392M28 262H392"/>
+                <g clip-path="url(#crop)">
+                    <g data-show="before g7" data-off class="urgent">
+                        <path d="M210 106V210" class="connection" stroke-dasharray="4 12"/>
+                        <use href="#choice" x="210" y="158"/>
+                    </g>
+                    <g data-show="before" data-off class="active">
+                        <use href="#choice" x="158" y="106"/>
+                    </g>
+                    <g data-show="after" class="active">
+                        <use href="#rays" x="210" y="158"/>
+                        <path class="connection" d="M158 158H210L314 262"/>
+                        <use href="#played" x="210" y="158"/>
+                        <text x="210" y="164" class="stone-label">H8</text>
+                    </g>
+                    <g data-show="g7" data-off class="active">
+                        <use href="#rays" x="158" y="106"/>
+                        <path class="connection" d="M158 158V106L314 262"/>
+                        <use href="#played" x="158" y="106"/>
+                        <text x="158" y="112" class="stone-label">G7</text>
+                    </g>
+                    <use href="#darkStone" x="158" y="158"/><use href="#darkStone" x="314" y="262"/>
+                    <use href="#lightStone" x="210" y="106"/><use href="#lightStone" x="210" y="210"/>
+                </g>
+            </svg>
+            <div class="toggle" role="group" aria-label="Try a black move">
+                <button data-state="before" aria-pressed="false">Before</button>
+                <button data-state="after" aria-pressed="true">Black H8</button>
+                <button data-state="g7" aria-pressed="false">Black G7</button>
+            </div>
+            <figcaption aria-live="polite">
+                <span data-show="before" data-off>Black to move. H8 is open between White’s two stones.</span>
+                <span data-show="after">H8 links a row and a diagonal while splitting White’s column.</span>
+                <span data-show="g7" data-off>G7 also develops two lines, but White can make an open three at H8.</span>
+            </figcaption>
+        </figure>
+        <div>
+            <div class="kicker">01　/　PATTERNS</div>
+            <h2>One stone changes four lines</h2>
+            <p>On a 15 × 15 Freestyle board, the opening is G8, H7, J10, H9. Both H8 and G7 connect with two black stones. Which move also gets in White’s way?</p>
+            <p>Follow the row, column and two diagonals. <strong>An opposing stone ends a segment.</strong> Within each segment, a 1 marks a friendly stone and a 0 an empty point. This bit pattern looks up the shapes and possible extensions in a table.</p>
+            <p>To try a move, subtract the old patterns on these four lines and add the new ones. Restore the saved entries to try another move.</p>
+            <a class="source" href="../tools/patterns/line.cpp">Pattern generator ↗</a>
+            <a class="source" href="../src/eval/incremental.cpp">Incremental evaluation ↗</a>
+        </div>
+    </section>
+
+    <section id="moves">
+        <div class="kicker">02　/　MOVE ORDERING</div>
+        <h2>Where should Black look first?</h2>
+        <div class="three">
+            <article>
+                <svg viewBox="0 0 320 58" aria-hidden="true" class="urgent">
+                    <path class="grid" d="M2 29H318M25 9V49M70 9V49M115 9V49M160 9V49M205 9V49M250 9V49M295 9V49"/>
+                    <use href="#darkStone" x="25" y="29"/><use href="#lightStone" x="70" y="29"/>
+                    <use href="#lightStone" x="115" y="29"/><use href="#choice" x="160" y="29"/>
+                    <use href="#lightStone" x="205" y="29"/><use href="#lightStone" x="250" y="29"/>
+                </svg>
+                <h3>Four · block the gap</h3>
+                <p>White wins at the gold point. Unless Black can win immediately, the block is forced. The main search keeps its remaining depth for what follows.</p>
+            </article>
+            <article>
+                <svg viewBox="0 0 320 58" aria-hidden="true" class="urgent">
+                    <path class="grid" d="M2 29H318M25 9V49M70 9V49M115 9V49M160 9V49M205 9V49M250 9V49M295 9V49"/>
+                    <use href="#choice" x="70" y="29"/><use href="#lightStone" x="115" y="29"/>
+                    <use href="#lightStone" x="160" y="29"/><use href="#lightStone" x="205" y="29"/>
+                    <use href="#choice" x="250" y="29"/>
+                </svg>
+                <h3>Three · look for a counter</h3>
+                <p>White can extend to a four with two winning ends. Besides blocking now, Black can make a four elsewhere, force White to reply and return to defend.</p>
+            </article>
+            <article>
+                <svg viewBox="0 0 320 58" aria-hidden="true" class="active">
+                    <path class="grid" d="M2 29H318M25 9V49M70 9V49M115 9V49M160 9V49M205 9V49M250 9V49M295 9V49"/>
+                    <use href="#darkStone" x="115" y="29"/><use href="#choice" x="160" y="29"/>
+                    <use href="#choice" x="70" y="29"/><use href="#choice" x="205" y="29"/>
+                </svg>
+                <h3>Quiet board · rank the options</h3>
+                <p>Back in the opening, Black considers nearby points. Attacking potential, disruption, distance and past replies affect the order. H8 serves two purposes and comes ahead of G7.</p>
+            </article>
+        </div>
+        <a class="source" href="../src/search/move_picker.cpp">Move picker ↗</a>
+        <a class="source" href="../src/game/rules.cpp">Results and Renju fouls ↗</a>
+    </section>
+
+    <section class="split" id="evaluation">
+        <div>
+            <div class="kicker">03　/　STATIC EVALUATION</div>
+            <h2>After White replies, is Black still ahead?</h2>
+            <p>The ordering score decides which move to try first. Suppose we stop after Black H8 and White I8. A <strong>static evaluation</strong> estimates who stands better here.</p>
+            <p>Each shape contributes its count times its weight to the player’s total. White I8 closes one end of Black’s pair on the eighth row, cutting its value from 99 to 29.</p>
+            <p>Black moves next, so use <strong>Black minus White both times</strong>. Average the differences before and after White’s move, truncating toward zero. This softens the effect of the last move on the score.</p>
+            <details>
+                <summary>Where do Black’s 299 points come from?</summary>
+                <p>After H8 and I8, Black has one open pair, one blocked pair, five open singles and two blocked singles. A stone can contribute in several directions.</p>
+                <code>99 + 29 + 5 × 31 + 2 × 8 = 299</code>
+            </details>
+            <a class="source" href="../src/eval/incremental.cpp">Weights and evaluation ↗</a>
+        </div>
+        <figure class="drawing totals" data-control="line">
+            <div class="toggle" role="group" aria-label="Compare lines">
+                <button data-state="h8" aria-pressed="true">H8 → I8</button>
+                <button data-state="g7" aria-pressed="false">G7 → H8</button>
+            </div>
+            <div aria-live="polite">
+                <div data-show="h8">
+                    <div class="tally">
+                        <div><b>Move</b><b>Black</b><b>White</b><b>B − W</b></div>
+                        <div><b>H8</b><span style="--points:369">369</span><span style="--points:156">156</span><strong class="active">+213</strong></div>
+                        <div><b>I8</b><span style="--points:299">299</span><span style="--points:331">331</span><strong class="urgent">−32</strong></div>
+                    </div>
+                    <div class="formula">(+213 − 32) ÷ 2 → <strong>+90</strong></div>
+                    <p>Black leads by 213 before White pulls ahead by 32. The average still favors Black.</p>
+                </div>
+                <div data-show="g7" data-off>
+                    <div class="tally">
+                        <div><b>Move</b><b>Black</b><b>White</b><b>B − W</b></div>
+                        <div><b>G7</b><span style="--points:377">377</span><span style="--points:216">216</span><strong class="active">+161</strong></div>
+                        <div><b>H8</b><span style="--points:294">294</span><span style="--points:520">520</span><strong class="urgent">−226</strong></div>
+                    </div>
+                    <div class="formula">(+161 − 226) ÷ 2 → <strong>−32</strong></div>
+                    <p>White’s open three at H8 alone earns 364 points. Black’s earlier lead no longer holds.</p>
+                </div>
+            </div>
+        </figure>
+    </section>
+
+    <section class="split" id="search">
+        <figure class="drawing tree" data-control="order">
+            <svg viewBox="0 0 430 292" role="img" aria-labelledby="treeTitle">
+                <title id="treeTitle">Black maximizes the score. White chooses the lower score in each pair.</title>
+                <g class="coords">
+                    <text x="85" y="26">Black</text>
+                    <text x="240" y="26">White</text>
+                    <text x="365" y="26">Black score</text>
+                </g>
+                <g class="branch first">
+                    <path class="main-line" d="M115 89H145L180 64H332"/>
+                    <path d="M145 89L180 114H332"/>
+                    <rect x="40" y="68" width="86" height="43" rx="21" fill="#8ce7cd"/>
+                    <text class="dark" x="83" y="97">H8</text>
+                    <text x="83" y="139" class="active">+90</text>
+                    <circle cx="240" cy="64" r="22"/><text x="240" y="71">I8</text>
+                    <circle cx="240" cy="114" r="22"/><text x="240" y="121">I9</text>
+                    <text x="365" y="71" class="active">+90</text>
+                    <text x="365" y="121">+106</text>
+                </g>
+                <g class="branch second">
+                    <path class="refutation" d="M115 221H145L180 196H332"/>
+                    <rect x="40" y="200" width="86" height="43" rx="21" fill="#f9ca7c"/>
+                    <text class="dark" x="83" y="229">G7</text>
+                    <circle cx="240" cy="196" r="22"/><text x="240" y="203">H8</text>
+                    <text x="365" y="203" class="urgent">−32</text>
+                    <g data-show="h8">
+                        <text x="83" y="271" class="urgent">≤ −32</text>
+                        <path class="skipped" d="M145 221L180 246H332"/>
+                        <circle cx="240" cy="246" r="22"/><text x="240" y="253">J8</text>
+                        <text x="365" y="253" class="skip-label">Skip</text>
+                    </g>
+                    <g data-show="g7 all" data-off>
+                        <text x="83" y="271" class="urgent">−32</text>
+                        <path d="M145 221L180 246H332"/>
+                        <circle cx="240" cy="246" r="22"/><text x="240" y="253">J8</text>
+                        <text x="365" y="253">+99</text>
+                    </g>
+                </g>
+            </svg>
+            <div class="toggle" role="group" aria-label="Change the search order">
+                <button data-state="h8" aria-pressed="true">H8 first</button>
+                <button data-state="g7" aria-pressed="false">G7 first</button>
+                <button data-state="all" aria-pressed="false">Show all</button>
+            </div>
+            <figcaption aria-live="polite">
+                <span data-show="h8">3 positions. White H8 rules out Black G7, so we can skip White J8.</span>
+                <span data-show="g7" data-off>4 positions. G7 sets a low bar of −32. Neither I8 nor I9 pushes H8 down that far.</span>
+                <span data-show="all" data-off>White J8 would give Black +99, but White can choose H8. Black cannot count on a mistake.</span>
+            </figcaption>
+        </figure>
+        <div>
+            <div class="kicker">04　/　ALPHA-BETA SEARCH</div>
+            <h2>Find White’s strongest reply</h2>
+            <p>Consider two black moves and two replies to each. All scores favor Black when positive. Black wants the higher score, so White picks the lower one. Against H8, White chooses +90 over +106.</p>
+            <p>Black now has a floor of <strong>α = +90</strong>. After G7, White can hold Black to −32 with H8. More choices for White can only keep that ceiling in place or lower it.</p>
+            <p>That is <strong>alpha-beta pruning</strong>. From White’s perspective, the cutoff β is −90. White has already found +32, enough to stop. Reverse the search order to see how much extra work it takes.</p>
+            <small>This four-branch example uses actual static evaluations from the opening.</small>
+            <a class="source" href="../src/search/search.cpp">Main search ↗</a>
+        </div>
+    </section>
+
+    <section id="pruning">
+        <div class="kicker">05　/　SELECTIVE SEARCH</div>
+        <h2>How much work does a late move get?</h2>
+        <p>Suppose the current best move scores +90. A rival needs at least +91 to replace it. Principal variation search first asks a yes-or-no question with a one-point window. If the move falls short, its exact score can wait.</p>
+        <figure class="probes">
+            <figcaption>Example · quiet position, depth 8, with 7 plies left after playing candidate 16</figcaption>
+            <ol>
+                <li>
+                    <div class="depth reduced" aria-hidden="true"></div>
+                    <h3>Start two plies short</h3>
+                    <p>Look ahead 5 plies. If this shallow probe cannot beat +90, move on.</p>
+                </li>
+                <li>
+                    <div class="depth" aria-hidden="true"></div>
+                    <h3>If ahead, restore depth</h3>
+                    <p>Ask the same question at 7 plies. White has more chances to find a refutation.</p>
+                </li>
+                <li>
+                    <div class="depth wide" aria-hidden="true"></div>
+                    <h3>Still ahead? Resolve the score</h3>
+                    <p>Widen the window to find the new score and expected line of play. That score becomes the next target.</p>
+                </li>
+            </ol>
+        </figure>
+        <p class="distinction">On a fixed tree, <strong>bound cutoffs</strong> preserve the decision. <strong>Reducing depth or limiting the number of moves</strong> can miss a hidden tactic. PentaZen relaxes move-count limits to recheck some apparent wins.</p>
+        <a class="source" href="architecture.en.md#probes-and-cutoffs">Windows and static pruning ↗</a>
+    </section>
+
+    <section class="split" id="vcf">
+        <div>
+            <div class="kicker">06　/　CONTINUOUS FOURS</div>
+            <h2>How can depth 2 see a win in 9?</h2>
+            <p>In this test position, Black B10 and White E13 use up the two planned plies. Black has a blocked three that can become a four. Stopping at the static score would miss a forcing attack.</p>
+            <p>PentaZen checks for a <strong>victory by continuous fours (VCF)</strong>. It follows threats paired with forced blocks. Two such pairs leave Black with an open three.</p>
+            <div class="distance" aria-label="Distance to victory">
+                <span><b>2</b>Regular</span> +
+                <span><b>4</b>VCF</span> +
+                <span><b>3</b>By rule</span> =
+                <strong>+v9</strong>
+            </div>
+            <p>The reported line ends at move 6, E8. The pattern accounts for the last 3 plies. Black E7 makes an open four. White can block either end and Black wins at the other.</p>
+            <a class="source" href="../src/search/vcf.cpp">VCF search ↗</a>
+            <a class="source" href="development.en.md#checking-search-results">Reproduce the test ↗</a>
+        </div>
+        <figure class="drawing vcf" data-control="vcf">
+            <svg viewBox="0 0 420 378" role="img" aria-labelledby="vcfTitle">
+                <title id="vcfTitle">Detail of the test board. Black C8 forces White C7 and D8 forces E8. Black E7 makes an open four.</title>
+                <g class="coords">
+                    <text x="48" y="18">A</text><text x="90" y="18">B</text><text x="132" y="18">C</text><text x="174" y="18">D</text><text x="216" y="18">E</text><text x="258" y="18">F</text><text x="300" y="18">G</text><text x="342" y="18">H</text><text x="384" y="18">I</text>
+                    <text x="15" y="52">6</text><text x="15" y="94">7</text><text x="15" y="136">8</text><text x="15" y="178">9</text><text x="15" y="220">10</text><text x="15" y="262">11</text><text x="15" y="304">12</text><text x="15" y="346">13</text>
+                </g>
+                <path class="grid" d="M48 25V361M90 25V361M132 25V361M174 25V361M216 25V361M258 25V361M300 25V361M342 25V361M384 25V361M48 46H405M48 88H405M48 130H405M48 172H405M48 214H405M48 256H405M48 298H405M48 340H405"/>
+                <g class="active">
+                    <path data-show="main" data-off class="connection" d="M90 214L216 340"/>
+                    <path data-show="first" data-off class="connection" d="M132 88V256"/>
+                    <path data-show="second" class="connection" d="M132 130H300"/>
+                    <g data-show="finish" data-off>
+                        <path class="connection" d="M48 256L258 46"/>
+                        <use href="#choice" x="48" y="256"/><use href="#choice" x="258" y="46"/>
+                    </g>
+                </g>
+                <g>
+                    <use href="#darkStone" transform="translate(132 214) scale(.825)"/>
+                    <use href="#lightStone" transform="translate(216 214) scale(.825)"/>
+                    <use href="#darkStone" transform="translate(300 214) scale(.825)"/>
+                    <use href="#lightStone" transform="translate(300 256) scale(.825)"/>
+                    <use href="#darkStone" transform="translate(258 298) scale(.825)"/>
+                    <use href="#lightStone" transform="translate(258 172) scale(.825)"/>
+                    <use href="#darkStone" transform="translate(216 256) scale(.825)"/>
+                    <use href="#lightStone" transform="translate(300 340) scale(.825)"/>
+                    <use href="#darkStone" transform="translate(174 298) scale(.825)"/>
+                    <use href="#lightStone" transform="translate(216 298) scale(.825)"/>
+                    <use href="#darkStone" transform="translate(132 256) scale(.825)"/>
+                    <use href="#lightStone" transform="translate(258 214) scale(.825)"/>
+                    <use href="#darkStone" transform="translate(132 172) scale(.825)"/>
+                    <use href="#lightStone" transform="translate(132 298) scale(.825)"/>
+                    <use href="#darkStone" transform="translate(174 214) scale(.825)"/>
+                    <use href="#lightStone" transform="translate(90 130) scale(.825)"/>
+                    <use href="#darkStone" transform="translate(174 256) scale(.825)"/>
+                    <use href="#lightStone" transform="translate(174 172) scale(.825)"/>
+                    <use href="#darkStone" transform="translate(258 256) scale(.825)"/>
+                    <use href="#lightStone" transform="translate(90 256) scale(.825)"/>
+                    <use href="#darkStone" transform="translate(258 130) scale(.825)"/>
+                    <use href="#lightStone" transform="translate(300 88) scale(.825)"/>
+                    <use href="#darkStone" transform="translate(216 172) scale(.825)"/>
+                    <use href="#lightStone" transform="translate(90 298) scale(.825)"/>
+                    <use href="#darkStone" transform="translate(300 130) scale(.825)"/>
+                    <use href="#lightStone" transform="translate(342 130) scale(.825)"/>
+                </g>
+                <g class="numbered">
+                    <use href="#darkStone" transform="translate(90 214) scale(.825)"/><text x="90" y="220" class="stone-label">1</text>
+                    <use href="#lightStone" transform="translate(216 340) scale(.825)"/><text x="216" y="346" class="dark">2</text>
+                </g>
+                <g class="numbered" data-show="first second finish">
+                    <use href="#darkStone" transform="translate(132 130) scale(.825)"/><text x="132" y="136" class="stone-label">3</text>
+                    <use href="#lightStone" transform="translate(132 88) scale(.825)"/><text x="132" y="94" class="dark">4</text>
+                </g>
+                <g class="numbered" data-show="second finish">
+                    <use href="#darkStone" transform="translate(174 130) scale(.825)"/><text x="174" y="136" class="stone-label">5</text>
+                    <use href="#lightStone" transform="translate(216 130) scale(.825)"/><text x="216" y="136" class="dark">6</text>
+                </g>
+                <g class="numbered" data-show="finish" data-off>
+                    <use href="#darkStone" transform="translate(216 88) scale(.825)"/><text x="216" y="94" class="stone-label">7</text>
+                </g>
+            </svg>
+            <div class="toggle" role="group" aria-label="Follow the sequence">
+                <button data-state="main" aria-pressed="false">Start</button>
+                <button data-state="first" aria-pressed="false">Four 1</button>
+                <button data-state="second" aria-pressed="true">Four 2</button>
+                <button data-state="finish" aria-pressed="false">Win</button>
+            </div>
+            <figcaption aria-live="polite">
+                <span data-show="main" data-off>Black 1 at B10 makes an open three. White 2 defends at E13.</span>
+                <span data-show="first" data-off>Black 3 at C8 makes a vertical four. White 4 must block C7.</span>
+                <span data-show="second">Black 5 at D8 leaves one gap in the row. White 6 must fill E8.</span>
+                <span data-show="finish" data-off>After Black 7 at E7, White cannot cover both A11 and F6.</span>
+            </figcaption>
+        </figure>
+    </section>
+
+    <section class="split" id="time">
+        <figure class="drawing iterations" data-control="depth">
+            <div class="toggle" role="group" aria-label="Compare the depth 6 lines">
+                <button data-state="chart" aria-pressed="true">By depth</button>
+                <button data-state="h8" aria-pressed="false">Depth 6 · H8</button>
+                <button data-state="h10" aria-pressed="false">Depth 6 · H10</button>
+            </div>
+            <div class="trace" data-show="chart">
+                <div><b>1</b><span>H8</span><i style="--score:88"></i><strong>+88</strong></div>
+                <div><b>2</b><span>H8</span><i style="--score:90"></i><strong>+90</strong></div>
+                <div><b>3</b><span>H8</span><i style="--score:165"></i><strong>+165</strong></div>
+                <div><b>4</b><span>H8</span><i style="--score:124"></i><strong>+124</strong></div>
+                <div><b>5</b><span>H8</span><i style="--score:102"></i><strong>+102</strong></div>
+                <div class="switch"><b>6</b><span>H10</span><i style="--score:76"></i><strong>+76</strong></div>
+                <div><b>7</b><span>H10</span><i style="--score:120"></i><strong>+120</strong></div>
+                <div><b>8</b><span>H10</span><i style="--score:132"></i><strong>+132</strong></div>
+            </div>
+            <img data-show="h8 h10" data-off src="assets/depth-six.svg" alt="Depth 6 continuation, numbered in order of play.">
+            <figcaption aria-live="polite">
+                <span data-show="chart">Opening search · depth, best move and score for each iteration.</span>
+                <span data-show="h8" data-off>H8 scores +11. White 6 blocks Black’s column and makes an open three along G6, H7 and I8.</span>
+                <span data-show="h10" data-off>H10 scores +76. White 4 takes H8, but Black 1 caps the column. White cannot extend those stones to an open four.</span>
+            </figcaption>
+        </figure>
+        <div>
+            <div class="kicker">07　/　ITERATIVE DEEPENING</div>
+            <h2>One more ply changes the choice</h2>
+            <p>Back at the four-stone opening, let the engine choose its own candidates. It keeps a fallback move, starts at depth 1 and deepens one ply at a time, trying the previous best move first.</p>
+            <p>Depth 2 gives H8, I8 and the +90 we calculated earlier. At depth 6, White finds G6 in the H8 line, blocking and making an open three in one move. <strong>H8 now scores just +11. H10 scores +76</strong> and becomes the new choice.</p>
+            <p>A transposition table lets different move orders and workers reuse results. From depth 7, a stable choice gradually shortens the time budget. A change restores the turn’s full allocation.</p>
+            <small>Both lines come from a single-worker search trace. The protocol reports only the best line per iteration.</small>
+            <a class="source" href="protocol.en.md#reading-search-reports">Reproduce this search ↗</a>
+            <a class="source" href="../src/search/time_control.h">Clock ↗</a>
+            <a class="source" href="../src/search/worker_pool.cpp">Workers ↗</a>
+        </div>
+    </section>
+</main>
+<footer>
+    <a href="#top">↑ Back to top</a>
+    <a href="architecture.en.md">Engine design</a>
+    <a href="development.en.md">Build and test</a>
+    <a href="protocol.en.md">Protocol</a>
+    <a href="README.en.md">Project home</a>
+    <span>PentaZen · Sun Yuliang</span>
+</footer>
+</body>
+</html>

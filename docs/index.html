@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>PentaZen 算法与策略图解</title>
+<meta name="description" content="从 H8 和 G7 两手棋出发，试算棋形分数、调换搜索顺序，再跟着 PentaZen 走完两次冲四。">
+<link rel="alternate" hreflang="en" href="en.html">
+<link rel="stylesheet" href="guide.css">
+<script src="guide.js" defer></script>
+</head>
+<body>
+<header>
+    <nav aria-label="章节">
+        <a class="brand" href="#top"><i></i>PentaZen</a>
+        <div class="chapters">
+            <a href="#patterns">棋形</a>
+            <a href="#moves">攻防</a>
+            <a href="#evaluation">估值</a>
+            <a href="#search">搜索</a>
+            <a href="#pruning">剪枝</a>
+            <a href="#vcf">冲四</a>
+            <a href="#time">用时</a>
+        </div>
+        <div class="languages">
+            <b>中文</b> / <a id="language" href="en.html" hreflang="en" lang="en">English</a>
+        </div>
+    </nav>
+</header>
+<main id="top">
+    <div class="intro">
+        <div class="kicker">GOMOKU&nbsp; / &nbsp;RENJU　·　算法与策略图解</div>
+        <h1>PentaZen 怎样选出下一手？</h1>
+        <p>黑棋起初更看好 H8，算到第 6 层却改选了 H10。白棋的哪一手回击改变了判断？</p>
+    </div>
+
+    <section class="split" id="patterns">
+        <figure class="drawing" id="crossing" data-control="position">
+            <svg viewBox="0 0 420 304" role="img" aria-labelledby="patternTitle">
+                <title id="patternTitle">黑棋 G8、J10，白棋 H7、H9。比较黑棋在 H8 和 G7 的连接。</title>
+                <defs>
+                    <radialGradient id="black" cx=".32" cy=".22" r=".79">
+                        <stop stop-color="#52606c"/><stop offset=".51" stop-color="#1e2831"/><stop offset="1" stop-color="#060a10"/>
+                    </radialGradient>
+                    <radialGradient id="white" cx=".32" cy=".22" r=".8">
+                        <stop stop-color="#fff"/><stop offset=".57" stop-color="#f7f4e9"/><stop offset="1" stop-color="#bdcbd0"/>
+                    </radialGradient>
+                    <circle id="darkStone" r="22" fill="url(#black)" stroke="#82929a" stroke-width="1.3"/>
+                    <circle id="lightStone" r="22" fill="url(#white)" stroke="#e5e9e3"/>
+                    <g id="choice">
+                        <circle r="21" class="ghost"/>
+                        <circle r="4" fill="currentColor"/>
+                    </g>
+                    <g id="played">
+                        <use href="#darkStone"/>
+                        <circle r="23" fill="none" stroke="currentColor" stroke-width="2.5"/>
+                    </g>
+                    <g id="rays" stroke="currentColor" opacity=".45" stroke-width="2">
+                        <path d="M-210 0H210M0-190V190M-200-200L200 200M-200 200L200-200"/>
+                    </g>
+                    <clipPath id="crop"><rect x="28" y="28" width="364" height="260" rx="6"/></clipPath>
+                </defs>
+                <g class="coords">
+                    <text x="54" y="17">E</text><text x="106" y="17">F</text><text x="158" y="17">G</text>
+                    <text x="210" y="17">H</text><text x="262" y="17">I</text><text x="314" y="17">J</text><text x="366" y="17">K</text>
+                    <text x="13" y="60">6</text><text x="13" y="112">7</text><text x="13" y="164">8</text>
+                    <text x="13" y="216">9</text><text x="13" y="268">10</text>
+                </g>
+                <path class="grid" d="M54 28V288M106 28V288M158 28V288M210 28V288M262 28V288M314 28V288M366 28V288
+                    M28 54H392M28 106H392M28 158H392M28 210H392M28 262H392"/>
+                <g clip-path="url(#crop)">
+                    <g data-show="before g7" data-off class="urgent">
+                        <path d="M210 106V210" class="connection" stroke-dasharray="4 12"/>
+                        <use href="#choice" x="210" y="158"/>
+                    </g>
+                    <g data-show="before" data-off class="active">
+                        <use href="#choice" x="158" y="106"/>
+                    </g>
+                    <g data-show="after" class="active">
+                        <use href="#rays" x="210" y="158"/>
+                        <path class="connection" d="M158 158H210L314 262"/>
+                        <use href="#played" x="210" y="158"/>
+                        <text x="210" y="164" class="stone-label">H8</text>
+                    </g>
+                    <g data-show="g7" data-off class="active">
+                        <use href="#rays" x="158" y="106"/>
+                        <path class="connection" d="M158 158V106L314 262"/>
+                        <use href="#played" x="158" y="106"/>
+                        <text x="158" y="112" class="stone-label">G7</text>
+                    </g>
+                    <use href="#darkStone" x="158" y="158"/><use href="#darkStone" x="314" y="262"/>
+                    <use href="#lightStone" x="210" y="106"/><use href="#lightStone" x="210" y="210"/>
+                </g>
+            </svg>
+            <div class="toggle" role="group" aria-label="试走黑棋">
+                <button data-state="before" aria-pressed="false">落子前</button>
+                <button data-state="after" aria-pressed="true">黑 H8</button>
+                <button data-state="g7" aria-pressed="false">黑 G7</button>
+            </div>
+            <figcaption aria-live="polite">
+                <span data-show="before" data-off>轮到黑棋。白棋上下两子之间的 H8 还空着。</span>
+                <span data-show="after">H8 接上横线和斜线，同时切断白棋的纵线。</span>
+                <span data-show="g7" data-off>G7 也能接上两路，但白棋可以抢到 H8，连成活三。</span>
+            </figcaption>
+        </figure>
+        <div>
+            <div class="kicker">01　/　识别棋形</div>
+            <h2>一颗子，牵动四条线</h2>
+            <p>在 15 路自由五子棋中，双方依次走了 G8、H7、J10、H9。轮到黑棋。H8 和 G7 都能接应两颗黑子，哪一手还能挡住白棋？</p>
+            <p>沿横、竖和两条斜线看，<strong>遇到对手的子就分段</strong>。每段里用 1 记己方棋子，0 记空点。程序用这串数字查表，就知道有哪些棋形、填哪里能变强。</p>
+            <p>试走一手，只需扣掉这四条线上旧棋形的分数，再加回新分数。退回去试另一手时，恢复保存的记录就行。</p>
+            <a class="source" href="../tools/patterns/line.cpp">棋形生成 ↗</a>
+            <a class="source" href="../src/eval/incremental.cpp">增量估值 ↗</a>
+        </div>
+    </section>
+
+    <section id="moves">
+        <div class="kicker">02　/　选择候选</div>
+        <h2>轮到黑棋，先看哪里？</h2>
+        <div class="three">
+            <article>
+                <svg viewBox="0 0 320 58" aria-hidden="true" class="urgent">
+                    <path class="grid" d="M2 29H318M25 9V49M70 9V49M115 9V49M160 9V49M205 9V49M250 9V49M295 9V49"/>
+                    <use href="#darkStone" x="25" y="29"/><use href="#lightStone" x="70" y="29"/>
+                    <use href="#lightStone" x="115" y="29"/><use href="#choice" x="160" y="29"/>
+                    <use href="#lightStone" x="205" y="29"/><use href="#lightStone" x="250" y="29"/>
+                </svg>
+                <h3>白棋冲四，先堵缺口</h3>
+                <p>白棋填上金色缺口就能赢。除非黑棋现在就能成五，否则只能堵。主搜索把这手防守算作必走的一步，保留后面的搜索深度。</p>
+            </article>
+            <article>
+                <svg viewBox="0 0 320 58" aria-hidden="true" class="urgent">
+                    <path class="grid" d="M2 29H318M25 9V49M70 9V49M115 9V49M160 9V49M205 9V49M250 9V49M295 9V49"/>
+                    <use href="#choice" x="70" y="29"/><use href="#lightStone" x="115" y="29"/>
+                    <use href="#lightStone" x="160" y="29"/><use href="#lightStone" x="205" y="29"/>
+                    <use href="#choice" x="250" y="29"/>
+                </svg>
+                <h3>白棋活三，也看反击</h3>
+                <p>白棋再伸一步就可能形成两头都能赢的活四。黑棋除了直接挡，还可以在别处冲四，逼白棋先应一手，再回来补防。</p>
+            </article>
+            <article>
+                <svg viewBox="0 0 320 58" aria-hidden="true" class="active">
+                    <path class="grid" d="M2 29H318M25 9V49M70 9V49M115 9V49M160 9V49M205 9V49M250 9V49M295 9V49"/>
+                    <use href="#darkStone" x="115" y="29"/><use href="#choice" x="160" y="29"/>
+                    <use href="#choice" x="70" y="29"/><use href="#choice" x="205" y="29"/>
+                </svg>
+                <h3>没有急招，再比先后</h3>
+                <p>回到开局，黑棋可以在已有棋子附近挑点。按攻防收益、距离和过去奏效的应手排序。H8 能兼顾攻防，排在 G7 前面。</p>
+            </article>
+        </div>
+        <a class="source" href="../src/search/move_picker.cpp">着法生成 ↗</a>
+        <a class="source" href="../src/game/rules.cpp">胜负与连珠禁手 ↗</a>
+    </section>
+
+    <section class="split" id="evaluation">
+        <div>
+            <div class="kicker">03　/　静态估值</div>
+            <h2>白棋回了一手，黑棋还领先吗？</h2>
+            <p>排序分决定先试哪一手。试走黑 H8、白 I8 后，如果停在这里，就用<strong>静态估值</strong>判断谁占优。</p>
+            <p>每种棋形的数量乘以分值，再加起来，就是一方的总分。白 I8 堵住横向黑二的一端，活二变成眠二，分值从 99 降到 29。</p>
+            <p>现在轮到黑棋，所以<strong>两次都算黑减白</strong>。把白棋应手前后的分差取平均，往零的方向取整。这样能减小最后一手造成的分数波动。</p>
+            <details>
+                <summary>黑棋的 299 分怎么算？</summary>
+                <p>黑 H8、白 I8 后，黑棋有 1 个活二、1 个眠二、5 个活一、2 个眠一。同一颗子可以在不同方向参与计分。</p>
+                <code>99 + 29 + 5 × 31 + 2 × 8 = 299</code>
+            </details>
+            <a class="source" href="../src/eval/incremental.cpp">棋形权重与估值 ↗</a>
+        </div>
+        <figure class="drawing totals" data-control="line">
+            <div class="toggle" role="group" aria-label="比较两条变化">
+                <button data-state="h8" aria-pressed="true">H8 → I8</button>
+                <button data-state="g7" aria-pressed="false">G7 → H8</button>
+            </div>
+            <div aria-live="polite">
+                <div data-show="h8">
+                    <div class="tally">
+                        <div><b>落子</b><b>黑棋</b><b>白棋</b><b>黑 − 白</b></div>
+                        <div><b>H8</b><span style="--points:369">369</span><span style="--points:156">156</span><strong class="active">+213</strong></div>
+                        <div><b>I8</b><span style="--points:299">299</span><span style="--points:331">331</span><strong class="urgent">−32</strong></div>
+                    </div>
+                    <div class="formula">(+213 − 32) ÷ 2 → <strong>+90</strong></div>
+                    <p>黑棋先领先 213 分。白棋扳回后领先 32 分，平均下来黑棋仍占优。</p>
+                </div>
+                <div data-show="g7" data-off>
+                    <div class="tally">
+                        <div><b>落子</b><b>黑棋</b><b>白棋</b><b>黑 − 白</b></div>
+                        <div><b>G7</b><span style="--points:377">377</span><span style="--points:216">216</span><strong class="active">+161</strong></div>
+                        <div><b>H8</b><span style="--points:294">294</span><span style="--points:520">520</span><strong class="urgent">−226</strong></div>
+                    </div>
+                    <div class="formula">(+161 − 226) ÷ 2 → <strong>−32</strong></div>
+                    <p>白棋在 H8 连成活三，单这一项就值 364 分。黑棋原有的优势已经不够了。</p>
+                </div>
+            </div>
+        </figure>
+    </section>
+
+    <section class="split" id="search">
+        <figure class="drawing tree" data-control="order">
+            <svg viewBox="0 0 430 292" role="img" aria-labelledby="treeTitle">
+                <title id="treeTitle">黑棋选得分更高的一手，白棋选择让黑棋得分更低的回应。</title>
+                <g class="coords">
+                    <text x="85" y="26">黑棋选点</text>
+                    <text x="240" y="26">白棋回应</text>
+                    <text x="365" y="26">黑方估值</text>
+                </g>
+                <g class="branch first">
+                    <path class="main-line" d="M115 89H145L180 64H332"/>
+                    <path d="M145 89L180 114H332"/>
+                    <rect x="40" y="68" width="86" height="43" rx="21" fill="#8ce7cd"/>
+                    <text class="dark" x="83" y="97">H8</text>
+                    <text x="83" y="139" class="active">+90</text>
+                    <circle cx="240" cy="64" r="22"/><text x="240" y="71">I8</text>
+                    <circle cx="240" cy="114" r="22"/><text x="240" y="121">I9</text>
+                    <text x="365" y="71" class="active">+90</text>
+                    <text x="365" y="121">+106</text>
+                </g>
+                <g class="branch second">
+                    <path class="refutation" d="M115 221H145L180 196H332"/>
+                    <rect x="40" y="200" width="86" height="43" rx="21" fill="#f9ca7c"/>
+                    <text class="dark" x="83" y="229">G7</text>
+                    <circle cx="240" cy="196" r="22"/><text x="240" y="203">H8</text>
+                    <text x="365" y="203" class="urgent">−32</text>
+                    <g data-show="h8">
+                        <text x="83" y="271" class="urgent">≤ −32</text>
+                        <path class="skipped" d="M145 221L180 246H332"/>
+                        <circle cx="240" cy="246" r="22"/><text x="240" y="253">J8</text>
+                        <text x="365" y="253" class="skip-label">跳过</text>
+                    </g>
+                    <g data-show="g7 all" data-off>
+                        <text x="83" y="271" class="urgent">−32</text>
+                        <path d="M145 221L180 246H332"/>
+                        <circle cx="240" cy="246" r="22"/><text x="240" y="253">J8</text>
+                        <text x="365" y="253">+99</text>
+                    </g>
+                </g>
+            </svg>
+            <div class="toggle" role="group" aria-label="改变搜索顺序">
+                <button data-state="h8" aria-pressed="true">先看 H8</button>
+                <button data-state="g7" aria-pressed="false">先看 G7</button>
+                <button data-state="all" aria-pressed="false">全部展开</button>
+            </div>
+            <figcaption aria-live="polite">
+                <span data-show="h8">算 3 个局面。白 H8 已经足以否定黑 G7，省下白 J8 这一支。</span>
+                <span data-show="g7" data-off>算 4 个局面。先搜 G7 只守住 −32，白 I8 和 I9 都没能把 H8 压到这条线以下。</span>
+                <span data-show="all" data-off>白 J8 会让黑棋拿到 +99，但白棋可以选 H8。黑棋不能指望对手走错。</span>
+            </figcaption>
+        </figure>
+        <div>
+            <div class="kicker">04　/　搜索与取舍</div>
+            <h2>替白棋找最强的回击</h2>
+            <p>假设黑棋有两个选择，白棋各有两种回答。分数都从黑方看。黑棋想要高分，白棋就挑低的。对黑 H8，白棋会在 +90 和 +106 中选 +90。</p>
+            <p>这就给黑棋定下了底线 <strong>α = +90</strong>。再试 G7，白棋只要回 H8，就能把黑棋压到 −32。再查别的白棋应手，黑棋的处境也不会变好。</p>
+            <p>这就是 <strong>Alpha-Beta 剪枝</strong>。换到白方视角，截止线 β 是 −90。白棋已经找到 +32，达到了截止线，可以停下。试试调换搜索顺序，看看要多算几个局面。</p>
+            <small>图中用真实局面的静态估值演示剪枝，只保留四个分支。</small>
+            <a class="source" href="../src/search/search.cpp">主搜索 ↗</a>
+        </div>
+    </section>
+
+    <section id="pruning">
+        <div class="kicker">05　/　分配搜索深度</div>
+        <h2>排在后面的棋，算多深？</h2>
+        <p>假设当前最好的一手是 +90。要换首选，另一手至少得拿到 +91。引擎先用 +90 到 +91 这一分宽的窗口试探。过不了这条线，就没必要求出精确分数。</p>
+        <figure class="probes">
+            <figcaption>示例 · 平静局面下计划看 8 手，试走排第 16 的候选后还剩 7 层</figcaption>
+            <ol>
+                <li>
+                    <div class="depth reduced" aria-hidden="true"></div>
+                    <h3>先少算两层</h3>
+                    <p>只看接下来 5 层。连浅搜都没超过 +90，就换下一个候选。</p>
+                </li>
+                <li>
+                    <div class="depth" aria-hidden="true"></div>
+                    <h3>过线，再补足深度</h3>
+                    <p>仍然只问能否超过 +90，但这次看完 7 层，给对手更多机会找出反击。</p>
+                </li>
+                <li>
+                    <div class="depth wide" aria-hidden="true"></div>
+                    <h3>仍然领先，算清分数</h3>
+                    <p>恢复较宽的分数窗口，找出新分数和双方预计会走的路线，作为下一手要超过的目标。</p>
+                </li>
+            </ol>
+        </figure>
+        <p class="distinction">在同一棵搜索树里，<strong>按分数界限剪枝</strong>不会改变选择。<strong>减深和限制候选数量</strong>则依赖经验，可能漏掉藏得深的好棋。为减少误判，引擎会放宽候选数量限制，复核部分看似必胜的变化。</p>
+        <a class="source" href="architecture.md#试探与剪枝">搜索窗口与估值剪枝 ↗</a>
+    </section>
+
+    <section class="split" id="vcf">
+        <div>
+            <div class="kicker">06　/　连续冲四</div>
+            <h2>搜了两层，怎么看到了第九手？</h2>
+            <p>再看一个测试局面。黑 B10、白 E13 后，常规搜索已经到了第 2 层。此时黑棋有眠三，下一手可以冲四。只看静态估值，会错过一串逼着白棋应手的进攻。</p>
+            <p>引擎在这里启动<strong>连续冲四搜索（VCF）</strong>。只追踪能制造直接威胁的进攻和被迫的防守。两次冲四后，黑棋留下了一个活三。</p>
+            <div class="distance" aria-label="胜负距离">
+                <span><b>2</b>常规推演</span> +
+                <span><b>4</b>冲四与防守</span> +
+                <span><b>3</b>棋形判胜</span> =
+                <strong>+v9</strong>
+            </div>
+            <p>报告里的路线写到第 6 手 E8 就结束了。余下 3 手由棋形直接判定。黑 E7 做成活四，白棋挡住一端，黑棋就在另一端成五。</p>
+            <a class="source" href="../src/search/vcf.cpp">连续冲四 ↗</a>
+            <a class="source" href="development.md#搜索结果核对">复现测试 ↗</a>
+        </div>
+        <figure class="drawing vcf" data-control="vcf">
+            <svg viewBox="0 0 420 378" role="img" aria-labelledby="vcfTitle">
+                <title id="vcfTitle">测试开局局部。黑 C8 迫使白 C7，黑 D8 迫使白 E8。黑 E7 可做成两端开放的四。</title>
+                <g class="coords">
+                    <text x="48" y="18">A</text><text x="90" y="18">B</text><text x="132" y="18">C</text><text x="174" y="18">D</text><text x="216" y="18">E</text><text x="258" y="18">F</text><text x="300" y="18">G</text><text x="342" y="18">H</text><text x="384" y="18">I</text>
+                    <text x="15" y="52">6</text><text x="15" y="94">7</text><text x="15" y="136">8</text><text x="15" y="178">9</text><text x="15" y="220">10</text><text x="15" y="262">11</text><text x="15" y="304">12</text><text x="15" y="346">13</text>
+                </g>
+                <path class="grid" d="M48 25V361M90 25V361M132 25V361M174 25V361M216 25V361M258 25V361M300 25V361M342 25V361M384 25V361M48 46H405M48 88H405M48 130H405M48 172H405M48 214H405M48 256H405M48 298H405M48 340H405"/>
+                <g class="active">
+                    <path data-show="main" data-off class="connection" d="M90 214L216 340"/>
+                    <path data-show="first" data-off class="connection" d="M132 88V256"/>
+                    <path data-show="second" class="connection" d="M132 130H300"/>
+                    <g data-show="finish" data-off>
+                        <path class="connection" d="M48 256L258 46"/>
+                        <use href="#choice" x="48" y="256"/><use href="#choice" x="258" y="46"/>
+                    </g>
+                </g>
+                <g>
+                    <use href="#darkStone" transform="translate(132 214) scale(.825)"/>
+                    <use href="#lightStone" transform="translate(216 214) scale(.825)"/>
+                    <use href="#darkStone" transform="translate(300 214) scale(.825)"/>
+                    <use href="#lightStone" transform="translate(300 256) scale(.825)"/>
+                    <use href="#darkStone" transform="translate(258 298) scale(.825)"/>
+                    <use href="#lightStone" transform="translate(258 172) scale(.825)"/>
+                    <use href="#darkStone" transform="translate(216 256) scale(.825)"/>
+                    <use href="#lightStone" transform="translate(300 340) scale(.825)"/>
+                    <use href="#darkStone" transform="translate(174 298) scale(.825)"/>
+                    <use href="#lightStone" transform="translate(216 298) scale(.825)"/>
+                    <use href="#darkStone" transform="translate(132 256) scale(.825)"/>
+                    <use href="#lightStone" transform="translate(258 214) scale(.825)"/>
+                    <use href="#darkStone" transform="translate(132 172) scale(.825)"/>
+                    <use href="#lightStone" transform="translate(132 298) scale(.825)"/>
+                    <use href="#darkStone" transform="translate(174 214) scale(.825)"/>
+                    <use href="#lightStone" transform="translate(90 130) scale(.825)"/>
+                    <use href="#darkStone" transform="translate(174 256) scale(.825)"/>
+                    <use href="#lightStone" transform="translate(174 172) scale(.825)"/>
+                    <use href="#darkStone" transform="translate(258 256) scale(.825)"/>
+                    <use href="#lightStone" transform="translate(90 256) scale(.825)"/>
+                    <use href="#darkStone" transform="translate(258 130) scale(.825)"/>
+                    <use href="#lightStone" transform="translate(300 88) scale(.825)"/>
+                    <use href="#darkStone" transform="translate(216 172) scale(.825)"/>
+                    <use href="#lightStone" transform="translate(90 298) scale(.825)"/>
+                    <use href="#darkStone" transform="translate(300 130) scale(.825)"/>
+                    <use href="#lightStone" transform="translate(342 130) scale(.825)"/>
+                </g>
+                <g class="numbered">
+                    <use href="#darkStone" transform="translate(90 214) scale(.825)"/><text x="90" y="220" class="stone-label">1</text>
+                    <use href="#lightStone" transform="translate(216 340) scale(.825)"/><text x="216" y="346" class="dark">2</text>
+                </g>
+                <g class="numbered" data-show="first second finish">
+                    <use href="#darkStone" transform="translate(132 130) scale(.825)"/><text x="132" y="136" class="stone-label">3</text>
+                    <use href="#lightStone" transform="translate(132 88) scale(.825)"/><text x="132" y="94" class="dark">4</text>
+                </g>
+                <g class="numbered" data-show="second finish">
+                    <use href="#darkStone" transform="translate(174 130) scale(.825)"/><text x="174" y="136" class="stone-label">5</text>
+                    <use href="#lightStone" transform="translate(216 130) scale(.825)"/><text x="216" y="136" class="dark">6</text>
+                </g>
+                <g class="numbered" data-show="finish" data-off>
+                    <use href="#darkStone" transform="translate(216 88) scale(.825)"/><text x="216" y="94" class="stone-label">7</text>
+                </g>
+            </svg>
+            <div class="toggle" role="group" aria-label="查看连续冲四的步骤">
+                <button data-state="main" aria-pressed="false">主搜索</button>
+                <button data-state="first" aria-pressed="false">冲四 ①</button>
+                <button data-state="second" aria-pressed="true">冲四 ②</button>
+                <button data-state="finish" aria-pressed="false">看胜点</button>
+            </div>
+            <figcaption aria-live="polite">
+                <span data-show="main" data-off>黑 1 在 B10 做出斜向活三，白 2 守 E13。</span>
+                <span data-show="first" data-off>黑 3 走 C8，竖线已有四子。白 4 只能堵 C7。</span>
+                <span data-show="second">黑 5 走 D8，横线上只差 E8。白 6 被迫填上缺口。</span>
+                <span data-show="finish" data-off>推演到黑 7 走 E7，A11、F6 两个胜点无法同时堵住。</span>
+            </figcaption>
+        </figure>
+    </section>
+
+    <section class="split" id="time">
+        <figure class="drawing iterations" data-control="depth">
+            <div class="toggle" role="group" aria-label="对比第 6 层的路线">
+                <button data-state="chart" aria-pressed="true">各层首选</button>
+                <button data-state="h8" aria-pressed="false">第 6 层 · H8</button>
+                <button data-state="h10" aria-pressed="false">第 6 层 · H10</button>
+            </div>
+            <div class="trace" data-show="chart">
+                <div><b>1</b><span>H8</span><i style="--score:88"></i><strong>+88</strong></div>
+                <div><b>2</b><span>H8</span><i style="--score:90"></i><strong>+90</strong></div>
+                <div><b>3</b><span>H8</span><i style="--score:165"></i><strong>+165</strong></div>
+                <div><b>4</b><span>H8</span><i style="--score:124"></i><strong>+124</strong></div>
+                <div><b>5</b><span>H8</span><i style="--score:102"></i><strong>+102</strong></div>
+                <div class="switch"><b>6</b><span>H10</span><i style="--score:76"></i><strong>+76</strong></div>
+                <div><b>7</b><span>H10</span><i style="--score:120"></i><strong>+120</strong></div>
+                <div><b>8</b><span>H10</span><i style="--score:132"></i><strong>+132</strong></div>
+            </div>
+            <img data-show="h8 h10" data-off src="assets/depth-six.svg" alt="第 6 层的变化，数字标出落子顺序。">
+            <figcaption aria-live="polite">
+                <span data-show="chart">开局实测 · 从左到右为搜索深度、首选和得分。</span>
+                <span data-show="h8" data-off>H8 得 +11。白 6 挡住黑棋的竖线，还连成 G6、H7、I8 的斜向活三。</span>
+                <span data-show="h10" data-off>H10 得 +76。白 4 虽然抢到 H8，但黑 1 封住了一端，白棋的三子无法直接伸成活四。</span>
+            </figcaption>
+        </figure>
+        <div>
+            <div class="kicker">07　/　迭代加深与用时</div>
+            <h2>再多看一层，首选变了</h2>
+            <p>回到开头的四子局面。这次由引擎自行挑选候选点。它先留一手备用棋，从第 1 层开始，每轮多看一手，先试上轮的首选。</p>
+            <p>第 2 层预计黑 H8、白 I8，得分正是前面算出的 +90。到第 6 层，白棋有一手 G6，能在防守时做出活三。<strong>这一轮 H8 只得 +11，H10 得到 +76</strong>，黑棋于是改选 H10。</p>
+            <p>搜过的局面会存进置换表，供不同走法和线程复用。从第 7 层起，首选没变就逐步缩短用时预算。首选一变，就恢复本手的预算上限。</p>
+            <small>两条变化来自单线程搜索记录。协议只输出每轮的首选。</small>
+            <a class="source" href="protocol.md#读懂搜索输出">复现这次搜索 ↗</a>
+            <a class="source" href="../src/search/time_control.h">时间控制 ↗</a>
+            <a class="source" href="../src/search/worker_pool.cpp">线程协作 ↗</a>
+        </div>
+    </section>
+</main>
+<footer>
+    <a href="#top">↑ 返回顶部</a>
+    <a href="architecture.md">引擎设计</a>
+    <a href="development.md">构建与测试</a>
+    <a href="protocol.md">协议</a>
+    <a href="../README.md">项目首页</a>
+    <span>PentaZen · Sun Yuliang</span>
+</footer>
+</body>
+</html>
