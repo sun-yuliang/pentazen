@@ -1,0 +1,8 @@
+.section .rodata
+.balign 64
+.global pentazen_patterns
+.global pentazen_patterns_end
+pentazen_patterns:
+.incbin "@patterns@"
+pentazen_patterns_end:
+.section .note.GNU-stack,"",@progbits
