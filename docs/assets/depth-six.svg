@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 800 384" width="800" height="384" role="img" aria-labelledby="title">
+  <title id="title">PentaZen · Depth 6 · H8 (+11) / H10 (+76)</title>
+  <style>
+    text {font-family: Consolas, 'Liberation Mono', monospace; font-size: 19px; text-anchor: middle}
+    .coords {fill: #a4bac6}
+    .grid {stroke: #506978; stroke-width: 1.25; fill: none}
+    .stone-label {fill: #8ce7cd; font-weight: bold}
+    .dark {fill: #08181d; font-weight: bold}
+    .move, .score {font-size: 25px; font-weight: bold}
+    .move {text-anchor: start; fill: #f1f6f5}
+    .score {text-anchor: end}
+  </style>
+  <defs>
+    <radialGradient id="black" cx=".32" cy=".22" r=".79">
+        <stop stop-color="#52606c"/><stop offset=".51" stop-color="#1e2831"/><stop offset="1" stop-color="#060a10"/>
+    </radialGradient>
+    <radialGradient id="white" cx=".32" cy=".22" r=".8">
+        <stop stop-color="#fff"/><stop offset=".57" stop-color="#f7f4e9"/><stop offset="1" stop-color="#bdcbd0"/>
+    </radialGradient>
+    <circle id="darkStone" r="22" fill="url(#black)" stroke="#82929a" stroke-width="1.3"/>
+    <circle id="lightStone" r="22" fill="url(#white)" stroke="#e5e9e3"/>
+    <g id="board">
+      <g class="coords">
+          <text x="55" y="17">F</text><text x="103" y="17">G</text><text x="151" y="17">H</text><text x="199" y="17">I</text><text x="247" y="17">J</text><text x="295" y="17">K</text>
+          <text x="13" y="50">5</text><text x="13" y="98">6</text><text x="13" y="146">7</text><text x="13" y="194">8</text><text x="13" y="242">9</text><text x="13" y="290">10</text>
+      </g>
+      <path class="grid" d="M55 23V308M103 23V308M151 23V308M199 23V308M247 23V308M295 23V308
+          M31 44H319M31 92H319M31 140H319M31 188H319M31 236H319M31 284H319"/>
+    </g>
+    <g id="opening">
+      <use xlink:href="#darkStone" x="103" y="188"/>
+      <use xlink:href="#lightStone" x="151" y="140"/>
+      <use xlink:href="#darkStone" x="247" y="284"/>
+      <use xlink:href="#lightStone" x="151" y="236"/>
+    </g>
+  </defs>
+  <rect width="800" height="384" fill="#11212d" rx="15"/>
+  <path d="M400 24V360" stroke="#38505f"/>
+  <g transform="translate(26 58)">
+    <text class="move" x="12" y="-19">H8</text>
+    <text class="score" x="319" y="-19" fill="#f9ca7c">+11</text>
+    <use xlink:href="#board"/>
+    <path d="M55 44L247 236" stroke="#f9ca7c" stroke-linecap="round" stroke-width="8"/>
+    <use xlink:href="#opening"/>
+    <use xlink:href="#darkStone" x="151" y="188"/><text x="151" y="194" class="stone-label">1</text>
+    <use xlink:href="#lightStone" x="199" y="188"/><text x="199" y="194" class="dark">2</text>
+    <use xlink:href="#darkStone" x="103" y="140"/><text x="103" y="146" class="stone-label">3</text>
+    <use xlink:href="#lightStone" x="199" y="236"/><text x="199" y="242" class="dark">4</text>
+    <use xlink:href="#darkStone" x="103" y="236"/><text x="103" y="242" class="stone-label">5</text>
+    <use xlink:href="#lightStone" x="103" y="92"/><text x="103" y="98" class="dark">6</text>
+    <circle cx="103" cy="92" r="23" stroke="#f9ca7c" stroke-width="2.5" fill="none"/>
+  </g>
+  <g transform="translate(426 58)">
+    <text class="move" x="12" y="-19">H10</text>
+    <text class="score" x="319" y="-19" fill="#8ce7cd">+76</text>
+    <use xlink:href="#board"/>
+    <path d="M151 140V284" stroke="#8ce7cd" stroke-linecap="round" stroke-width="8"/>
+    <use xlink:href="#opening"/>
+    <use xlink:href="#darkStone" x="151" y="284"/><text x="151" y="290" class="stone-label">1</text>
+    <use xlink:href="#lightStone" x="103" y="284"/><text x="103" y="290" class="dark">2</text>
+    <use xlink:href="#darkStone" x="199" y="188"/><text x="199" y="194" class="stone-label">3</text>
+    <use xlink:href="#lightStone" x="151" y="188"/><text x="151" y="194" class="dark">4</text>
+    <use xlink:href="#darkStone" x="151" y="44"/><text x="151" y="50" class="stone-label">5</text>
+    <use xlink:href="#lightStone" x="103" y="140"/><text x="103" y="146" class="dark">6</text>
+    <circle cx="151" cy="284" r="23" stroke="#8ce7cd" stroke-width="2.5" fill="none"/>
+  </g>
+</svg>
